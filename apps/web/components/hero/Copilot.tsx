@@ -155,7 +155,7 @@ export function Copilot({ onDone, members = [], meId = "" }: Props) {
           className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-sm"
           onClick={(e) => e.target === e.currentTarget && rejectPending()}
         >
-          <div className="clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl">
+          <div className="modal-card-3d clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-[19px] font-bold text-ink">Tapşırığı təsdiqləyin</h3>

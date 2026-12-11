@@ -217,7 +217,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-md" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ai-border w-full max-w-[430px] rounded-[28px] bg-sheet p-6 shadow-2xl">
+      <div className="modal-card-3d ai-border w-full max-w-[430px] rounded-[28px] bg-sheet p-6 shadow-2xl">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display text-[17px] font-bold text-ink">JARWIS Structured AI</h3>
           <div className="flex items-center gap-2">

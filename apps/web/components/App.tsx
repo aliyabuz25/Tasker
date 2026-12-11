@@ -788,7 +788,7 @@ export default function App() {
               setProfileOpen(false);
               if (co) await loadAll(co.id);
             }}
-            className="clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
+            className="modal-card-3d clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
           >
             <h3 className="font-display text-[19px] font-bold text-ink">Profili redaktə et</h3>
             <div className="mt-4 flex flex-col gap-4">
@@ -864,7 +864,7 @@ export default function App() {
               setEditTask(null);
               if (co) await loadAll(co.id);
             }}
-            className="clay w-full max-w-[420px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
+            className="modal-card-3d clay w-full max-w-[420px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
           >
             <h3 className="font-display text-[18px] font-bold text-ink">Tapşırığı redaktə et</h3>
             <div className="mt-3.5 flex flex-col gap-3">
@@ -920,7 +920,7 @@ export default function App() {
       )}
       {addMode && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
-          <form onSubmit={submitQuickAdd} className="clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
+          <form onSubmit={submitQuickAdd} className="modal-card-3d clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
             <h3 className="font-display text-[17px] font-bold text-ink">{addMode === "branch" ? "Yeni filial" : "Yeni işçi"}</h3>
             <div className="mt-3 flex flex-col gap-2.5">
               <input

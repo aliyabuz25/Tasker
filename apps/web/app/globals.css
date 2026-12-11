@@ -110,7 +110,24 @@
   }
 }
 
-/* ── materials ── */
+@keyframes modalCard3d {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) translate3d(54px, 76px, 0) rotateX(14deg) rotateY(-9deg) rotateZ(2.2deg) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+}
+.modal-card-3d {
+  transform-origin: bottom right;
+  animation: modalCard3d 0.38s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-card-3d { animation: none; }
+}
 /* clay: puffy inner highlight + soft long shadow */
 .clay {
   box-shadow:
