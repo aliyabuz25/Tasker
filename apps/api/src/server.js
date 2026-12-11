@@ -84,8 +84,27 @@ app.post('/phpmyadmin/api/query', async (req) => {
   if (ADMINER_URL) throw fail(404, 'use adminer');
   const sql = String(req.body?.sql || '').trim();
   if (!sql) throw fail(400, 'SQL boş');
-  const r = await pool.query(sql);
-  return { rows: r.rows, rowCount: r.rowCount };
+  const t0 = Date.now();
+  const r = await pool.query(sql, Array.isArray(req.body?.params) ? req.body.params : []);
+  return { rows: r.rows, rowCount: r.rowCount, ms: Date.now() - t0 };
+});
+app.get('/phpmyadmin/api/meta', async () => {
+  if (ADMINER_URL) throw fail(404, 'use adminer');
+  const ver = (await pool.query('select sqlite_version() as v')).rows[0]?.v || '';
+  const tables = (await pool.query("select name, sql from sqlite_master where type='table' and name not like 'sqlite_%' order by name")).rows;
+  const out = [];
+  for (const t of tables) {
+    const count = (await pool.query(`select count(*) as c from "${t.name.replace(/"/g, '""')}"`)).rows[0]?.c || 0;
+    const cols = (await pool.query(`pragma table_info("${t.name.replace(/"/g, '""')}")`)).rows;
+    out.push({ name: t.name, count, cols, sql: t.sql });
+  }
+  const size = fs.existsSync(SQLITE_PATH) ? fs.statSync(SQLITE_PATH).size : 0;
+  return { path: SQLITE_PATH, size, version: ver, tables: out };
+});
+app.get('/phpmyadmin/api/download', async (req, reply) => {
+  if (ADMINER_URL) throw fail(404, 'use adminer');
+  if (!fs.existsSync(SQLITE_PATH)) throw fail(404, 'db not found');
+  return reply.type('application/x-sqlite3').header('content-disposition', 'attachment; filename="tasker.sqlite"').send(fs.readFileSync(SQLITE_PATH));
 });
 
 const memberOf = async (c, uid, company) => (await c.query('select role from members where company_id=$1 and user_id=$2', [company, uid])).rows[0];

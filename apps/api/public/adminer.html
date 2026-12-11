@@ -3,91 +3,335 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Adminer — Tasker SQLite</title>
+  <title>SQLite Studio — Tasker</title>
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
-    aside { background: #1e1b2e; color: #e5e7eb; padding: 16px; overflow: auto; }
-    aside h2 { margin: 0 0 12px; font-size: 15px; color: #fff; }
-    .tbl { display: block; width: 100%; text-align: left; background: none; border: 0; color: #cbd5e1; padding: 7px 10px; border-radius: 8px; cursor: pointer; font: inherit; }
-    .tbl:hover, .tbl.on { background: #312e81; color: #fff; }
-    main { padding: 18px; overflow: auto; min-width: 0; }
-    textarea { width: 100%; min-height: 84px; font: 13px ui-monospace, monospace; padding: 10px; border: 1px solid #d1d5db; border-radius: 10px; }
-    .bar { display: flex; gap: 8px; align-items: center; margin: 8px 0 14px; }
-    button.run { background: #4f46e5; color: #fff; border: 0; padding: 8px 16px; border-radius: 9px; font-weight: 600; cursor: pointer; }
-    .wrap { overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; }
-    table { border-collapse: collapse; width: 100%; font-size: 13px; }
-    th, td { border-bottom: 1px solid #f1f5f9; padding: 7px 10px; text-align: left; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    th { background: #f8fafc; position: sticky; top: 0; }
-    .err { color: #dc2626; font-weight: 600; margin: 8px 0; }
-    @media (max-width: 720px) { body { grid-template-columns: 1fr; } aside { max-height: 180px; } }
+    :root { --bg:#f4f5f8; --card:#fff; --side:#171525; --side2:#242038; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#5b46f6; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:13.5px/1.45 system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); display:grid; grid-template-columns:250px 1fr; height:100vh; overflow:hidden; }
+    aside { background:var(--side); color:#e5e7eb; display:flex; flex-direction:column; min-height:0; }
+    .brand { padding:16px; border-bottom:1px solid rgba(255,255,255,.08); }
+    .brand h1 { margin:0; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px; }
+    .brand small { display:block; color:#9ca3af; font-size:11.5px; margin-top:4px; word-break:break-all; }
+    .side-search { padding:10px 12px; }
+    .side-search input { width:100%; background:var(--side2); border:1px solid rgba(255,255,255,.1); color:#fff; border-radius:8px; padding:7px 10px; font:inherit; }
+    .tlist { flex:1; overflow:auto; padding:0 8px 12px; }
+    .tbl { width:100%; display:flex; align-items:center; justify-content:space-between; background:none; border:0; color:#cbd5e1; padding:8px 10px; border-radius:8px; cursor:pointer; font:inherit; text-align:left; }
+    .tbl:hover, .tbl.on { background:#312e81; color:#fff; }
+    .tbl span.cnt { font-size:11px; background:rgba(255,255,255,.12); padding:1px 7px; border-radius:99px; }
+    .side-foot { padding:10px 12px; border-top:1px solid rgba(255,255,255,.08); display:flex; gap:6px; flex-wrap:wrap; }
+    .side-foot a, .side-foot button { flex:1; text-align:center; text-decoration:none; background:var(--side2); color:#e5e7eb; border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:6px 8px; font-size:12px; cursor:pointer; }
+    main { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+    .topbar { background:var(--card); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .tab { border:1px solid var(--line); background:#fff; color:var(--muted); padding:6px 12px; border-radius:8px; font-weight:600; cursor:pointer; }
+    .tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:6px 12px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12.5px; }
+    .btn.p { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .btn.d { color:var(--danger); border-color:#fecaca; background:#fef2f2; }
+    .content { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:12px; min-height:0; }
+    .toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .toolbar input { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; min-width:200px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:auto; }
+    table { border-collapse:collapse; width:100%; font-size:12.5px; }
+    th, td { border-bottom:1px solid #f1f5f9; padding:8px 10px; text-align:left; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    th { background:#f8fafc; position:sticky; top:0; cursor:pointer; user-select:none; }
+    tr:hover td { background:#f9fafb; }
+    textarea.sql { width:100%; min-height:110px; font:13px/1.5 ui-monospace,SFMono-Regular,monospace; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+    pre.ddl { margin:0; padding:14px; font:12.5px/1.5 ui-monospace,monospace; overflow:auto; background:#0f172a; color:#e2e8f0; border-radius:10px; }
+    .err { color:var(--danger); font-weight:600; }
+    .meta { color:var(--muted); font-size:12px; }
+    dialog { border:0; border-radius:16px; padding:0; width:min(92vw,520px); box-shadow:0 24px 60px rgba(0,0,0,.25); }
+    dialog::backdrop { background:rgba(15,23,42,.45); backdrop-filter:blur(4px); }
+    .dlg { padding:18px; display:flex; flex-direction:column; gap:10px; }
+    .dlg h3 { margin:0; font-size:16px; }
+    .dlg label { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
+    .dlg input, .dlg textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; }
+    .dlg-acts { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+    @media (max-width:760px) { body { grid-template-columns:1fr; height:auto; overflow:auto; } aside { max-height:240px; } }
   </style>
 </head>
 <body>
   <aside>
-    <h2>Adminer (SQLite)</h2>
-    <div id="tables"></div>
-  </aside>
-  <main>
-    <textarea id="sql" placeholder="SELECT * FROM tasks LIMIT 50;">SELECT name, type FROM sqlite_master WHERE type='table' ORDER BY name;</textarea>
-    <div class="bar">
-      <button class="run" id="run">Çalıştır</button>
-      <span id="meta" style="color:#6b7280;font-size:12.5px"></span>
+    <div class="brand">
+      <h1>SQLite Studio</h1>
+      <small id="dbInfo">Yükleniyor…</small>
     </div>
-    <div id="err" class="err"></div>
-    <div class="wrap"><table id="res"></table></div>
+    <div class="side-search"><input id="tblFilter" placeholder="Tablo ara…"></div>
+    <div class="tlist" id="tlist"></div>
+    <div class="side-foot">
+      <a href="/phpmyadmin/api/download">İndir (.sqlite)</a>
+      <button id="vacuumBtn" type="button">VACUUM</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button class="tab on" data-mode="browse">Veri</button>
+      <button class="tab" data-mode="structure">Şema</button>
+      <button class="tab" data-mode="sql">SQL Sorgu</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="btnAddRow" hidden>+ Satır Ekle</button>
+      <button class="btn" id="btnCsv">CSV</button>
+      <button class="btn" id="btnJson">JSON</button>
+      <button class="btn" id="btnReload">Yenile</button>
+    </div>
+
+    <div class="content">
+      <div id="viewBrowse" style="display:flex;flex-direction:column;gap:10px">
+        <div class="toolbar">
+          <input id="rowSearch" placeholder="Satırlarda ara…">
+          <span class="meta" id="browseMeta"></span>
+          <span style="flex:1"></span>
+          <button class="btn" id="prevPage">‹ Önceki</button>
+          <button class="btn" id="nextPage">Sonraki ›</button>
+        </div>
+        <div class="card"><table id="browseTbl"></table></div>
+      </div>
+
+      <div id="viewStructure" hidden style="display:flex;flex-direction:column;gap:12px">
+        <div class="card"><table id="structTbl"></table></div>
+        <pre class="ddl" id="ddlBox"></pre>
+      </div>
+
+      <div id="viewSql" hidden style="display:flex;flex-direction:column;gap:10px">
+        <textarea class="sql" id="sqlInput">SELECT name, type FROM sqlite_master WHERE type='table' ORDER BY name;</textarea>
+        <div class="toolbar">
+          <button class="btn p" id="runSql">Çalıştır (Cmd+Enter)</button>
+          <span class="meta" id="sqlMeta"></span>
+        </div>
+        <div class="err" id="sqlErr"></div>
+        <div class="card"><table id="sqlTbl"></table></div>
+      </div>
+    </div>
   </main>
+
+  <dialog id="rowDlg">
+    <form class="dlg" method="dialog" id="rowForm">
+      <h3 id="dlgTitle">Satır</h3>
+      <div id="dlgFields" style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto"></div>
+      <div class="err" id="dlgErr"></div>
+      <div class="dlg-acts">
+        <button type="button" class="btn d" id="dlgDelete" hidden>Sil</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn" id="dlgCancel">İptal</button>
+        <button type="submit" class="btn p">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[<&]/g, m => ({ '<': '&lt;', '&': '&amp;' }[m]));
+    const esc = s => String(s ?? '').replace(/[<&"]/g, m => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' }[m]));
+    let meta = null, curTable = null, mode = 'browse', page = 0, limit = 50, sortCol = null, sortDir = 'ASC';
+    let lastRows = [], editingRow = null;
 
-    async function execSql(q) {
-      $('err').textContent = '';
-      $('meta').textContent = 'Çalıştırılıyor…';
+    async function query(sql, params = []) {
       const r = await fetch('/phpmyadmin/api/query', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sql: q }),
+        body: JSON.stringify({ sql, params }),
       });
       const d = await r.json();
-      if (!r.ok) {
-        $('err').textContent = d.error || 'Hata';
-        $('meta').textContent = '';
-        return;
-      }
-      $('meta').textContent = (d.rows?.length ?? 0) + ' satır' + (d.rowCount != null ? ' (etkilenen: ' + d.rowCount + ')' : '');
-      if (!d.rows?.length) {
-        $('res').innerHTML = '<tr><td style="padding:14px;color:#6b7280">Sonuç yok</td></tr>';
-        return;
-      }
-      const cols = Object.keys(d.rows[0]);
-      $('res').innerHTML =
-        '<thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead>' +
-        '<tbody>' + d.rows.map(row => '<tr>' + cols.map(c => '<td>' + esc(row[c]) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+      if (!r.ok) throw new Error(d.error || 'Sorgu hatası');
+      return d;
     }
 
-    async function loadTables() {
-      const r = await fetch('/phpmyadmin/api/query', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sql: "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name" }),
-      });
-      const d = await r.json();
-      $('tables').innerHTML = (d.rows || []).map(t => '<button class="tbl" data-t="' + esc(t.name) + '">' + esc(t.name) + '</button>').join('');
+    function fmtBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(2) + ' MB';
     }
 
-    $('tables').onclick = e => {
-      const b = e.target.closest('[data-t]');
-      if (!b) return;
-      document.querySelectorAll('.tbl').forEach(x => x.classList.remove('on'));
-      b.classList.add('on');
-      $('sql').value = 'SELECT * FROM "' + b.dataset.t + '" LIMIT 100;';
-      execSql($('sql').value);
+    async function loadMeta() {
+      const r = await fetch('/phpmyadmin/api/meta');
+      meta = await r.json();
+      $('dbInfo').textContent = `SQLite ${meta.version} · ${fmtBytes(meta.size)}`;
+      renderTableList();
+      if (!curTable && meta.tables.length) selectTable(meta.tables[0].name);
+      else if (curTable) renderCurrent();
+    }
+
+    function renderTableList() {
+      const q = $('tblFilter').value.trim().toLowerCase();
+      const list = (meta?.tables || []).filter(t => !q || t.name.toLowerCase().includes(q));
+      $('tlist').innerHTML = list.map(t =>
+        `<button class="tbl ${t.name === curTable ? 'on' : ''}" data-t="${esc(t.name)}"><span>${esc(t.name)}</span><span class="cnt">${t.count}</span></button>`
+      ).join('');
+    }
+
+    function selectTable(name) {
+      curTable = name;
+      page = 0;
+      sortCol = null;
+      sortDir = 'ASC';
+      $('rowSearch').value = '';
+      renderTableList();
+      renderCurrent();
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+      $('viewBrowse').hidden = m !== 'browse';
+      $('viewStructure').hidden = m !== 'structure';
+      $('viewSql').hidden = m !== 'sql';
+      $('btnAddRow').hidden = m !== 'browse' || !curTable;
+      renderCurrent();
+    }
+
+    async function renderCurrent() {
+      $('btnAddRow').hidden = mode !== 'browse' || !curTable;
+      if (mode === 'browse' && curTable) await loadBrowse();
+      else if (mode === 'structure' && curTable) renderStructure();
+    }
+
+    async function loadBrowse() {
+      const t = meta.tables.find(x => x.name === curTable);
+      if (!t) return;
+      const q = $('rowSearch').value.trim();
+      const qt = `"${curTable.replace(/"/g, '""')}"`;
+      let where = '', params = [];
+      if (q) {
+        where = 'WHERE ' + t.cols.map(c => `CAST("${c.name.replace(/"/g, '""')}" AS TEXT) LIKE ?`).join(' OR ');
+        params = t.cols.map(() => `%${q}%`);
+      }
+      const order = sortCol ? `ORDER BY "${sortCol.replace(/"/g, '""')}" ${sortDir}` : '';
+      const d = await query(`SELECT rowid AS __rowid__, * FROM ${qt} ${where} ${order} LIMIT ${limit} OFFSET ${page * limit}`, params);
+      lastRows = d.rows.map(({ __rowid__, ...rest }) => rest);
+      $('browseMeta').textContent = `${curTable} · Sayfa ${page + 1} (${d.rows.length} satır, ${d.ms} ms)`;
+      $('prevPage').disabled = page === 0;
+      $('nextPage').disabled = d.rows.length < limit;
+
+      const cols = t.cols.map(c => c.name);
+      $('browseTbl').innerHTML =
+        '<thead><tr>' + cols.map(c => `<th data-sort="${esc(c)}">${esc(c)}${sortCol === c ? (sortDir === 'ASC' ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead>' +
+        '<tbody>' + (d.rows.length ? d.rows.map((row, idx) =>
+          `<tr data-idx="${idx}" style="cursor:pointer">` + cols.map(c => `<td title="${esc(row[c])}">${esc(row[c])}</td>`).join('') + '</tr>'
+        ).join('') : `<tr><td colspan="${cols.length}" style="padding:16px;color:#6b7280">Kayıt yok</td></tr>`) + '</tbody>';
+      $('browseTbl')._rawRows = d.rows;
+    }
+
+    function renderStructure() {
+      const t = meta.tables.find(x => x.name === curTable);
+      if (!t) return;
+      $('structTbl').innerHTML =
+        '<thead><tr><th>Sütun</th><th>Tip</th><th>Not Null</th><th>Varsayılan</th><th>PK</th></tr></thead><tbody>' +
+        t.cols.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.type)}</td><td>${c.notnull ? 'Evet' : ''}</td><td>${esc(c.dflt_value)}</td><td>${c.pk ? 'PK' : ''}</td></tr>`).join('') +
+        '</tbody>';
+      $('ddlBox').textContent = t.sql || '';
+    }
+
+    async function runSql() {
+      $('sqlErr').textContent = '';
+      $('sqlMeta').textContent = 'Çalıştırılıyor…';
+      try {
+        const d = await query($('sqlInput').value);
+        lastRows = d.rows || [];
+        $('sqlMeta').textContent = `${lastRows.length} satır · etkilenen: ${d.rowCount} · ${d.ms} ms`;
+        if (!lastRows.length) {
+          $('sqlTbl').innerHTML = '<tr><td style="padding:14px;color:#6b7280">Sonuç yok</td></tr>';
+          return;
+        }
+        const cols = Object.keys(lastRows[0]);
+        $('sqlTbl').innerHTML =
+          '<thead><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' +
+          lastRows.map(row => '<tr>' + cols.map(c => `<td title="${esc(row[c])}">${esc(row[c])}</td>`).join('') + '</tr>').join('') + '</tbody>';
+      } catch (e) {
+        $('sqlErr').textContent = e.message;
+        $('sqlMeta').textContent = '';
+      }
+    }
+
+    function openRowDialog(row = null) {
+      const t = meta.tables.find(x => x.name === curTable);
+      if (!t) return;
+      editingRow = row;
+      $('dlgTitle').textContent = row ? `${curTable} — Satır Düzenle` : `${curTable} — Yeni Satır`;
+      $('dlgDelete').hidden = !row;
+      $('dlgErr').textContent = '';
+      $('dlgFields').innerHTML = t.cols.map(c => {
+        const val = row ? (row[c.name] ?? '') : '';
+        return `<div><label>${esc(c.name)} <small>(${esc(c.type || 'TEXT')}${c.pk ? ', PK' : ''})</small></label><input name="${esc(c.name)}" value="${esc(val)}" placeholder="${c.dflt_value ? esc(c.dflt_value) : 'NULL'}"></div>`;
+      }).join('');
+      $('rowDlg').showModal();
+    }
+
+    $('rowForm').onsubmit = async e => {
+      e.preventDefault();
+      $('dlgErr').textContent = '';
+      const t = meta.tables.find(x => x.name === curTable);
+      const qt = `"${curTable.replace(/"/g, '""')}"`;
+      const fd = new FormData($('rowForm'));
+      try {
+        if (editingRow) {
+          const sets = [], params = [];
+          for (const c of t.cols) {
+            const v = fd.get(c.name);
+            sets.push(`"${c.name.replace(/"/g, '""')}" = ?`);
+            params.push(v === '' ? null : v);
+          }
+          params.push(editingRow.__rowid__);
+          await query(`UPDATE ${qt} SET ${sets.join(', ')} WHERE rowid = ?`, params);
+        } else {
+          const cols = [], vals = [], params = [];
+          for (const c of t.cols) {
+            const v = fd.get(c.name);
+            if (v !== '') { cols.push(`"${c.name.replace(/"/g, '""')}"`); vals.push('?'); params.push(v); }
+          }
+          await query(`INSERT INTO ${qt} (${cols.join(', ')}) VALUES (${vals.join(', ')})`, params);
+        }
+        $('rowDlg').close();
+        await loadMeta();
+      } catch (err) { $('dlgErr').textContent = err.message; }
     };
-    $('run').onclick = () => execSql($('sql').value);
-    $('sql').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') execSql($('sql').value); };
 
-    loadTables().then(() => execSql($('sql').value));
+    $('dlgDelete').onclick = async () => {
+      if (!editingRow || !confirm('Bu satırı silmek istediğinize emin misiniz?')) return;
+      try {
+        await query(`DELETE FROM "${curTable.replace(/"/g, '""')}" WHERE rowid = ?`, [editingRow.__rowid__]);
+        $('rowDlg').close();
+        await loadMeta();
+      } catch (err) { $('dlgErr').textContent = err.message; }
+    };
+    $('dlgCancel').onclick = () => $('rowDlg').close();
+
+    function downloadFile(name, mime, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+      a.download = name;
+      a.click();
+    }
+    $('btnJson').onclick = () => downloadFile((curTable || 'query') + '.json', 'application/json', JSON.stringify(lastRows, null, 2));
+    $('btnCsv').onclick = () => {
+      if (!lastRows.length) return;
+      const cols = Object.keys(lastRows[0]);
+      const csv = [cols.join(','), ...lastRows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      downloadFile((curTable || 'query') + '.csv', 'text/csv', csv);
+    };
+
+    $('tlist').onclick = e => { const b = e.target.closest('[data-t]'); if (b) selectTable(b.dataset.t); };
+    $('tblFilter').oninput = renderTableList;
+    document.querySelectorAll('.tab').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+    $('btnAddRow').onclick = () => openRowDialog(null);
+    $('btnReload').onclick = loadMeta;
+    $('rowSearch').oninput = () => { page = 0; loadBrowse(); };
+    $('prevPage').onclick = () => { if (page > 0) { page--; loadBrowse(); } };
+    $('nextPage').onclick = () => { page++; loadBrowse(); };
+    $('browseTbl').onclick = e => {
+      const th = e.target.closest('th[data-sort]');
+      if (th) {
+        const c = th.dataset.sort;
+        sortDir = sortCol === c && sortDir === 'ASC' ? 'DESC' : 'ASC';
+        sortCol = c;
+        return loadBrowse();
+      }
+      const tr = e.target.closest('tr[data-idx]');
+      if (tr) openRowDialog($('browseTbl')._rawRows[Number(tr.dataset.idx)]);
+    };
+    $('runSql').onclick = runSql;
+    $('sqlInput').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runSql(); };
+    $('vacuumBtn').onclick = async () => { await query('VACUUM'); await loadMeta(); alert('VACUUM tamamlandı.'); };
+
+    loadMeta();
   </script>
 </body>
 </html>
