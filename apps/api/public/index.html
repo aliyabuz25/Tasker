@@ -405,7 +405,7 @@ html, body { max-width:100%; overflow-x:hidden; }
 .keyrow, .fmt, .team-actions, .acts-row { flex-wrap:wrap; max-width:100%; }
 .keyrow input { min-width:0; flex:1 1 180px; }
 .ai-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.ai-subtab{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:12px;padding:8px 14px;font:600 13.5px var(--sans);cursor:pointer;transition:all .15s ease}
+.ai-subtab{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:12px;padding:8px 14px;font:600 13.5px var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .15s ease}
 .ai-subtab:hover{border-color:var(--line2);color:var(--ink)}
 .ai-subtab.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .ai-help{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
@@ -501,9 +501,9 @@ html, body { max-width:100%; overflow-x:hidden; }
       </section>
       <section id="v-ai" hidden>
         <div class="ai-subtabs" id="aiSubtabs">
-          <button type="button" class="ai-subtab on" data-asub="llm">🤖 Süni intellekt</button>
-          <button type="button" class="ai-subtab" data-asub="stt">🎙️ Səs → mətn</button>
-          <button type="button" class="ai-subtab" data-asub="wa">💬 WhatsApp</button>
+          <button type="button" class="ai-subtab on" data-asub="llm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>Süni intellekt</button>
+          <button type="button" class="ai-subtab" data-asub="stt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg>Səs → mətn</button>
+          <button type="button" class="ai-subtab" data-asub="wa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</button>
         </div>
         <div class="ai-panel" style="display:block;max-width:760px">
           <div class="aicard clay" id="aiTabLlm">
@@ -593,7 +593,7 @@ html, body { max-width:100%; overflow-x:hidden; }
 <div class="vpop-bg" id="vpopBg" hidden>
 <section class="vpop" id="vpop" aria-label="Səsli xatırlatma">
   <div class="vpop-h">
-    <h4>🎙️ Səsli xatırlatma</h4>
+    <h4>Səsli xatırlatma</h4>
     <div style="display:flex;align-items:center;gap:6px">
       <button type="button" class="vchip" id="vpopLang">AZ</button>
       <button type="button" class="vpop-x" id="vpopClose" aria-label="Bağla">×</button>
@@ -609,7 +609,7 @@ html, body { max-width:100%; overflow-x:hidden; }
     <textarea id="vpopTxt" rows="2" placeholder="Və ya bura yazın / düzəldin (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"></textarea>
     <div class="vpop-hint" id="vpopHint">Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.</div>
     <div class="vpop-actions">
-      <button type="button" class="btn-soft" id="vpopMic">🎙️ Danış</button>
+      <button type="button" class="btn-soft" id="vpopMic">Danış</button>
       <button type="button" class="btn-dark" id="vpopGo">Hazırla</button>
     </div>
   </div>
@@ -1471,7 +1471,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
     if (vMedia && vMedia.state !== 'inactive') { try { vMedia.stop(); } catch {} }
     stopOrbAnim();
     $('mic')?.classList.remove('rec');
-    $('vpopMic').textContent = '🎙️ Danış';
+    $('vpopMic').textContent = 'Danış';
   }
   function resetVPop() {
     stopVRec();
@@ -1541,7 +1541,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
 
       startOrbAnim(null, !isIOS);
       $('mic')?.classList.add('rec');
-      $('vpopMic').textContent = '⏹ Dayandır';
+      $('vpopMic').textContent = 'Dayandır';
       setVHint('● Dinləyirəm… bitirəndə dairəyə və ya Dayandır düyməsinə basın');
       return;
     }
@@ -1558,7 +1558,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
       vMedia = null;
       stopOrbAnim();
       $('mic')?.classList.remove('rec');
-      $('vpopMic').textContent = '🎙️ Danış';
+      $('vpopMic').textContent = 'Danış';
       setVHint('Mətnə çevrilir…');
       try {
         const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(new Blob(chunks, { type: mime })); });
@@ -1572,7 +1572,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
     vMedia.start();
     startOrbAnim(stream, true);
     $('mic')?.classList.add('rec');
-    $('vpopMic').textContent = '⏹ Dayandır';
+    $('vpopMic').textContent = 'Dayandır';
     setVHint('● Yazılır… bitirəndə dairəyə və ya Dayandır düyməsinə basın');
   }
   $('vpopMic').onclick = () => startVVoice();
