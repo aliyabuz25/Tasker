@@ -246,6 +246,16 @@ export default function App() {
     }));
   }, [filteredTasks]);
 
+  const handleKanboDrop = useCallback(async (id: string, col: ColumnId) => {
+    const colToStatus: Record<ColumnId, string> = { backlog: "todo", progress: "in_progress", review: "review", done: "done" };
+    const nextStatus = colToStatus[col];
+    const t = tasks.find((x) => x.id === id);
+    if (!t || t.status === nextStatus) return;
+    setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
+    await api("PATCH", `/tasks/${id}`, { status: nextStatus });
+    if (co) await loadAll(co.id);
+  }, [tasks, co, loadAll]);
+
   const handleKanboAdvance = useCallback(async (id: string) => {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
@@ -554,6 +564,7 @@ export default function App() {
                 estimates={false}
                 scan={0}
                 onAdvance={handleKanboAdvance}
+                onDropTask={handleKanboDrop}
                 plan={{
                   run: planRun,
                   key: planKey,

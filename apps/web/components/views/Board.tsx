@@ -17,6 +17,7 @@ type Props = {
   estimates: boolean;
   scan: number;
   onAdvance: (id: string) => void;
+  onDropTask?: (id: string, col: ColumnId) => void;
   plan: { run: boolean; key: number; onStep: (i: number) => void; onDone: () => void; onReplay: () => void };
 };
 
@@ -38,10 +39,11 @@ const HOP: TargetAndTransition = {
 };
 const HOP_LAYOUT: Transition = { duration: 0.62, delay: 0.13, ease: [0.45, 0, 0.3, 1] };
 
-export function Board({ tasks, filter, hops, estimates, scan, onAdvance, plan }: Props) {
+export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, plan }: Props) {
   const reduce = useReducedMotion();
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [dragCol, setDragCol] = useState<ColumnId | null>(null);
 
   useEffect(() => {
     mountedAt.current = performance.now();
@@ -69,7 +71,15 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, plan }:
                   animate={{ opacity: 1, y: 0, scaleY: 1 }}
                   transition={{ ...JELLY, delay: 0.5 + ci * 0.07, opacity: { duration: 0.25, delay: 0.5 + ci * 0.07 } }}
                   style={{ originY: 0 }}
-                  className={`relative flex flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.75),inset_0_0_0_1px_rgba(255,255,255,.35)] ${t.col}`}
+                  onDragOver={(e) => { e.preventDefault(); if (dragCol !== col.id) setDragCol(col.id); }}
+                  onDragLeave={() => { if (dragCol === col.id) setDragCol(null); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragCol(null);
+                    const id = e.dataTransfer.getData("text/plain");
+                    if (id && onDropTask) onDropTask(id, col.id);
+                  }}
+                  className={`relative flex flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.75),inset_0_0_0_1px_rgba(255,255,255,.35)] transition ${t.col} ${dragCol === col.id ? "ring-2 ring-lilac-deep/70" : ""}`}
                 >
                   {/* copilot scan beam over the backlog */}
                   {col.id === "backlog" && scan > 0 && !reduce ? (
@@ -240,6 +250,13 @@ function TaskCard({
         style={{ transformPerspective: 900, originY: 0 }}
         className={behind ? "pointer-events-none" : ""}
       >
+      <div
+        draggable={!behind}
+        onDragStart={(e) => {
+          e.dataTransfer.setData("text/plain", task.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
         <motion.div {...entrance} style={{ originY: 1 }}>
           <motion.article
             onPointerMove={onMove}
@@ -271,6 +288,7 @@ function TaskCard({
             {estimate ? <EstimateSticker key="est" value={estimate} delay={intro ? enterDelay + 0.3 : Math.max(0, estimateOrder) * 0.05} /> : null}
           </AnimatePresence>
         </motion.div>
+      </div>
       </motion.div>
       {hopping && !reduce ? <Burst delay={HOP_DURATION * 0.8} className="left-1/2 top-[88%]" radius={70} count={12} /> : null}
     </motion.div>
