@@ -365,16 +365,16 @@ dialog::backdrop { background:rgba(35,33,43,.38); backdrop-filter:blur(3px); }
 @keyframes vpulse{0%,100%{box-shadow:0 0 0 4px rgba(239,68,68,.28)}50%{box-shadow:0 0 0 12px rgba(239,68,68,.08)}}
 .vpop-bg{position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px}
 .vpop-bg[hidden]{display:none}
-.vpop{width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 32px);overflow:auto;background:var(--card,#fff);border:1px solid var(--line,rgba(0,0,0,.08));border-radius:26px;padding:20px 22px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;gap:14px}
+.vpop{width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 32px);overflow:auto;background:radial-gradient(120% 60% at 50% -10%,#fff,rgba(255,253,249,0) 60%),var(--sheet);border:1.5px solid transparent;background-image:linear-gradient(#fffdfa,#fffdfa),linear-gradient(120deg,#8a68ee,#f08b5e 45%,#4f8fea 80%,#2f9a63);background-origin:border-box;background-clip:padding-box,border-box;border-radius:28px;padding:22px 24px;box-shadow:0 32px 72px -24px rgba(70,40,120,.45),inset 0 1px 0 #fff;display:flex;flex-direction:column;gap:14px}
 .vpop-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vpop-h h4{margin:0;font-size:16px;font-weight:700}
 .vpop-x{width:32px;height:32px;border:1px solid var(--line);background:var(--canvas);color:var(--ink2);border-radius:10px;display:grid;place-items:center;font-size:18px;line-height:1}
 .vpop-x:hover{background:var(--line);color:var(--ink)}
 .vorb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 0 6px;gap:12px}
 .vorb{width:136px;height:136px;border:none;cursor:pointer;position:relative;display:grid;place-items:center;color:#fff;
-  background:radial-gradient(circle at 32% 28%, #a5b4fc 0%, #7c5cff 42%, #38bdf8 78%, #2dd4bf 100%);
+  background:radial-gradient(circle at 32% 28%, #ffd6c2 0%, #8a68ee 42%, #4f8fea 76%, #2f9a63 100%);
   border-radius:54% 46% 52% 48% / 48% 54% 46% 52%;
-  box-shadow:0 16px 40px rgba(124,92,255,.38), inset 0 -10px 24px rgba(56,189,248,.35), inset 0 10px 22px rgba(255,255,255,.35);
+  box-shadow:0 18px 42px -10px rgba(138,104,238,.52), inset 0 -10px 24px rgba(79,143,234,.35), inset 0 10px 22px rgba(255,255,255,.45);
   transition:border-radius .09s linear, transform .09s linear, box-shadow .18s ease;
   animation:vorbIdle 5.5s ease-in-out infinite}
 .vorb.live{animation:none;background:radial-gradient(circle at 30% 30%, #c084fc 0%, #6366f1 40%, #0ea5e9 75%, #34d399 100%);
@@ -411,6 +411,10 @@ html, body { max-width:100%; overflow-x:hidden; }
 .ai-help{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .ai-help summary{cursor:pointer;font-weight:600;color:var(--ink2);font-size:13.5px;user-select:none}
 .ai-help[open] summary{margin-bottom:10px;color:var(--ink)}
+.task.clay,.pcard.clay,.kpi.clay,.aicard.clay{transition:transform .28s var(--spring),box-shadow .28s ease}
+.task.clay:hover,.pcard.clay:hover,.kpi.clay:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 #fff,0 10px 24px -10px rgba(70,50,110,.26),0 20px 36px -20px rgba(70,50,110,.45)}
+.sticker{animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(1deg)}}
 @media (max-width:640px) { .copilot { flex-wrap:wrap; padding:14px; gap:12px; } .compose { min-width:0; width:100%; } }
 </style>
 </head>
