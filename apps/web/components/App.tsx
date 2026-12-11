@@ -627,7 +627,7 @@ export default function App() {
                   run: planRun,
                   key: planKey,
                   onStep: () => {},
-                  onDone: () => setPlanRun(false),
+                  onDone: () => { setPlanRun(false); if (co) loadAll(co.id); },
                   onReplay: () => { setPlanKey((k) => k + 1); setPlanRun(true); },
                 }}
               />
