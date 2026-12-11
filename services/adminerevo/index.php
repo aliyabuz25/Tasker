@@ -1,4 +1,7 @@
 <?php
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+ini_set('display_errors', '0');
+
 function adminer_object() {
   class AdminerEvoSQLite extends Adminer {
     function name() {
