@@ -552,12 +552,12 @@ export default function App() {
                 <div className="mesh-copilot flex flex-wrap items-center gap-4 rounded-[28px] p-5 shadow-md">
                   <CopilotOrb mode={sending ? "thinking" : "idle"} />
                   <form onSubmit={sendChat} className="min-w-0 flex-1">
-                    <div className="ai-border flex items-center gap-2 rounded-2xl bg-white px-3 py-2">
+                    <div className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3 py-2 focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-lilac-deep">
                       <input
                         value={chatText}
                         onChange={(e) => setChatText(e.target.value)}
                         placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
-                        className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+                        className="min-w-0 flex-1 rounded-none bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
                       />
                       <button
                         type="button"

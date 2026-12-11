@@ -99,18 +99,18 @@ export function Copilot({ onDone }: Props) {
             {thinking && <span className="text-[12px] font-medium text-ink-3">Hazırlanır…</span>}
           </div>
 
-          <form onSubmit={submit} className="ai-border flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 shadow-xs">
+          <form onSubmit={submit} className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3.5 py-2 focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-lilac-deep">
             <input
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
-              className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+              className="min-w-0 flex-1 rounded-none bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
             />
             <button
               type="submit"
               disabled={thinking || !prompt.trim()}
               aria-label="Göndər"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink text-white transition hover:opacity-90 disabled:opacity-40"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-none bg-ink text-white transition hover:opacity-90 disabled:opacity-40"
             >
               <CornerDownLeft size={15} />
             </button>
