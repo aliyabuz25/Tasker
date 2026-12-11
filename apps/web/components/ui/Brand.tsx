@@ -3,33 +3,20 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { BOUNCY } from "@/components/motion";
 
-/** Kanbo logo mark — three chunky "columns" that spring up like cards on a board. */
-export function LogoMark({ size = 36, delay = 0 }: { size?: number; delay?: number }) {
-  const reduce = useReducedMotion();
-  const bars = [
-    { x: 9, h: 16, c: "#FFD6C2" },
-    { x: 16.5, h: 11, c: "#CDEFD9" },
-    { x: 24, h: 19, c: "#E2D9FF" },
-  ];
+export function LogoMark({ size = 36 }: { size?: number; delay?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
+      <defs>
+        <linearGradient id="jarwis-core" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#8A68EE" />
+          <stop offset="55%" stopColor="#4F8FEA" />
+          <stop offset="100%" stopColor="#CDEFD9" />
+        </linearGradient>
+      </defs>
       <rect x="0" y="0" width="36" height="36" rx="11" fill="#23212B" />
-      {bars.map((b, i) => (
-        <motion.rect
-          key={i}
-          x={b.x}
-          y={27 - b.h}
-          width="5.5"
-          height={b.h}
-          rx="2.75"
-          fill={b.c}
-          style={{ originY: 1, transformBox: "fill-box" }}
-          initial={reduce ? false : { scaleY: 0 }}
-          animate={{ scaleY: 1 }}
-          transition={{ ...BOUNCY, delay: delay + 0.12 + i * 0.08 }}
-        />
-      ))}
-      <circle cx="26.75" cy="6.5" r="2" fill="#FFF1B8" />
+      <circle cx="18" cy="18" r="11" fill="none" stroke="url(#jarwis-core)" strokeWidth="2.2" strokeDasharray="18 5 8 5" />
+      <circle cx="18" cy="18" r="6.5" fill="none" stroke="#FFD6C2" strokeWidth="1.6" strokeOpacity="0.9" />
+      <path d="M18 11.5L19.8 16.2L24.5 18L19.8 19.8L18 24.5L16.2 19.8L11.5 18L16.2 16.2Z" fill="#FFF1B8" />
     </svg>
   );
 }
