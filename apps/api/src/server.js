@@ -29,8 +29,25 @@ app.setErrorHandler((err, req, reply) => {
 const normPhone = p => String(p || '').replace(/[^\d+]/g, '');
 
 app.get('/health', async () => ({ ok: true, service: 'leyla-api', db: 'sqlite' }));
-const UI = new URL('../public/index.html', import.meta.url);
+const WEB_OUT = path.resolve(new URL('../../web/out', import.meta.url).pathname);
+const HAS_NEXT = fs.existsSync(path.join(WEB_OUT, 'index.html'));
+const UI = HAS_NEXT ? path.join(WEB_OUT, 'index.html') : new URL('../public/index.html', import.meta.url);
 app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(fs.readFileSync(UI)));
+const MIME_MAP = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+if (HAS_NEXT) {
+  app.get('/_next/*', async (req, reply) => {
+    const rel = req.url.split('?')[0].replace(/^\/+/, '');
+    const full = path.resolve(WEB_OUT, rel);
+    if (!full.startsWith(WEB_OUT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return reply.code(404).send('not found');
+    return reply.type(MIME_MAP[path.extname(full)] || 'application/octet-stream').header('cache-control', 'public, max-age=31536000, immutable').send(fs.readFileSync(full));
+  });
+  app.get('/avatars/*', async (req, reply) => {
+    const rel = req.url.split('?')[0].replace(/^\/+/, '');
+    const full = path.resolve(WEB_OUT, rel);
+    if (!full.startsWith(WEB_OUT) || !fs.existsSync(full)) return reply.code(404).send('not found');
+    return reply.type(MIME_MAP[path.extname(full)] || 'image/svg+xml').header('cache-control', 'public, max-age=86400').send(fs.readFileSync(full));
+  });
+}
 // PWA files (L-012)
 const STATIC = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'text/javascript; charset=utf-8', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/icon.svg': 'image/svg+xml' };
 for (const [path, type] of Object.entries(STATIC))
@@ -63,7 +80,7 @@ app.post('/auth/verify', async (req) => {
 
 app.addHook('preHandler', async (req) => {
   const path = req.url.split('?')[0];
-  if (path === '/' || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
+  if (path === '/' || path.startsWith('/_next/') || path.startsWith('/avatars/') || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
   const h = req.headers.authorization || '';
   try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET).sub; } catch { throw fail(401, 'unauthorized'); }
 });

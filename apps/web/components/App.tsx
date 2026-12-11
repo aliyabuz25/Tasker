@@ -1,0 +1,768 @@
+"use client";
+
+import {
+  CalendarRange,
+  Check,
+  KanbanSquare,
+  LogOut,
+  Mic,
+  Plus,
+  Search,
+  Send,
+  Settings,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CopilotOrb } from "@/components/hero/CopilotOrb";
+import { LeylaSettings } from "@/components/LeylaSettings";
+import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
+import { LogoMark, Mascot } from "@/components/ui/Brand";
+import { ProgressRing } from "@/components/ui/Stats";
+import {
+  api,
+  getToken,
+  setToken,
+  type ApiBranch,
+  type ApiCompany,
+  type ApiMember,
+  type ApiMessage,
+  type ApiTask,
+  type ApiUser,
+} from "@/lib/api";
+
+type ViewId = "chat" | "board" | "day" | "team" | "ai";
+
+const COLS = [
+  { id: "todo", label: "Gözləyir", tone: "bg-lilac/40", dot: "bg-lilac-deep", next: "in_progress" },
+  { id: "in_progress", label: "İcrada", tone: "bg-sky/40", dot: "bg-sky-deep", next: "done" },
+  { id: "done", label: "Bitib", tone: "bg-mint/40", dot: "bg-mint-deep", next: "todo" },
+] as const;
+
+const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
+const fmtDate = (iso: string | null) => {
+  if (!iso) return "Tarixsiz";
+  const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+};
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<ApiUser | null>(null);
+  const [co, setCo] = useState<ApiCompany | null>(null);
+  const [branches, setBranches] = useState<ApiBranch[]>([]);
+  const [members, setMembers] = useState<ApiMember[]>([]);
+  const [tasks, setTasks] = useState<ApiTask[]>([]);
+  const [messages, setMessages] = useState<ApiMessage[]>([]);
+
+  const [view, setView] = useState<ViewId>("board");
+  const [branchFilter, setBranchFilter] = useState<string | null>(null);
+  const [boardFilter, setBoardFilter] = useState<"all" | "mine" | "late">("all");
+  const [search, setSearch] = useState("");
+  const [chatText, setChatText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  // Auth / Company states
+  const [phone, setPhone] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [authErr, setAuthErr] = useState("");
+
+  // Add member / branch quick modal
+  const [addMode, setAddMode] = useState<null | "member" | "branch">(null);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newBranchId, setNewBranchId] = useState("");
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  const loadAll = useCallback(async (companyId: string) => {
+    const [b, m, t, msgs] = await Promise.all([
+      api<ApiBranch[]>("GET", `/companies/${companyId}/branches`),
+      api<ApiMember[]>("GET", `/companies/${companyId}/members`),
+      api<ApiTask[]>("GET", "/tasks"),
+      api<ApiMessage[]>("GET", "/messages"),
+    ]);
+    setBranches(b);
+    setMembers(m);
+    setTasks(t);
+    setMessages(msgs);
+  }, []);
+
+  const boot = useCallback(async () => {
+    if (!getToken()) {
+      setReady(true);
+      return;
+    }
+    try {
+      const r = await api<{ user: ApiUser; companies: ApiCompany[] }>("GET", "/me");
+      setMe(r.user);
+      const c = r.companies[0] || null;
+      setCo(c);
+      if (c) await loadAll(c.id);
+    } catch {
+      setToken("");
+    } finally {
+      setReady(true);
+    }
+  }, [loadAll]);
+
+  useEffect(() => {
+    boot();
+  }, [boot]);
+
+  const switchView = (v: ViewId) => {
+    setView(v);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    window.scrollTo(0, 0);
+  };
+
+  async function requestOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthErr("");
+    try {
+      const r = await api<{ sent: boolean; dev_code?: string }>("POST", "/auth/request", { phone });
+      setOtpSent(true);
+      if (r.dev_code) setOtpCode(r.dev_code);
+    } catch (err: any) {
+      setAuthErr(err.message);
+    }
+  }
+
+  async function verifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthErr("");
+    try {
+      const r = await api<{ token: string; user: ApiUser }>("POST", "/auth/verify", {
+        phone,
+        code: otpCode,
+        full_name: fullName || undefined,
+      });
+      setToken(r.token);
+      setMe(r.user);
+      await boot();
+    } catch (err: any) {
+      setAuthErr(err.message);
+    }
+  }
+
+  async function createCompany(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthErr("");
+    try {
+      await api("POST", "/companies", { name: companyName });
+      await boot();
+    } catch (err: any) {
+      setAuthErr(err.message);
+    }
+  }
+
+  async function sendChat(e?: React.FormEvent) {
+    e?.preventDefault();
+    const body = chatText.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setChatText("");
+    try {
+      await api("POST", "/messages", { body });
+      if (co) await loadAll(co.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function confirmMsg(id: string) {
+    await api("POST", `/messages/${id}/confirm`, {});
+    if (co) await loadAll(co.id);
+  }
+
+  async function rejectMsg(id: string) {
+    await api("POST", `/messages/${id}/reject`);
+    if (co) await loadAll(co.id);
+  }
+
+  async function advanceTask(t: ApiTask, nextStatus: string) {
+    await api("PATCH", `/tasks/${t.id}`, { status: nextStatus });
+    if (co) await loadAll(co.id);
+  }
+
+  async function submitQuickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!co) return;
+    if (addMode === "branch") {
+      await api("POST", `/companies/${co.id}/branches`, { name: newName });
+    } else if (addMode === "member") {
+      await api("POST", `/companies/${co.id}/members`, {
+        full_name: newName,
+        phone: newPhone,
+        branch_id: newBranchId || null,
+      });
+    }
+    setAddMode(null);
+    setNewName("");
+    setNewPhone("");
+    await loadAll(co.id);
+  }
+
+  const memberBranchMap = useMemo(() => new Map(members.map((m) => [m.id, m.branch_id])), [members]);
+
+  const filteredTasks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (t.status === "cancelled") return false;
+      if (branchFilter && !t.assignees.some((a) => memberBranchMap.get(a.user_id) === branchFilter)) return false;
+      if (q && !t.title.toLowerCase().includes(q)) return false;
+      if (boardFilter === "mine" && me && !t.assignees.some((a) => a.user_id === me.id)) return false;
+      if (boardFilter === "late" && !(t.due_at && t.status !== "done" && new Date(t.due_at) < new Date())) return false;
+      return true;
+    });
+  }, [tasks, branchFilter, search, boardFilter, me, memberBranchMap]);
+
+  const doneCount = filteredTasks.filter((t) => t.status === "done").length;
+  const openCount = filteredTasks.length - doneCount;
+  const lateCount = filteredTasks.filter((t) => t.due_at && t.status !== "done" && new Date(t.due_at) < new Date()).length;
+  const pct = filteredTasks.length ? Math.round((doneCount / filteredTasks.length) * 100) : 0;
+
+  if (!ready) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-canvas text-ink-2">
+        <div className="flex items-center gap-3">
+          <LogoMark size={36} />
+          <span className="font-display text-lg font-bold text-ink">Leyla yüklənir…</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Login screen
+  if (!me) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-canvas p-4">
+        <div className="clay w-full max-w-[400px] rounded-[28px] bg-sheet p-7">
+          <div className="mb-5 flex items-center gap-3">
+            <LogoMark size={40} />
+            <div>
+              <h1 className="font-display text-[22px] font-bold text-ink">Leyla</h1>
+              <p className="text-[12.5px] text-ink-3">Komanda tapşırıqları və xatırlatmalar</p>
+            </div>
+          </div>
+          {!otpSent ? (
+            <form onSubmit={requestOtp} className="flex flex-col gap-3">
+              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+                Telefon nömrəsi
+                <input
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+994501112233"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+              <button type="submit" className="mt-1 rounded-2xl bg-ink py-2.5 text-[14px] font-semibold text-white">
+                Kod göndər
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={verifyOtp} className="flex flex-col gap-3">
+              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+                6 rəqəmli kod
+                <input
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="123456"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+                Ad Soyad (istəyə bağlı)
+                <input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Əli"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+              <button type="submit" className="mt-1 rounded-2xl bg-ink py-2.5 text-[14px] font-semibold text-white">
+                Daxil ol
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Company setup screen
+  if (!co) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-canvas p-4">
+        <div className="clay w-full max-w-[400px] rounded-[28px] bg-sheet p-7">
+          <div className="mb-4 flex items-center gap-3">
+            <LogoMark size={38} />
+            <h1 className="font-display text-[20px] font-bold text-ink">Şirkətinizi yaradın</h1>
+          </div>
+          <form onSubmit={createCompany} className="flex flex-col gap-3">
+            <input
+              required
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="Şirkət adı"
+              className="w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+            />
+            {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+            <button type="submit" className="rounded-2xl bg-ink py-2.5 text-[14px] font-semibold text-white">
+              Yarat
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
+    { id: "chat", label: "Leyla AI", icon: <Sparkles size={16} /> },
+    { id: "board", label: "Lövhə", icon: <KanbanSquare size={16} />, count: openCount },
+    { id: "day", label: "Gün planı", icon: <CalendarRange size={16} /> },
+    { id: "team", label: "Komanda", icon: <Users size={16} />, count: members.length },
+    { id: "ai", label: "Ayarlar", icon: <Settings size={16} />, ownerOnly: true },
+  ];
+
+  return (
+    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink">
+      {/* Ambient drifting pastel blobs (07-kanbo) */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-lilac/60 blur-3xl" />
+        <div className="absolute -right-24 top-1/4 h-80 w-80 rounded-full bg-peach/55 blur-3xl" />
+        <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-sky/50 blur-3xl" />
+      </div>
+
+      {/* Desktop Sidebar (07-kanbo) */}
+      <aside className="relative z-10 hidden w-[248px] shrink-0 flex-col px-4 pb-4 pt-5 lg:flex">
+        <div className="flex items-center gap-2.5 px-1.5">
+          <LogoMark size={36} />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="font-display text-[21px] font-bold tracking-[-0.02em]">Leyla</div>
+            <div className="truncate text-[11.5px] font-medium text-ink-3">{co.name}</div>
+          </div>
+        </div>
+
+        <label className="mt-5 flex h-10 items-center gap-2 rounded-2xl border border-white/70 bg-white/60 px-3 text-[13px] text-ink-3 focus-within:bg-white">
+          <Search size={15} />
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (view !== "board") switchView("board");
+            }}
+            placeholder="Tapşırıq axtar…"
+            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
+          />
+          <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
+        </label>
+
+        <nav className="mt-3 flex flex-col gap-0.5">
+          {NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => switchView(n.id)}
+              className={`flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] font-medium transition ${
+                view === n.id ? "bg-white font-semibold text-ink shadow-xs" : "text-ink-2 hover:bg-white/60 hover:text-ink"
+              }`}
+            >
+              <span className={view === n.id ? "text-lilac-deep" : "text-ink-3"}>{n.icon}</span>
+              {n.label}
+              {n.count != null && (
+                <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-ink-3 tabular">{n.count}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-5 flex items-center justify-between px-2.5">
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-3">Filiallar</span>
+          <button
+            type="button"
+            onClick={() => setAddMode("branch")}
+            className="grid h-6 w-6 place-items-center rounded-lg bg-white/70 text-ink-2 hover:bg-white"
+            title="Filial əlavə et"
+          >
+            <Plus size={14} />
+          </button>
+        </div>
+        <div className="mt-2 flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => setBranchFilter(null)}
+            className={`rounded-xl px-2.5 py-1.5 text-left text-[13px] font-medium ${!branchFilter ? "bg-white font-semibold text-ink" : "text-ink-2 hover:bg-white/50"}`}
+          >
+            Bütün filiallar
+          </button>
+          {branches.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setBranchFilter(b.id)}
+              className={`truncate rounded-xl px-2.5 py-1.5 text-left text-[13px] font-medium ${
+                branchFilter === b.id ? "bg-white font-semibold text-ink" : "text-ink-2 hover:bg-white/50"
+              }`}
+            >
+              {b.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-auto pt-4">
+          <div className="mb-2.5 flex items-center gap-2.5 rounded-[22px] border border-white/90 bg-white/75 p-3 shadow-xs">
+            <Mascot size={52} />
+            <div className="min-w-0 leading-tight">
+              <div className="font-display text-[13px] font-bold text-ink">Səsli asistan</div>
+              <div className="text-[11.5px] text-ink-3">Səsli xatırlatma üçün hazırdır</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-2xl bg-white/75 p-2.5">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lilac font-display text-[13px] font-bold text-lilac-ink">
+              {me.full_name.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-[13px] font-semibold text-ink">{me.full_name}</div>
+              <div className="text-[11px] text-ink-3">{co.role}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setToken(""); setMe(null); setCo(null); }}
+              title="Çıxış"
+              className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Floating Sheet (07-kanbo) */}
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col lg:p-3 lg:pl-0">
+        <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet lg:min-h-[calc(100vh-24px)] lg:rounded-[32px] lg:border lg:border-white/80">
+          {/* Header */}
+          <header className="border-b border-line px-5 pt-5 pb-3 lg:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[12px] font-medium text-ink-3">
+                  {co.name} › {branchFilter ? branches.find((b) => b.id === branchFilter)?.name : "Bütün filiallar"}
+                </div>
+                <h1 className="mt-1 font-display text-[26px] font-bold tracking-[-0.03em] text-ink lg:text-[32px]">
+                  {NAV.find((n) => n.id === view)?.label}
+                </h1>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="clay flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2">
+                  <ProgressRing value={pct} size={38} color="#2f9a63" />
+                  <div>
+                    <div className="text-[11px] text-ink-3">Tamamlandı</div>
+                    <div className="font-display text-[16px] font-bold tabular">{doneCount}/{filteredTasks.length}</div>
+                  </div>
+                </div>
+                <div className="clay rounded-[20px] bg-white px-3.5 py-2">
+                  <div className="text-[11px] text-ink-3">Gecikir</div>
+                  <div className="font-display text-[16px] font-bold text-rose-ink tabular">{lateCount}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabs */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex max-w-full gap-1 overflow-x-auto pb-1">
+                {NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => switchView(n.id)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 font-display text-[14px] font-semibold transition ${
+                      view === n.id ? "bg-ink text-white" : "text-ink-3 hover:bg-canvas hover:text-ink"
+                    }`}
+                  >
+                    {n.icon}
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+
+              {view === "board" && (
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-xl bg-ink/[0.05] p-1">
+                    {(["all", "mine", "late"] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setBoardFilter(f)}
+                        className={`rounded-lg px-2.5 py-1 text-[12.5px] font-semibold ${
+                          boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3"
+                        }`}
+                      >
+                        {f === "all" ? "Hamısı" : f === "mine" ? "Mənim" : "Gecikən"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {/* Body */}
+          <div ref={bodyRef} className="flex-1 overflow-y-auto p-5 lg:p-7">
+            {view === "chat" && (
+              <div className="mx-auto flex max-w-[820px] flex-col gap-4">
+                <div className="mesh-copilot flex flex-wrap items-center gap-4 rounded-[28px] p-5 shadow-md">
+                  <CopilotOrb mode={sending ? "thinking" : "idle"} />
+                  <form onSubmit={sendChat} className="min-w-0 flex-1">
+                    <div className="ai-border flex items-center gap-2 rounded-2xl bg-white px-3 py-2">
+                      <input
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
+                        className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setVoiceOpen(true)}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-ink-2 hover:bg-lilac hover:text-lilac-ink"
+                        title="Səsli xatırlatma"
+                      >
+                        <Mic size={17} />
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={sending}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Send size={16} />
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  {messages.slice(-25).map((m) => (
+                    <div
+                      key={m.id}
+                      className={`max-w-[90%] rounded-2xl px-4 py-3 text-[14px] ${
+                        m.sender === "user"
+                          ? "ml-auto bg-ink text-white"
+                          : "clay mr-auto border border-line bg-white text-ink"
+                      }`}
+                    >
+                      <div className="whitespace-pre-wrap">{m.body}</div>
+                      {m.proposal && m.proposal_state === "pending" && (
+                        <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => confirmMsg(m.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                          >
+                            <Check size={14} /> Təsdiqlə
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => rejectMsg(m.id)}
+                            className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12.5px] font-semibold text-ink-2"
+                          >
+                            İmtina
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {view === "board" && (
+              <div className="grid gap-4 md:grid-cols-3">
+                {COLS.map((col) => {
+                  const list = filteredTasks.filter((t) => (t.status === "review" ? "in_progress" : t.status) === col.id);
+                  return (
+                    <section key={col.id} className={`rounded-[24px] p-3.5 ${col.tone}`}>
+                      <div className="mb-3 flex items-center gap-2 px-1">
+                        <span className={`h-2.5 w-2.5 rounded-full ${col.dot}`} />
+                        <h3 className="font-display text-[15px] font-bold text-ink">{col.label}</h3>
+                        <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[11.5px] font-bold text-ink-2 tabular">{list.length}</span>
+                      </div>
+                      <div className="flex flex-col gap-2.5">
+                        {list.map((t) => (
+                          <article key={t.id} className="clay rounded-[20px] bg-white p-3.5 transition hover:-translate-y-0.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="text-[14px] font-semibold text-ink">{t.title}</div>
+                              <button
+                                type="button"
+                                onClick={() => advanceTask(t, col.next)}
+                                className="shrink-0 rounded-lg border border-line bg-canvas px-2 py-1 text-[11px] font-semibold text-ink-2 hover:bg-ink hover:text-white"
+                              >
+                                {col.id === "done" ? "Aç" : "İrəli"}
+                              </button>
+                            </div>
+                            <div className="mt-3 flex items-center justify-between text-[12px] text-ink-3">
+                              <span>{fmtDate(t.due_at)}</span>
+                              <div className="flex -space-x-1.5">
+                                {t.assignees.map((a) => (
+                                  <span
+                                    key={a.user_id}
+                                    title={a.name}
+                                    className="grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-lilac text-[10px] font-bold text-lilac-ink"
+                                  >
+                                    {a.name.slice(0, 1).toUpperCase()}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                        {!list.length && <div className="py-6 text-center text-[13px] text-ink-3">Boşdur</div>}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+            {view === "day" && (
+              <div className="mx-auto flex max-w-[780px] flex-col gap-3">
+                {filteredTasks.map((t) => (
+                  <div key={t.id} className="clay flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
+                    <div className="min-w-0">
+                      <div className={`font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
+                      <div className="text-[12px] text-ink-3">
+                        {fmtDate(t.due_at)} · {t.assignees.map((a) => a.name).join(", ") || "Təyin edilməyib"}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => advanceTask(t, t.status === "done" ? "todo" : "done")}
+                      className="shrink-0 rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12px] font-semibold text-ink hover:bg-ink hover:text-white"
+                    >
+                      {t.status === "done" ? "Geri al" : "Tamamla"}
+                    </button>
+                  </div>
+                ))}
+                {!filteredTasks.length && <div className="py-10 text-center text-ink-3">Bu gün üçün tapşırıq yoxdur.</div>}
+              </div>
+            )}
+
+            {view === "team" && (
+              <div>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddMode("member")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13.5px] font-semibold text-white"
+                  >
+                    <UserPlus size={15} /> İşçi əlavə et
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddMode("branch")}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink"
+                  >
+                    <Plus size={15} /> Filial əlavə et
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {members.map((m) => {
+                    const mTasks = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === m.id));
+                    return (
+                      <div key={m.id} className="clay flex items-center gap-3 rounded-[22px] bg-white p-4">
+                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-peach font-display text-[15px] font-bold text-peach-ink">
+                          {m.full_name.slice(0, 1).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
+                          <div className="text-[12px] text-ink-3">{m.role} · {m.phone}</div>
+                          <div className="mt-1 text-[12px] font-semibold text-lilac-ink">{mTasks.length} açıq tapşırıq</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {view === "ai" && <LeylaSettings companyId={co.id} myPhone={me.phone} />}
+          </div>
+        </div>
+      </main>
+
+      {/* Bottom-right AI Voice Assistant FAB */}
+      <button
+        type="button"
+        onClick={() => setVoiceOpen(true)}
+        aria-label="Səsli xatırlatma"
+        className="fixed right-5 bottom-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5"
+      >
+        <Mic size={24} />
+      </button>
+
+      <LeylaVoiceModal
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        members={members}
+        meId={me.id}
+        onCreated={() => { if (co) loadAll(co.id); }}
+      />
+
+      {/* Quick Add Member / Branch Modal */}
+      {addMode && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
+          <form onSubmit={submitQuickAdd} className="clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
+            <h3 className="font-display text-[17px] font-bold text-ink">{addMode === "branch" ? "Yeni filial" : "Yeni işçi"}</h3>
+            <div className="mt-3 flex flex-col gap-2.5">
+              <input
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={addMode === "branch" ? "Filial adı" : "Ad Soyad"}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
+              />
+              {addMode === "member" && (
+                <>
+                  <input
+                    required
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    placeholder="+994501234567"
+                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
+                  />
+                  <select
+                    value={newBranchId}
+                    onChange={(e) => setNewBranchId(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
+                  >
+                    <option value="">Filialsız</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <div className="mt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setAddMode(null)} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold">
+                  Ləğv et
+                </button>
+                <button type="submit" className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
+                  Əlavə et
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

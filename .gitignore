@@ -11,3 +11,5 @@ apps/api/data/
 *.sqlite-wal
 *.sqlite-shm
 services/adminerevo/adminer.php
+apps/web/.next/
+apps/web/out/
