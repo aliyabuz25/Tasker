@@ -415,6 +415,14 @@ html, body { max-width:100%; overflow-x:hidden; }
 .task.clay:hover,.pcard.clay:hover,.kpi.clay:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 #fff,0 10px 24px -10px rgba(70,50,110,.26),0 20px 36px -20px rgba(70,50,110,.45)}
 .sticker{animation:bob 3.2s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+@media (min-width:961px) {
+  .main { padding:12px 12px 12px 0; }
+  .sheet { border-radius:32px; border:1px solid rgba(255,255,255,.85); }
+}
+.side-search { margin:14px 0 8px; display:flex; align-items:center; gap:8px; height:38px; padding:0 11px; border-radius:14px; border:1px solid rgba(255,255,255,.75); background:rgba(255,255,255,.62); color:var(--ink3); font-size:13px; }
+.side-search:focus-within { background:#fff; border-color:var(--line2); }
+.side-search input { border:0; background:transparent; outline:none; min-width:0; flex:1; font-size:13px; color:var(--ink); }
+.side-search kbd { background:rgba(35,33,43,.06); border-radius:6px; padding:2px 6px; font:600 10.5px var(--sans); color:var(--ink3); }
 @media (max-width:640px) { .copilot { flex-wrap:wrap; padding:14px; gap:12px; } .compose { min-width:0; width:100%; } }
 </style>
 </head>
@@ -427,6 +435,7 @@ html, body { max-width:100%; overflow-x:hidden; }
   <aside id="side" hidden>
     <div class="brand"><div class="logo"><i style="height:10px;background:#cfe3ff"></i><i style="height:18px;background:#ffd6c2"></i><i style="height:13px;background:#cdefd9"></i></div>
       <div><b>Leyla</b><small id="sideCo"></small></div></div>
+    <label class="side-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="sideSearch" placeholder="Tapşırıq axtar…"><kbd>⌘K</kbd></label>
     <div class="side-nav" id="sideNav">
       <button data-v="chat"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>Leyla AI</button>
       <button data-v="day"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/></svg>Gün planı<span class="n" id="nToday">0</span></button>
@@ -794,6 +803,8 @@ function show(v) {
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
 $('sideNav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { renderDay.scrolled = false; show(b.dataset.v); } };
 $('newTask').onclick = () => { show('chat'); setTimeout(() => $('txt').focus(), 50); };
+$('sideSearch').oninput = () => { if (view !== 'board') show('board'); else renderBoard(); };
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('sideSearch')?.focus(); } });
 $('seg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; boardFilter = b.dataset.f; for (const x of $('seg').children) x.classList.toggle('on', x === b); renderBoard(); };
 addEventListener('resize', moveBlob);
 
@@ -1088,6 +1099,8 @@ const COLS = [['todo', 'Gözləyir', 'lilac', '<svg width="15" height="15" viewB
 const NEXT = { todo: ['in_progress', 'Başla'], in_progress: ['done', 'Bitir'], review: ['done', 'Bitir'], done: ['todo', 'Yenidən aç'] };
 function renderBoard() {
   let vis = tasks.filter(inBranch);
+  const sq = ($('sideSearch')?.value || '').trim().toLowerCase();
+  if (sq) vis = vis.filter(t => (t.title || '').toLowerCase().includes(sq));
   if (boardFilter === 'mine') vis = vis.filter(t => t.assignees.some(a => a.user_id === me.id));
   if (boardFilter === 'late') vis = vis.filter(isLate);
   $('board').innerHTML = COLS.map(([st, label, tone, icon]) => {
