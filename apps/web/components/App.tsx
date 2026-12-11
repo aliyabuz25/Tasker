@@ -35,7 +35,7 @@ import {
   type ApiUser,
 } from "@/lib/api";
 
-type ViewId = "chat" | "board" | "day" | "team" | "ai";
+type ViewId = "board" | "day" | "team" | "ai";
 
 const COLS = [
   { id: "todo", label: "Gözləyir", tone: "bg-lilac/40", dot: "bg-lilac-deep", next: "in_progress" },
@@ -360,7 +360,6 @@ export default function App() {
   }
 
   const NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
-    { id: "chat", label: "Leyla AI", icon: <Sparkles size={16} /> },
     { id: "board", label: "Lövhə", icon: <KanbanSquare size={16} />, count: openCount },
     { id: "day", label: "Gün planı", icon: <CalendarRange size={16} /> },
     { id: "team", label: "Komanda", icon: <Users size={16} />, count: members.length },
@@ -547,72 +546,6 @@ export default function App() {
 
           {/* Body */}
           <div ref={bodyRef} className="flex-1 overflow-y-auto p-5 lg:p-7">
-            {view === "chat" && (
-              <div className="mx-auto flex max-w-[820px] flex-col gap-4">
-                <div className="mesh-copilot flex flex-wrap items-center gap-4 rounded-[28px] p-5 shadow-md">
-                  <CopilotOrb mode={sending ? "thinking" : "idle"} />
-                  <form onSubmit={sendChat} className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3 py-2 focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-lilac-deep">
-                      <input
-                        value={chatText}
-                        onChange={(e) => setChatText(e.target.value)}
-                        placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
-                        className="min-w-0 flex-1 rounded-none bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setVoiceOpen(true)}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-ink-2 hover:bg-lilac hover:text-lilac-ink"
-                        title="Səsli xatırlatma"
-                      >
-                        <Mic size={17} />
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={sending}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white hover:opacity-90 disabled:opacity-50"
-                      >
-                        <Send size={16} />
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                <div className="flex flex-col gap-3">
-                  {messages.slice(-25).map((m) => (
-                    <div
-                      key={m.id}
-                      className={`max-w-[90%] rounded-2xl px-4 py-3 text-[14px] ${
-                        m.sender === "user"
-                          ? "ml-auto bg-ink text-white"
-                          : "clay mr-auto border border-line bg-white text-ink"
-                      }`}
-                    >
-                      <div className="whitespace-pre-wrap">{m.body}</div>
-                      {m.proposal && m.proposal_state === "pending" && (
-                        <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-2.5">
-                          <button
-                            type="button"
-                            onClick={() => confirmMsg(m.id)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-white"
-                          >
-                            <Check size={14} /> Təsdiqlə
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => rejectMsg(m.id)}
-                            className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12.5px] font-semibold text-ink-2"
-                          >
-                            İmtina
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {view === "board" && (
               <Board
                 tasks={kanboTasks}
