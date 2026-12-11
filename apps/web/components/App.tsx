@@ -20,6 +20,7 @@ import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark, Mascot } from "@/components/ui/Brand";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
 import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
@@ -823,19 +824,19 @@ export default function App() {
                 />
               </label>
 
-              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Dil
-                <select
+              <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                <div className="mb-1.5">Dil</div>
+                <SelectMenu
                   value={profLang}
-                  onChange={(e) => setProfLang(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] text-ink"
-                >
-                  <option value="az">Azərbaycan</option>
-                  <option value="tr">Türkçe</option>
-                  <option value="en">English</option>
-                  <option value="ru">Русский</option>
-                </select>
-              </label>
+                  onChange={setProfLang}
+                  options={[
+                    { value: "az", label: "Azərbaycan" },
+                    { value: "tr", label: "Türkçe" },
+                    { value: "en", label: "English" },
+                    { value: "ru", label: "Русский" },
+                  ]}
+                />
+              </div>
 
               <div className="mt-1 flex justify-end gap-2 border-t border-line pt-3">
                 <button type="button" onClick={() => setProfileOpen(false)} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2">
@@ -875,18 +876,26 @@ export default function App() {
                 className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
               />
               <div className="grid grid-cols-2 gap-2.5">
-                <select value={editStatus} onChange={(e) => setEditStatus(e.target.value as any)} className="rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]">
-                  <option value="todo">Gözləyir</option>
-                  <option value="in_progress">İcrada</option>
-                  <option value="review">Yoxlamada</option>
-                  <option value="done">Bitib</option>
-                </select>
-                <select value={editPriority} onChange={(e) => setEditPriority(e.target.value as any)} className="rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]">
-                  <option value="low">Aşağı</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">Vacib</option>
-                  <option value="urgent">Təcili</option>
-                </select>
+                <SelectMenu
+                  value={editStatus}
+                  onChange={(v) => setEditStatus(v as any)}
+                  options={[
+                    { value: "todo", label: "Gözləyir" },
+                    { value: "in_progress", label: "İcrada" },
+                    { value: "review", label: "Yoxlamada" },
+                    { value: "done", label: "Bitib" },
+                  ]}
+                />
+                <SelectMenu
+                  value={editPriority}
+                  onChange={(v) => setEditPriority(v as any)}
+                  options={[
+                    { value: "low", label: "Aşağı" },
+                    { value: "normal", label: "Normal" },
+                    { value: "high", label: "Vacib" },
+                    { value: "urgent", label: "Təcili" },
+                  ]}
+                />
               </div>
               <input
                 type="datetime-local"
@@ -939,16 +948,11 @@ export default function App() {
                     placeholder="+994501234567"
                     className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
                   />
-                  <select
+                  <SelectMenu
                     value={newBranchId}
-                    onChange={(e) => setNewBranchId(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
-                  >
-                    <option value="">Filialsız</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
+                    onChange={setNewBranchId}
+                    options={[{ value: "", label: "Filialsız" }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
+                  />
                 </>
               )}
               <div className="mt-2 flex justify-end gap-2">
