@@ -22,11 +22,8 @@ services:
       retries: 3
 
   adminer:
-    image: adminer:latest
+    build: ../services/adminerevo
     restart: unless-stopped
-    environment:
-      ADMINER_DESIGN: nette
-      ADMINER_PLUGINS: "tables-filter tinymce dump-json dump-zip edit-foreign login-password-less"
     volumes:
       - leyla-data:/data
     ports:

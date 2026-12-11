@@ -10,3 +10,4 @@ apps/api/data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+services/adminerevo/adminer.php

@@ -31,12 +31,10 @@ services:
       retries: 3
 
   leyla-adminer:
-    image: adminer:latest
+    build: ../services/adminerevo
+    image: tasker-adminerevo:latest
     container_name: leyla-adminer
     restart: unless-stopped
-    environment:
-      ADMINER_DESIGN: nette
-      ADMINER_PLUGINS: "tables-filter tinymce dump-json dump-zip edit-foreign login-password-less"
     volumes:
       - leyla-data:/data
     ports:
