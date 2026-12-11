@@ -404,6 +404,13 @@ html, body { max-width:100%; overflow-x:hidden; }
 .week::-webkit-scrollbar { display:none; }
 .keyrow, .fmt, .team-actions, .acts-row { flex-wrap:wrap; max-width:100%; }
 .keyrow input { min-width:0; flex:1 1 180px; }
+.ai-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ai-subtab{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:12px;padding:8px 14px;font:600 13.5px var(--sans);cursor:pointer;transition:all .15s ease}
+.ai-subtab:hover{border-color:var(--line2);color:var(--ink)}
+.ai-subtab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ai-help{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.ai-help summary{cursor:pointer;font-weight:600;color:var(--ink2);font-size:13.5px;user-select:none}
+.ai-help[open] summary{margin-bottom:10px;color:var(--ink)}
 @media (max-width:640px) { .copilot { flex-wrap:wrap; padding:14px; gap:12px; } .compose { min-width:0; width:100%; } }
 </style>
 </head>
@@ -493,8 +500,13 @@ html, body { max-width:100%; overflow-x:hidden; }
         </div>
       </section>
       <section id="v-ai" hidden>
-        <div class="ai-panel">
-          <div class="aicard clay">
+        <div class="ai-subtabs" id="aiSubtabs">
+          <button type="button" class="ai-subtab on" data-asub="llm">🤖 Süni intellekt</button>
+          <button type="button" class="ai-subtab" data-asub="stt">🎙️ Səs → mətn</button>
+          <button type="button" class="ai-subtab" data-asub="wa">💬 WhatsApp</button>
+        </div>
+        <div class="ai-panel" style="display:block;max-width:760px">
+          <div class="aicard clay" id="aiTabLlm">
             <div class="ai-head"><div class="mini-orb"></div><div><h3>Süni intellekt bağlantısı</h3><div class="hint" id="aiNow">Yüklənir…</div></div></div>
             <ol class="wiz">
               <li class="wstep" id="st1"><span class="sn">1</span><div class="sb">
@@ -523,10 +535,22 @@ html, body { max-width:100%; overflow-x:hidden; }
                 <div class="testres" id="aiRes" hidden></div>
               </div></li>
             </ol>
+            <details class="ai-help">
+              <summary>Necə işləyir və tez-tez rast gəlinən xətalar</summary>
+              <p class="hint">Çatda yazdığınız mesajı bu model oxuyur: kimə, nə, nə vaxt. Açar yoxdursa qaydalarla oxunur. Açar yalnız serverdə şifrələnib saxlanır.</p>
+              <table class="errtab" style="margin-top:8px">
+                <tr><td>401</td><td>Açar səhvdir və ya boşluqla kopyalanıb</td></tr>
+                <tr><td>402</td><td>API əlavəsi alınmayıb və ya bitib</td></tr>
+                <tr><td>403</td><td>Serverin IP-sinə icazə yoxdur</td></tr>
+                <tr><td>404</td><td>Anthropic ünvanı /v1 ilə bitir (özümüz düzəldirik)</td></tr>
+                <tr><td>429</td><td>Limit dolub</td></tr>
+                <tr><td>Qoşulmur</td><td>http:// və ya port yazılıb, https:// istifadə edin</td></tr>
+              </table>
+            </details>
           </div>
-          <div class="aicard clay" id="sttCard">
+          <div class="aicard clay" id="sttCard" hidden>
             <div class="ai-head"><div class="mini-orb"></div><div><h3>Səs → mətn</h3><div class="hint" id="sttNow">Yüklənir…</div></div></div>
-            <div class="hint" style="margin:6px 0 10px">iPhone və bəzi brauzerlər səsi özü tanımır. O zaman səs bu xidmətlə mətnə çevrilir. GhostCLI və Anthropic bunu etmir, ona görə ayrıca açar lazımdır.</div>
+            <div class="hint" style="margin:6px 0 10px">Brauzer səsi aktivdir. Daha yüksək dəqiqlik üçün əlavə olaraq Groq və ya OpenAI açarı yaza bilərsiniz.</div>
             <div class="presets" id="sttPresets"><button class="preset on" data-sp="groq">Groq (pulsuz)</button><button class="preset" data-sp="openai">OpenAI</button><button class="preset" data-sp="custom">Öz ünvanı</button></div>
             <div class="hint" id="sttGetKey"></div>
             <div class="keyrow" style="margin-top:8px"><input id="sttKey" type="password" autocomplete="off" placeholder="gsk_…"></div>
@@ -534,34 +558,21 @@ html, body { max-width:100%; overflow-x:hidden; }
             <div class="keyrow" id="sttCustom" hidden style="margin-top:8px"><input id="sttBase" placeholder="https://…/v1"><input id="sttModel" placeholder="whisper-1" style="max-width:180px"></div>
             <div class="acts-row"><span id="sttMsg" style="flex:1;font-size:13px;font-weight:600"></span><button class="btn-soft" id="sttTest">Yoxla</button><button class="btn-dark" id="sttSave">Yadda saxla</button></div>
           </div>
-          <div class="aicard clay side-note">
-            <h3>Necə işləyir</h3>
-            <p>Çatda yazdığınız mesajı bu model oxuyur: kimə, nə, nə vaxt. Alınmasa və ya açar yoxdursa, Leyla sadə qaydalarla oxuyur, kartda <span class="pill lilac">Qayda ilə oxundu</span> görünür.</p>
-            <p>Açar yalnız serverdə saxlanır, brauzerə tam göndərilmir. Dəyişməyi yalnız şirkət sahibi edə bilər.</p>
-            <h3 style="margin-top:16px">Tez-tez xətalar</h3>
-            <table class="errtab">
-              <tr><td>401</td><td>Açar səhvdir və ya boşluqla kopyalanıb</td></tr>
-              <tr><td>402</td><td>API əlavəsi alınmayıb və ya bitib</td></tr>
-              <tr><td>403</td><td>Serverin IP-sinə icazə yoxdur</td></tr>
-              <tr><td>404</td><td>Anthropic ünvanı /v1 ilə bitir (özümüz düzəldirik)</td></tr>
-              <tr><td>429</td><td>Limit dolub</td></tr>
-              <tr><td>Qoşulmur</td><td>http:// və ya port yazılıb, https:// istifadə edin</td></tr>
-            </table>
-            <h3 style="margin-top:18px">WhatsApp Bildirişləri (Baileys)</h3>
-            <div class="hint" id="waNow" style="margin-bottom:8px">Yüklənir…</div>
-            <div id="waQrBox" hidden style="margin:10px 0;text-align:center">
+          <div class="aicard clay" id="waCard" hidden>
+            <div class="ai-head"><div class="mini-orb" style="background:linear-gradient(135deg,#22c55e,#16a34a)"></div><div><h3>WhatsApp Bildirişləri (Baileys)</h3><div class="hint" id="waNow">Yüklənir…</div></div></div>
+            <div id="waQrBox" hidden style="margin:14px 0;text-align:center;padding:14px;border-radius:16px;background:var(--canvas)">
               <img id="waQr" alt="WhatsApp QR" style="width:220px;height:220px;border-radius:14px;border:1px solid var(--line);background:#fff;padding:6px">
-              <div class="hint" style="margin-top:4px">WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.</div>
+              <div class="hint" style="margin-top:6px">WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.</div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
               <button class="btn-dark" id="waConnect" type="button">WhatsApp qoş</button>
               <button class="btn-soft" id="waDisconnect" type="button" hidden>Ayır</button>
             </div>
-            <div id="waTestRow" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <input id="waTestPhone" placeholder="+994501234567" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:7px 10px">
+            <div id="waTestRow" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+              <input id="waTestPhone" placeholder="+994501234567" style="flex:1;min-width:160px;border:1px solid var(--line);border-radius:10px;padding:8px 10px">
               <button class="btn-soft" id="waTestBtn" type="button">Test göndər</button>
             </div>
-            <div class="hint" id="waMsg" style="margin-top:6px"></div>
+            <div class="hint" id="waMsg" style="margin-top:8px"></div>
           </div>
         </div>
       </section>
@@ -1204,6 +1215,15 @@ async function loadAI() {
   loadStt();
   loadWA().catch(() => {});
 }
+$('aiSubtabs').onclick = e => {
+  const b = e.target.closest('[data-asub]'); if (!b) return;
+  const k = b.dataset.asub;
+  for (const x of $('aiSubtabs').children) x.classList.toggle('on', x === b);
+  $('aiTabLlm').hidden = k !== 'llm';
+  $('sttCard').hidden = k !== 'stt';
+  $('waCard').hidden = k !== 'wa';
+  if (k === 'wa') loadWA().catch(() => {});
+};
 let waPoll = null;
 async function loadWA() {
   const s = await api('GET', '/whatsapp/status');
