@@ -84,6 +84,13 @@ export default function App() {
   const [newPhone, setNewPhone] = useState("");
   const [newBranchId, setNewBranchId] = useState("");
 
+  // Edit / Delete task modal
+  const [editTask, setEditTask] = useState<ApiTask | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editStatus, setEditStatus] = useState<ApiTask["status"]>("todo");
+  const [editPriority, setEditPriority] = useState<ApiTask["priority"]>("normal");
+  const [editDue, setEditDue] = useState("");
+
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const loadAll = useCallback(async (companyId: string) => {
@@ -565,6 +572,15 @@ export default function App() {
                 scan={0}
                 onAdvance={handleKanboAdvance}
                 onDropTask={handleKanboDrop}
+                onSelectTask={(id) => {
+                  const found = tasks.find((x) => x.id === id);
+                  if (!found) return;
+                  setEditTask(found);
+                  setEditTitle(found.title);
+                  setEditStatus(found.status);
+                  setEditPriority(found.priority);
+                  setEditDue(found.due_at ? new Date(new Date(found.due_at).getTime() + 4 * 3600e3).toISOString().slice(0, 16) : "");
+                }}
                 members={members}
                 meId={me.id}
                 plan={{
@@ -721,6 +737,74 @@ export default function App() {
       />
 
       {/* Quick Add Member / Branch Modal */}
+      {editTask && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setEditTask(null)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await api("PATCH", `/tasks/${editTask.id}`, {
+                title: editTitle.trim() || editTask.title,
+                status: editStatus,
+                priority: editPriority,
+                due_at: editDue ? new Date(editDue + ":00+04:00").toISOString() : null,
+              });
+              setEditTask(null);
+              if (co) await loadAll(co.id);
+            }}
+            className="clay w-full max-w-[420px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
+          >
+            <h3 className="font-display text-[18px] font-bold text-ink">Tapşırığı redaktə et</h3>
+            <div className="mt-3.5 flex flex-col gap-3">
+              <input
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <select value={editStatus} onChange={(e) => setEditStatus(e.target.value as any)} className="rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]">
+                  <option value="todo">Gözləyir</option>
+                  <option value="in_progress">İcrada</option>
+                  <option value="review">Yoxlamada</option>
+                  <option value="done">Bitib</option>
+                </select>
+                <select value={editPriority} onChange={(e) => setEditPriority(e.target.value as any)} className="rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]">
+                  <option value="low">Aşağı</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">Vacib</option>
+                  <option value="urgent">Təcili</option>
+                </select>
+              </div>
+              <input
+                type="datetime-local"
+                value={editDue}
+                onChange={(e) => setEditDue(e.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]"
+              />
+              <div className="mt-2 flex items-center gap-2 border-t border-line pt-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api("PATCH", `/tasks/${editTask.id}`, { status: "cancelled" });
+                    setEditTask(null);
+                    if (co) await loadAll(co.id);
+                  }}
+                  className="rounded-xl border border-rose bg-rose/30 px-3.5 py-2 text-[13px] font-semibold text-rose-ink"
+                >
+                  Sil
+                </button>
+                <span className="flex-1" />
+                <button type="button" onClick={() => setEditTask(null)} className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2">
+                  Bağla
+                </button>
+                <button type="submit" className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
+                  Yadda saxla
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
       {addMode && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
           <form onSubmit={submitQuickAdd} className="clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">

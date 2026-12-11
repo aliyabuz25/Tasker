@@ -19,6 +19,7 @@ type Props = {
   scan: number;
   onAdvance: (id: string) => void;
   onDropTask?: (id: string, col: ColumnId) => void;
+  onSelectTask?: (id: string) => void;
   members?: ApiMember[];
   meId?: string;
   plan: { run: boolean; key: number; onStep: (i: number) => void; onDone: () => void; onReplay: () => void };
@@ -42,7 +43,7 @@ const HOP: TargetAndTransition = {
 };
 const HOP_LAYOUT: Transition = { duration: 0.62, delay: 0.13, ease: [0.45, 0, 0.3, 1] };
 
-export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, members, meId, plan }: Props) {
+export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, onSelectTask, members, meId, plan }: Props) {
   const reduce = useReducedMotion();
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -149,6 +150,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                         estimateOrder={openOrder.indexOf(task.id)}
                         stack={pile ? ri : -1}
                         onAdvance={col.id === "done" ? undefined : () => onAdvance(task.id)}
+                        onSelect={onSelectTask ? () => onSelectTask(task.id) : undefined}
                       />
                     ))}
                     {items.length === 0 ? (
@@ -193,6 +195,7 @@ function TaskCard({
   estimateOrder,
   stack,
   onAdvance,
+  onSelect,
 }: {
   task: Task;
   hopping: boolean;
@@ -202,6 +205,7 @@ function TaskCard({
   estimateOrder: number;
   stack: number; // ≥0 → index in the 3D pile, -1 → normal list
   onAdvance?: () => void;
+  onSelect?: () => void;
 }) {
   const reduce = useReducedMotion();
   // cards that mount during the board's entrance stagger in; later mounts (filters) pop immediately
@@ -262,6 +266,10 @@ function TaskCard({
       >
         <motion.div {...entrance} style={{ originY: 1 }}>
           <motion.article
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("button")) return;
+              onSelect?.();
+            }}
             onPointerMove={onMove}
             onPointerLeave={onLeave}
             whileHover={reduce || behind ? undefined : WOBBLE}
