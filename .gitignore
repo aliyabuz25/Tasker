@@ -1,0 +1,12 @@
+node_modules/
+infra/.env
+.env
+*.log
+backups/
+*.sql.gz
+backup*.sql
+.DS_Store
+apps/api/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

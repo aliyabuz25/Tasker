@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leyla — tapşırıqlar</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1e1a2b">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Design: Kanbo (07-kanbo.zip) tokens, materials and motion, ported to plain CSS */
+:root {
+  --canvas:#f3edf5; --sheet:#fffdf9; --card:#fff; --line:#ebe4ef; --line2:#ddd4e3;
+  --ink:#23212b; --ink2:#5d5869; --ink3:#948ea0;
+  --peach:#ffd6c2; --mint:#cdefd9; --sky:#cfe3ff; --lilac:#e2d9ff; --butter:#fff1b8; --rose:#ffd3dd;
+  --peach-d:#f08b5e; --mint-d:#2f9a63; --sky-d:#4f8fea; --lilac-d:#8a68ee; --butter-d:#d9a62b; --rose-d:#e0466e;
+  --peach-i:#a8461c; --mint-i:#1d6b42; --sky-i:#2257a8; --lilac-i:#5a3cc2; --butter-i:#85620a; --rose-i:#a82147;
+  --display:'Bricolage Grotesque','DM Sans',ui-sans-serif,sans-serif; --sans:'DM Sans',ui-sans-serif,system-ui,sans-serif;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+}
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--canvas); color:var(--ink); font:14.5px/1.45 var(--sans); -webkit-font-smoothing:antialiased; }
+button { font:inherit; color:inherit; cursor:pointer; }
+input, select, textarea { font:inherit; color:var(--ink); }
+[hidden] { display:none !important; }
+.tabular { font-variant-numeric:tabular-nums; }
+:focus-visible { outline:2.5px solid var(--lilac-d); outline-offset:2px; border-radius:12px; }
+
+/* materials */
+.clay { box-shadow: inset 0 1px 0 #fff, inset 0 -3px 0 rgba(35,33,43,.035), 0 1px 1px rgba(35,33,43,.04), 0 4px 8px -4px rgba(70,50,110,.12), 0 16px 30px -18px rgba(70,50,110,.42); }
+.sheet { background: radial-gradient(120% 60% at 50% -10%, #fff, rgba(255,253,249,0) 60%), var(--sheet);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(35,33,43,.03), 0 40px 80px -40px rgba(70,40,120,.35), 0 12px 24px -16px rgba(70,40,120,.15); }
+.mesh-copilot { background:
+  radial-gradient(60% 120% at 10% 40%, rgba(226,217,255,.95), transparent 60%),
+  radial-gradient(45% 90% at 42% -10%, rgba(255,214,194,.85), transparent 60%),
+  radial-gradient(50% 110% at 66% 115%, rgba(207,227,255,.95), transparent 60%),
+  radial-gradient(40% 80% at 92% 10%, rgba(205,239,217,.75), transparent 60%), #fffbf7; }
+.ai-border { border:1.5px solid transparent; background: linear-gradient(#fffdfa,#fffdfa) padding-box, linear-gradient(120deg,#8a68ee,#f08b5e 45%,#4f8fea 80%,#2f9a63) border-box; }
+.soft-scroll { scrollbar-width:thin; scrollbar-color:#dcd3e3 transparent; }
+
+/* ambient */
+.glow { position:fixed; border-radius:50%; filter:blur(60px); opacity:.55; z-index:0; pointer-events:none; animation:drift 18s ease-in-out infinite; }
+@keyframes drift { 0%,100% { transform:translate(0,0); } 50% { transform:translate(var(--dx,40px),var(--dy,30px)); } }
+@keyframes pop { 0% { opacity:0; transform:translateY(14px) scale(.96); } 100% { opacity:1; transform:none; } }
+@keyframes rise { 0% { opacity:0; transform:translateY(40px) scaleY(.92); } 100% { opacity:1; transform:none; } }
+@keyframes ping { 0% { transform:scale(1); opacity:.55; } 100% { transform:scale(2.5); opacity:0; } }
+@keyframes typing { 0%,100% { transform:translateY(0); opacity:.45; } 50% { transform:translateY(-4px); opacity:1; } }
+@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes shimmer { 0% { transform:translateX(-120%) skewX(-18deg); } 100% { transform:translateX(420%) skewX(-18deg); } }
+
+/* layout */
+.app { position:relative; z-index:1; display:flex; gap:16px; height:100vh; height:100dvh; padding:14px; }
+aside { width:232px; flex:0 0 232px; display:flex; flex-direction:column; gap:14px; padding:6px 2px; overflow:auto; }
+main.sheet { flex:1; min-width:0; border-radius:30px; display:flex; flex-direction:column; overflow:hidden; }
+.mtop { display:none; padding:12px 14px 10px; }
+@media (max-width:1023px) { .app { flex-direction:column; padding:0; gap:0; } aside { display:none !important; } .mtop { display:block; } main.sheet { border-radius:28px 28px 0 0; } }
+
+.brand { display:flex; align-items:center; gap:10px; padding:4px 6px; }
+.logo { width:40px; height:40px; flex:0 0 40px; border-radius:13px; background:var(--ink); display:flex; align-items:flex-end; justify-content:center; padding-bottom:10px; box-shadow:inset 0 -3px 0 rgba(255,255,255,.12), 0 8px 16px -8px rgba(35,33,43,.6); }
+.logo i { display:block; width:5px; border-radius:3px; margin:0 1.5px; }
+.brand b { font:700 19px var(--display); letter-spacing:-.02em; display:block; line-height:1.1; } .brand small { color:var(--ink3); font-size:12px; }
+.side-nav button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; padding:9px 12px; border-radius:14px; color:var(--ink2); font-weight:500; text-align:left; }
+.side-nav button:hover { background:rgba(255,255,255,.55); }
+.side-nav button.on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 6px 14px -10px rgba(70,50,110,.5); }
+.side-nav .n { margin-left:auto; min-width:22px; height:20px; border-radius:99px; background:rgba(255,255,255,.85); font:700 11.5px var(--display); display:grid; place-items:center; color:var(--ink2); padding:0 6px; }
+.side-h { display:flex; align-items:center; justify-content:space-between; font:700 11px var(--sans); letter-spacing:.12em; color:var(--ink3); padding:0 12px; text-transform:uppercase; }
+.side-h button { width:26px; height:26px; border-radius:50%; border:0; background:rgba(255,255,255,.75); color:var(--ink2); font-size:16px; line-height:1; transition:transform .3s var(--spring); }
+.side-h button:hover { transform:rotate(90deg); }
+.branch { display:block; width:100%; text-align:left; border:0; background:none; padding:10px 12px; border-radius:18px; margin-bottom:2px; }
+.branch.on { background:#fff; box-shadow:0 8px 18px -12px rgba(70,50,110,.5); } .branch:hover:not(.on) { background:rgba(255,255,255,.5); }
+.branch .r { display:flex; align-items:center; gap:9px; font-weight:600; font-size:14px; }
+.branch .r em { font-style:normal; margin-left:auto; color:var(--ink3); font:600 12px var(--sans); }
+.dot { width:9px; height:9px; border-radius:50%; flex:0 0 9px; }
+.bar { height:5px; border-radius:9px; background:rgba(35,33,43,.07); margin:8px 0 0 18px; overflow:hidden; } .bar i { display:block; height:100%; border-radius:9px; transition:width .8s var(--spring); }
+.me-card { margin-top:auto; display:flex; align-items:center; gap:10px; padding:10px; border-radius:18px; background:rgba(255,255,255,.6); }
+.me-card button { margin-left:auto; border:0; background:none; color:var(--ink3); font-size:12px; }
+
+.chips-row { display:flex; gap:8px; overflow-x:auto; padding:10px 0 2px; scrollbar-width:none; }
+.chips-row .branch { flex:0 0 auto; width:auto; display:flex; align-items:center; gap:7px; padding:7px 12px; border-radius:99px; background:rgba(255,255,255,.55); font-weight:600; font-size:13px; margin:0; }
+.chips-row .branch.on { background:#fff; }
+
+/* header */
+.head { padding:22px 28px 0; border-bottom:1px solid var(--line); }
+@media (max-width:640px) { .head { padding:16px 16px 0; } }
+.crumb { color:var(--ink3); font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.pill { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:99px; font:600 11.5px var(--sans); white-space:nowrap; }
+.pill.mint { background:var(--mint); color:var(--mint-i); } .pill.rose { background:var(--rose); color:var(--rose-i); } .pill.lilac { background:var(--lilac); color:var(--lilac-i); }
+.pill.peach { background:var(--peach); color:var(--peach-i); } .pill.sky { background:var(--sky); color:var(--sky-i); } .pill.butter { background:var(--butter); color:var(--butter-i); }
+.pill .dot { width:6px; height:6px; flex-basis:6px; background:currentColor; }
+.title-row { display:flex; align-items:center; gap:14px; margin-top:6px; flex-wrap:wrap; }
+.sticker { width:52px; height:52px; border-radius:16px; background:var(--peach); display:grid; place-items:center; border:2.5px solid var(--ink); box-shadow:3px 3px 0 var(--ink); transform:rotate(-4deg); font-size:22px; transition:background .3s; }
+h1 { margin:0; font:700 clamp(26px,3.4vw,34px)/1.05 var(--display); letter-spacing:-.03em; }
+.stats { margin-left:auto; display:flex; gap:10px; }
+.stat { background:#fff; border-radius:20px; padding:8px 14px; display:flex; align-items:center; gap:10px; }
+.stat small { display:block; color:var(--ink3); font-size:11.5px; } .stat b { font:700 17px var(--display); }
+.ring { width:40px; height:40px; }
+@media (max-width:640px) { .stats { margin-left:0; width:100%; } .stat { flex:1; } .sticker { width:44px; height:44px; font-size:19px; } }
+
+.tabs-row { display:flex; align-items:flex-end; gap:12px; margin-top:14px; flex-wrap:wrap; }
+.tabs { position:relative; display:flex; gap:2px; max-width:100%; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.tabs::-webkit-scrollbar { display:none; }
+.tabs button { border:0; background:none; padding:8px 12px 14px; color:var(--ink3); font:600 15px var(--display); display:flex; gap:7px; align-items:center; white-space:nowrap; flex-shrink:0; transition:color .2s; }
+@media (max-width:640px) { .tabs { width:100%; gap:0; } .tabs button { padding:8px 9px 12px; font-size:13.5px; gap:5px; } }
+.tabs button.on { color:var(--ink); }
+.tabs .badge { min-width:19px; height:19px; padding:0 5px; border-radius:99px; background:var(--peach-d); color:#fff; font:700 11px var(--display); display:grid; place-items:center; }
+.blob { position:absolute; bottom:-1px; height:5px; border-radius:6px; background:var(--ink); transition:left .38s var(--spring), width .5s var(--spring); }
+.right-tools { margin-left:auto; display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+.seg { display:flex; background:rgba(35,33,43,.05); border-radius:14px; padding:3px; }
+.seg button { border:0; background:none; border-radius:11px; padding:6px 12px; color:var(--ink3); font-weight:600; font-size:13px; }
+.seg button.on { background:#fff; color:var(--ink); box-shadow:0 2px 6px -2px rgba(35,33,43,.2); }
+.btn-dark { border:0; background:var(--ink); color:#fff; border-radius:14px; padding:10px 16px; font-weight:600; display:inline-flex; align-items:center; gap:7px; box-shadow:inset 0 -2px 0 rgba(255,255,255,.1), 0 8px 16px -8px rgba(35,33,43,.7); transition:transform .25s var(--spring); white-space:nowrap; }
+.btn-dark:hover { transform:translateY(-1px); } .btn-dark:active { transform:scale(.95); } .btn-dark:disabled { opacity:.6; }
+.btn-soft { border:1px solid var(--line); background:#fff; border-radius:13px; padding:9px 14px; font-weight:600; color:var(--ink2); transition:transform .25s var(--spring); }
+.btn-soft:hover { color:var(--ink); border-color:var(--line2); } .btn-soft:active { transform:scale(.95); }
+@media (max-width:640px) { .right-tools { margin-left:0; width:100%; } .right-tools .btn-dark { margin-left:auto; } }
+
+.body { flex:1; overflow:auto; padding:18px 28px 28px; }
+@media (max-width:640px) { .body { padding:14px 12px 24px; } }
+
+/* copilot band */
+.copilot { position:relative; overflow:hidden; border-radius:30px; padding:18px 22px; display:flex; gap:20px; align-items:center; box-shadow:inset 0 1px 0 #fff, 0 30px 50px -30px rgba(70,50,110,.45); animation:pop .6s var(--spring) both; }
+.orbwrap { position:relative; flex:0 0 auto; }
+.orbwrap span { position:absolute; left:50%; bottom:2px; transform:translateX(-50%); background:#fff; border-radius:99px; padding:2px 9px; font:800 10.5px var(--display); letter-spacing:.14em; color:var(--lilac-i); box-shadow:0 4px 10px -4px rgba(70,50,110,.35); white-space:nowrap; }
+.copilot .main { flex:1; min-width:0; position:relative; z-index:1; }
+.copilot h2 { margin:0 0 10px; font:700 18px var(--display); display:flex; gap:10px; align-items:center; }
+.prompt { display:flex; gap:8px; align-items:flex-end; background:#fff; border-radius:18px; padding:7px 7px 7px 14px; box-shadow:0 8px 20px -12px rgba(70,50,110,.5); }
+.prompt > svg { flex:0 0 auto; margin-bottom:11px; color:var(--lilac-d); }
+.prompt textarea { flex:1; border:0; resize:none; outline:none; background:none; padding:8px 0; font-size:15px; max-height:140px; min-width:0; }
+.prompt button { width:40px; height:40px; border-radius:13px; border:0; background:var(--ink); color:#fff; display:grid; place-items:center; flex:0 0 auto; transition:transform .25s var(--spring); }
+.prompt button:active { transform:scale(.88); }
+.prompt .mic { background:var(--lilac); color:var(--lilac-i); }
+.prompt .mic.rec { background:var(--rose-d); color:#fff; animation:micpulse 1.2s ease-in-out infinite; }
+@keyframes micpulse { 0%,100% { box-shadow:0 0 0 0 rgba(224,70,110,.45); } 50% { box-shadow:0 0 0 8px rgba(224,70,110,0); } }
+.prompt .vlang { width:34px; background:#f3eef7; color:var(--ink2); font:800 11px var(--display); letter-spacing:.04em; }
+.pushbar { display:flex; gap:12px; align-items:center; background:#fff; border-radius:20px; padding:12px 14px; margin:0 0 14px; animation:pop .5s var(--spring) both; }
+.pushbar > span { font-size:22px; } .pushbar > div { flex:1; min-width:0; } .pushbar b { display:block; font:700 14px var(--display); } .pushbar small { color:var(--ink2); font-size:12.5px; }
+.pushbar .x { border:0; background:none; font-size:20px; color:var(--ink3); padding:0 4px; }
+@media (max-width:600px) { .pushbar { flex-wrap:wrap; } .pushbar .btn-dark { width:100%; order:3; } }
+.vhint { margin-top:8px; font-size:12.5px; font-weight:600; color:var(--lilac-i); }
+.vhint.bad { color:var(--rose-i); }
+.prompt .cam { width:34px; height:34px; margin-bottom:3px; background:none; color:var(--lilac-d); border-radius:11px; }
+.prompt .cam:hover { background:#f3eef7; }
+.attach { display:flex; align-items:center; gap:10px; margin-top:8px; background:#fff; border-radius:14px; padding:6px 10px 6px 6px; width:fit-content; max-width:100%; box-shadow:0 6px 14px -10px rgba(70,50,110,.5); font-size:12.5px; font-weight:600; color:var(--ink2); }
+.attach img { width:44px; height:44px; object-fit:cover; border-radius:10px; }
+.attach button { border:0; background:none; font-size:18px; color:var(--ink3); padding:0 2px; }
+.editreq { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; font-weight:600; color:var(--lilac-i); }
+.editreq button { white-space:nowrap; border:0; background:none; color:var(--ink3); font-weight:600; text-decoration:underline; padding:0; }
+.imgtag { display:inline-block; background:rgba(255,255,255,.16); border-radius:8px; padding:1px 7px; margin-right:6px; font-size:12px; }
+.tc-desc { margin-top:6px; font-size:13px; color:var(--ink2); overflow-wrap:anywhere; }
+.draftcard textarea[name=desc] { width:100%; border:1.5px solid var(--line); border-radius:14px; padding:9px 12px; font:500 14px var(--sans); background:#fff; resize:vertical; }
+.steps { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; min-height:0; }
+.step { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.85); border-radius:99px; padding:4px 10px 4px 4px; font-size:12.5px; font-weight:600; color:var(--ink2); animation:pop .45s var(--spring) both; }
+.step i { width:18px; height:18px; border-radius:50%; background:var(--mint-d); color:#fff; display:grid; place-items:center; font-style:normal; font-size:10px; }
+.sweep { position:absolute; inset:0; pointer-events:none; overflow:hidden; } .sweep::after { content:''; position:absolute; top:0; bottom:0; width:25%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent); animation:shimmer 1.3s ease-in-out infinite; }
+.copilot.compact { position:sticky; top:0; z-index:4; padding:12px 18px; gap:14px; animation:none; }
+.copilot.compact .orbwrap canvas { width:76px !important; height:76px !important; } .copilot.compact .orbwrap span { font-size:9px; padding:1px 6px; bottom:-2px; }
+.copilot.compact h2 { margin-bottom:8px; font-size:16px; }
+@media (max-width:640px) {
+  .copilot { flex-direction:column; align-items:stretch; padding:14px; border-radius:26px; gap:6px; } .orbwrap { align-self:center; }
+  #v-chat { display:flex; flex-direction:column; min-height:100%; }
+  .copilot.compact { order:2; top:auto; bottom:0; margin-top:auto; flex-direction:row; align-items:center; gap:10px; padding:10px; border-radius:22px; }
+  #v-chat .thread { order:1; margin-bottom:12px; } .copilot.compact .steps { display:none; } #v-chat .empty-hint { order:1; }
+  body.chat .stats, body.chat .crumb, body.chat #newTask { display:none; } body.chat .title-row { margin-top:0; } body.chat .right-tools { display:none; } .copilot.compact .orbwrap canvas { width:54px !important; height:54px !important; } .copilot.compact .orbwrap span, .copilot.compact h2 { display:none; } .copilot.compact .orbwrap canvas { width:40px !important; height:40px !important; } .copilot.compact { gap:10px; padding:10px 12px; } .prompt .vlang { width:30px; }
+}
+
+/* thread */
+.thread { max-width:820px; margin:18px auto 0; display:flex; flex-direction:column; gap:10px; }
+.m { display:flex; gap:10px; align-items:flex-start; animation:pop .4s var(--spring) both; }
+.m.user { flex-direction:row-reverse; }
+.bubble { display:inline-block; max-width:min(560px,100%); padding:10px 14px; border-radius:20px; background:#fff; border:1px solid var(--line); }
+.m.user .bubble { background:var(--ink); color:#fff; border-color:var(--ink); border-top-right-radius:6px; max-width:82%; }
+.m:not(.user) .bubble { border-top-left-radius:6px; }
+.bubble .b { white-space:pre-wrap; } .bubble time { display:block; font-size:11px; color:var(--ink3); margin-top:3px; } .m.user time { color:rgba(255,255,255,.55); }
+.ai-av { width:30px; height:30px; flex:0 0 30px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff, #ffd6c2 35%, #b8a0ff 70%, #82aaff); box-shadow:0 4px 10px -4px rgba(138,104,238,.7); }
+.draftcard { max-width:600px; border-radius:24px; padding:14px; margin-top:8px; animation:pop .5s var(--spring) both; }
+.tcard .tc-main { display:flex; gap:12px; align-items:flex-start; cursor:pointer; }
+.tc-ico { flex:0 0 44px; height:44px; border-radius:14px; display:grid; place-items:center; font-size:22px; }
+.tc-body { min-width:0; flex:1; } .tc-title { font:700 16.5px/1.25 var(--display); color:var(--ink); margin:2px 0 7px; overflow-wrap:anywhere; }
+.tc-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { display:inline-flex; align-items:center; gap:5px; background:#f4f1f8; color:var(--ink2); border-radius:99px; padding:4px 10px; font:600 12.5px var(--sans); white-space:nowrap; }
+.chip.muted { color:var(--ink3); } .chip.warnchip { background:var(--butter); color:var(--butter-i); }
+.chip.rose { background:var(--rose); color:var(--rose-i); } .chip.peach { background:var(--peach); color:var(--peach-i); } .chip.sky { background:var(--sky); color:var(--sky-i); }
+.chip .av.xs { width:18px; height:18px; flex:0 0 18px; font-size:8.5px; border-width:1.5px; margin-right:-2px; }
+.tc-meta { margin:8px 0 0 56px; font-size:11.5px; color:var(--ink3); }
+.tcard .tc-edit { display:none; margin-top:10px; padding-top:10px; border-top:1px dashed rgba(90,60,194,.18); }
+.tcard.editing .tc-edit { display:block; }
+.tcard .acts-row { margin-top:12px; gap:6px; } .tcard .acts-row button { white-space:nowrap; }
+.batchbar .wide-only{} @media (max-width:600px){ .batchbar .wide-only{display:none} .batchbar{gap:6px;padding:8px 8px 8px 12px} }
+.batchbar button { white-space:nowrap; } .batchbar { box-sizing:border-box; max-width:min(600px,100%); }
+.aifail { display:flex; gap:10px; align-items:center; margin:8px 0 2px; padding:10px 12px; border-radius:14px; background:#fff1f2; color:#9f1239; font-size:13px; }
+.aifail .sub { color:#be7a8a; font-size:12px; margin-top:2px; } .aifail > div { flex:1; min-width:0; } .aifail button { white-space:nowrap; }
+.repeat { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; } .repeat input[name=repn] { width:64px; border:1.5px solid var(--line); border-radius:12px; padding:8px 10px; background:#fff; font:inherit; } .repeat .repw { color:var(--ink2); font-size:13px; } .repeat select { flex:1; max-width:220px; border:1.5px solid var(--line); border-radius:12px; padding:8px 10px; background:#fff; font:inherit; }
+.edititems { display:flex; flex-direction:column; gap:6px; margin:10px 0 4px; }
+.edititem { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; background:#fff; border:1.5px solid var(--line); cursor:pointer; flex-wrap:wrap; }
+.edititem .t { flex:1; min-width:120px; font-weight:600; } .edititem .w { color:var(--ink2); font-size:13px; } .edititem input { accent-color:var(--lilac-d); width:18px; height:18px; }
+#txt::placeholder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.batchbar { max-width:600px; display:flex; align-items:center; gap:8px; margin-top:8px; padding:10px 12px 10px 16px; border-radius:18px; background:#fff; border:1px dashed var(--ink3); font-size:13.5px; font-weight:600; }
+.draftcard .lbl { font:700 11px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--ink3); margin:12px 0 6px; }
+.draftcard input[name=title] { width:100%; border:1.5px solid var(--line); border-radius:14px; padding:10px 12px; font:600 16px var(--display); background:#fff; }
+.draftcard input:focus { outline:none; border-color:var(--lilac-d); box-shadow:0 0 0 4px rgba(138,104,238,.14); }
+.dates { display:grid; grid-template-columns:1fr 1fr; gap:8px; } @media (max-width:480px) { .dates { grid-template-columns:1fr; } }
+.dates input { width:100%; border:1.5px solid var(--line); border-radius:12px; padding:8px 10px; background:#fff; }
+.people { display:flex; flex-wrap:wrap; gap:6px; }
+.person { display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--line); background:#fff; border-radius:99px; padding:2px 11px 2px 2px; font-size:13px; font-weight:600; color:var(--ink2); cursor:pointer; transition:transform .25s var(--spring), border-color .2s, background .2s; user-select:none; }
+.person:active { transform:scale(.93); } .person.on { border-color:var(--lilac-d); background:#f6f2ff; color:var(--lilac-i); }
+.acts-row { display:flex; gap:8px; align-items:center; margin-top:14px; }
+.typing { display:inline-flex; gap:4px; padding:13px 14px; } .typing i { width:7px; height:7px; border-radius:50%; background:var(--lilac-d); animation:typing .9s ease-in-out infinite; } .typing i:nth-child(2) { animation-delay:.15s; } .typing i:nth-child(3) { animation-delay:.3s; }
+.empty-hint { text-align:center; color:var(--ink3); margin-top:22px; }
+
+/* avatar */
+.av { width:28px; height:28px; flex:0 0 28px; border-radius:50%; display:inline-grid; place-items:center; font:700 11.5px var(--display); border:2px solid #fff; }
+.av.lg { width:46px; height:46px; flex-basis:46px; font-size:16px; }
+.stack-av { display:flex; } .stack-av .av + .av { margin-left:-8px; }
+
+/* board */
+.cols { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+@media (max-width:900px) { .cols { grid-template-columns:1fr; } }
+.col { border-radius:26px; padding:10px; box-shadow:inset 0 1px 0 rgba(255,255,255,.75), inset 0 0 0 1px rgba(255,255,255,.35); animation:rise .6s var(--spring) both; transform-origin:top; }
+.col.lilac { background:linear-gradient(180deg, rgba(226,217,255,.8), rgba(226,217,255,.25)); }
+.col.sky { background:linear-gradient(180deg, rgba(207,227,255,.8), rgba(207,227,255,.25)); animation-delay:.07s; }
+.col.mint { background:linear-gradient(180deg, rgba(205,239,217,.75), rgba(205,239,217,.25)); animation-delay:.14s; }
+.col-h { display:flex; align-items:center; gap:8px; padding:4px 6px 10px; }
+.col-h .ic { width:28px; height:28px; border-radius:50%; background:#fff; display:grid; place-items:center; }
+.col-h h3 { margin:0; font:600 15.5px var(--display); letter-spacing:-.01em; }
+.col-h .n { min-width:22px; height:22px; border-radius:99px; background:rgba(255,255,255,.9); display:grid; place-items:center; font:700 12px var(--display); color:var(--ink2); padding:0 6px; }
+.task { position:relative; border-radius:20px; background:linear-gradient(180deg,#fff,#fffcfa); border:1px solid #fff; padding:13px 14px; margin-bottom:10px; animation:pop .5s var(--spring) both; transition:transform .3s var(--spring); }
+.task:hover { transform:translateY(-2px) rotate(-.4deg); }
+.task .t { font:600 15px/1.3 var(--display); letter-spacing:-.01em; margin:6px 0 10px; padding-right:32px; }
+.task .foot { display:flex; align-items:center; gap:8px; }
+.datechip { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:10px; padding:3px 8px; font-size:12px; font-weight:600; color:var(--ink2); }
+.datechip.late { background:var(--rose); border-color:transparent; color:var(--rose-i); } .datechip.today { background:var(--butter); border-color:transparent; color:var(--butter-i); }
+.task .adv { position:absolute; right:10px; top:10px; width:30px; height:30px; border-radius:50%; border:0; background:var(--ink); color:#fff; display:grid; place-items:center; opacity:0; transition:opacity .2s, transform .25s var(--spring); }
+.task:hover .adv, .task .adv:focus-visible { opacity:1; } .task .adv:active { transform:scale(.85); }
+@media (hover:none) { .task .adv { opacity:1; } }
+.task.hop { animation:hop .55s ease-in-out; }
+@keyframes hop { 0% { transform:none; } 20% { transform:translateY(5px) scale(1.06,.88); } 55% { transform:translateY(-40px) scale(.94,1.08) rotate(4deg); } 85% { transform:translateY(0) scale(1.08,.9); } 100% { transform:none; } }
+.col-empty { height:90px; border:2px dashed rgba(35,33,43,.1); border-radius:20px; display:grid; place-items:center; color:var(--ink3); font-size:12.5px; font-weight:500; }
+
+/* day plan (Structured-style timeline) */
+.warn { background:var(--butter); color:var(--butter-i); border-radius:12px; padding:7px 10px; font-size:13px; font-weight:600; margin-bottom:8px; }
+.warn.soft { background:#f3eef7; color:var(--ink2); font-weight:500; }
+.person.maybe:not(.on) { border-style:dashed; border-color:var(--butter-d); }
+.week { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:6px; background:#fff; border-radius:24px; padding:8px; margin-bottom:14px; animation:pop .5s var(--spring) both; }
+.week .nav { width:34px; height:34px; border-radius:50%; border:0; background:rgba(35,33,43,.05); flex:0 0 auto; }
+.week .days { flex:1; display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.wd { border:0; background:none; border-radius:18px; padding:7px 0 8px; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--ink3); transition:background .2s, transform .25s var(--spring); }
+.wd b { font:700 18px var(--display); color:var(--ink); } .wd small { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.wd .dots { display:flex; gap:2px; height:6px; } .wd .dots i { width:5px; height:5px; border-radius:50%; }
+.wd.today b { color:var(--peach-d); } .wd:hover { background:rgba(35,33,43,.04); }
+.wd.on { background:var(--ink); color:rgba(255,255,255,.65); transform:translateY(-2px); } .wd.on b { color:#fff; }
+.day-grid { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:start; }
+@media (max-width:900px) { .day-grid { grid-template-columns:1fr; } }
+.timeline { position:relative; background:#fff; border-radius:26px; padding:14px 14px 14px 0; animation:pop .5s var(--spring) both; }
+.hour { display:flex; min-height:64px; position:relative; }
+.hour > span { width:58px; flex:0 0 58px; text-align:right; padding-right:12px; font:600 12px var(--sans); color:var(--ink3); transform:translateY(-7px); }
+.hour .slot { flex:1; border-top:1px dashed var(--line); padding:6px 0 4px; display:flex; flex-direction:column; gap:6px; }
+.tl-item { display:flex; gap:10px; align-items:center; border-radius:18px; padding:9px 12px 9px 9px; animation:pop .45s var(--spring) both; position:relative; }
+.tl-item .ico small { font-size:10px; opacity:.7; font-weight:600; }
+.tl-item .ico { line-height:1.1; text-align:center; width:38px; height:38px; flex:0 0 38px; border-radius:13px; display:grid; place-items:center; font:700 12px var(--display); background:rgba(255,255,255,.75); }
+.tl-item .tt { font:600 14.5px/1.25 var(--display); } .tl-item small { color:var(--ink2); font-size:12px; }
+.tl-item.done .tt { text-decoration:line-through; opacity:.55; }
+.tl-item .chk { margin-left:auto; width:28px; height:28px; flex:0 0 28px; border-radius:50%; border:2px solid rgba(35,33,43,.25); background:#fff; display:grid; place-items:center; color:#fff; transition:transform .25s var(--spring), background .2s; }
+.tl-item .chk:active { transform:scale(.85); } .tl-item.done .chk { background:var(--mint-d); border-color:var(--mint-d); }
+.tl-rem { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--lilac-i); background:var(--lilac); border-radius:99px; padding:3px 10px; align-self:flex-start; }
+.now { position:absolute; left:52px; right:14px; height:2px; background:var(--peach-d); z-index:2; pointer-events:none; }
+.now::before { content:''; position:absolute; left:-5px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--peach-d); box-shadow:0 0 0 4px rgba(240,139,94,.25); }
+.inbox-col { display:flex; flex-direction:column; gap:12px; }
+.inbox { background:#fff; border-radius:22px; padding:12px; animation:pop .5s var(--spring) both; }
+.inbox h3 { margin:0 0 8px; font:600 15px var(--display); display:flex; align-items:center; gap:8px; }
+.inbox h3 .n { margin-left:auto; min-width:22px; height:22px; border-radius:99px; background:rgba(35,33,43,.06); display:grid; place-items:center; font:700 12px var(--display); color:var(--ink2); padding:0 6px; }
+.inbox .row { display:flex; align-items:center; gap:8px; padding:8px; border-radius:14px; font-size:13.5px; } .inbox .row:hover { background:rgba(35,33,43,.03); }
+.inbox .row b { font-weight:600; flex:1; min-width:0; } .inbox .row small { color:var(--rose-i); font-weight:600; white-space:nowrap; }
+.inbox .empty { color:var(--ink3); font-size:13px; padding:6px 8px; }
+
+/* ai settings */
+body:not(.owner) .owner-only { display:none !important; }
+.ai-panel { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:start; max-width:1000px; }
+@media (max-width:900px) { .ai-panel { grid-template-columns:1fr; } }
+.aicard { background:#fff; border-radius:26px; padding:18px; animation:pop .5s var(--spring) both; }
+.aicard h3 { margin:0; font:700 18px var(--display); } .aicard .hint { color:var(--ink2); font-size:13px; }
+.ai-head { display:flex; gap:12px; align-items:center; margin-bottom:6px; }
+.aicard .lbl { font:700 11px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--ink3); margin:14px 0 6px; }
+.aicard input { width:100%; border:1.5px solid var(--line); border-radius:14px; padding:11px 13px; background:#fff; font-size:14.5px; }
+.aicard input:focus { outline:none; border-color:var(--lilac-d); box-shadow:0 0 0 4px rgba(138,104,238,.14); }
+.keyrow { display:flex; gap:8px; } .keyrow .btn-soft { white-space:nowrap; }
+.presets { display:flex; flex-wrap:wrap; gap:6px; }
+.preset { border:1.5px solid var(--line); background:#fff; border-radius:14px; padding:8px 12px; font-weight:600; font-size:13px; color:var(--ink2); transition:transform .25s var(--spring); }
+.preset:active { transform:scale(.94); } .preset.on { border-color:var(--ink); background:var(--ink); color:#fff; }
+.chips-m { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; max-height:120px; overflow:auto; }
+.chips-m button { border:1px solid var(--line); background:#faf8fc; border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; color:var(--ink2); }
+.chips-m button.on { background:var(--lilac); border-color:var(--lilac-d); color:var(--lilac-i); }
+.testres { margin-top:12px; border-radius:16px; padding:12px 14px; font-size:13.5px; animation:pop .4s var(--spring) both; }
+.testres.ok { background:var(--mint); color:var(--mint-i); } .testres.bad { background:var(--rose); color:var(--rose-i); word-break:break-word; }
+.side-note p { color:var(--ink2); font-size:13.5px; margin:10px 0 0; }
+.wiz { list-style:none; margin:10px 0 0; padding:0; }
+.wstep { display:flex; gap:12px; position:relative; padding-bottom:16px; }
+.wstep:not(:last-child)::before { content:''; position:absolute; left:14px; top:32px; bottom:2px; width:2px; background:var(--line); border-radius:2px; }
+.wstep.done:not(:last-child)::before { background:var(--mint-d); }
+.sn { flex:0 0 30px; height:30px; border-radius:50%; display:grid; place-items:center; font:700 13px var(--display); background:#f3eef7; color:var(--ink2); border:1.5px solid var(--line); transition:all .3s var(--spring); }
+.wstep.done .sn { background:var(--mint); border-color:var(--mint-d); color:var(--mint-i); }
+.wstep.bad .sn { background:var(--rose); border-color:var(--rose-d); color:var(--rose-i); }
+.sb { flex:1; min-width:0; } .st { font:700 15px var(--display); margin:4px 0 8px; } .st .hint { font:500 12px var(--sans); }
+.sb > .hint { margin-top:6px; }
+.fmt { display:inline-flex; background:#f3eef7; border-radius:12px; padding:3px; margin-bottom:8px; }
+.fmt button { border:0; background:transparent; border-radius:9px; padding:5px 10px; font-size:12.5px; font-weight:600; color:var(--ink2); }
+.fmt button.on { background:#fff; color:var(--ink); box-shadow:0 2px 6px -2px rgba(40,20,60,.25); }
+.okline { color:var(--mint-i); font-weight:600; } .warnline { color:#9a5b12; font-weight:600; }
+.errtab { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; color:var(--ink2); }
+.errtab td { padding:6px 4px; border-top:1px solid var(--line); vertical-align:top; } .errtab td:first-child { font-weight:700; color:var(--ink); white-space:nowrap; width:62px; }
+.testres small { display:block; opacity:.75; margin-top:6px; font-size:11.5px; }
+
+/* team */
+.kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+@media (max-width:900px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.kpi { background:#fff; border-radius:22px; padding:14px 16px; animation:pop .5s var(--spring) both; }
+.kpi.bold { background:var(--ink); color:#fff; } .kpi.bold small { color:rgba(255,255,255,.6); }
+.kpi small { color:var(--ink3); font-size:12px; font-weight:500; } .kpi b { display:block; font:700 30px var(--display); letter-spacing:-.03em; margin-top:2px; }
+.team-actions { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+.people-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+.pcard { background:#fff; border-radius:22px; padding:14px; display:flex; gap:12px; align-items:center; animation:pop .5s var(--spring) both; }
+.pcard b { font:600 15px var(--display); display:block; } .pcard small { color:var(--ink3); font-size:12px; }
+.load { height:7px; border-radius:9px; background:rgba(35,33,43,.07); margin:7px 0 4px; overflow:hidden; display:flex; } .load i { height:100%; }
+
+/* popup */
+dialog { border:0; border-radius:28px; padding:0; width:min(92vw,430px); background:transparent; overflow:visible; }
+dialog[open] { animation:pop .45s var(--spring); }
+dialog::backdrop { background:rgba(35,33,43,.38); backdrop-filter:blur(3px); }
+#mForm { border-radius:28px; padding:22px; background:radial-gradient(120% 60% at 50% -10%,#fff,rgba(255,253,249,0) 60%), var(--sheet); box-shadow:0 40px 80px -30px rgba(70,40,120,.55); }
+#mForm .mhead { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+#mForm h2 { margin:0; font:700 21px var(--display); letter-spacing:-.02em; }
+#mForm .hint { color:var(--ink2); font-size:13.5px; margin-bottom:4px; }
+#mForm label { display:block; font:700 11px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--ink3); margin:12px 0 5px; }
+#mForm input, #mForm select { width:100%; border:1.5px solid var(--line); border-radius:14px; padding:11px 13px; background:#fff; font-size:15px; transition:border-color .2s, box-shadow .2s; }
+#mForm input:focus, #mForm select:focus { outline:none; border-color:var(--lilac-d); box-shadow:0 0 0 4px rgba(138,104,238,.15); }
+#mForm .err { color:var(--rose-i); font-size:13px; font-weight:600; margin-top:8px; }
+#mForm .links { display:flex; gap:16px; margin-top:6px; } a.lnk { color:var(--lilac-i); font-size:13px; font-weight:600; cursor:pointer; }
+#mForm .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+.mini-orb { width:42px; height:42px; flex:0 0 42px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff, #ffd6c2 35%, #b8a0ff 70%, #82aaff); box-shadow:0 8px 18px -8px rgba(138,104,238,.8); position:relative; }
+.mini-orb::after { content:''; position:absolute; inset:0; border-radius:50%; border:2px solid rgba(138,104,238,.45); animation:ping 1.8s cubic-bezier(0,0,.2,1) infinite; }
+/* subtasks, conflicts, Replan, task detail */
+.tc-subs { list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:3px; font-size:13px; color:var(--ink2); }
+.tc-subs li::before { content:'○'; color:var(--lilac-d); margin-right:6px; }
+.conflict { margin:8px 0 0 56px; font-size:12.5px; background:var(--butter); color:var(--butter-i); border-radius:12px; padding:6px 10px; font-weight:600; }
+.draftcard textarea[name=subs] { width:100%; border:1.5px solid var(--line); border-radius:14px; padding:9px 12px; font:500 14px var(--sans); background:#fff; resize:vertical; }
+.rp-items { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+.rp-item { display:flex; align-items:center; gap:8px; padding:9px 10px; border-radius:14px; background:#fff; border:1.5px solid var(--line); flex-wrap:wrap; }
+.rp-item .t { flex:1; min-width:150px; font-weight:600; font-size:14px; } .rp-item .t small { display:block; color:var(--rose-i); font-weight:600; font-size:12px; margin-top:2px; }
+.rp-item.done { opacity:.62; } .rp-item.done .t small { color:var(--ink3); }
+.rp-acts { display:flex; gap:4px; flex-wrap:wrap; } .rp-acts button { padding:5px 9px; border-radius:10px; font-size:12.5px; }
+@media (max-width:600px){ .wide-only{display:none} .acts-row{flex-wrap:wrap} }
+.inbox .row { flex-wrap:wrap; } .inbox .rp-acts { width:100%; justify-content:flex-end; flex-wrap:nowrap; } .inbox .rp-acts .wide-only { display:none; } .inbox .rp-acts button { padding:4px 8px; }
+.task .t.open, .tl-item .tt.open, .inbox .row b.open { cursor:pointer; } .task .t.open:hover, .tl-item .tt.open:hover, .inbox .row b.open:hover { text-decoration:underline; text-decoration-color:rgba(35,33,43,.25); }
+.td-subs { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+#mForm .td-sub { display:flex; align-items:center; gap:10px; padding:8px 11px; border-radius:13px; background:#fff; border:1.5px solid var(--line); cursor:pointer; font-size:14px; }
+#mForm .td-sub input { width:18px; height:18px; flex:0 0 18px; margin:0; padding:0; border:0; box-shadow:none; accent-color:var(--mint-d); } .td-sub.done span { text-decoration:line-through; color:var(--ink3); }
+.td-hist { max-height:160px; overflow:auto; font-size:12.5px; color:var(--ink2); display:flex; flex-direction:column; gap:3px; margin-top:4px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+/* Centered Gemini-style morphing orb voice modal (opened from Leyla AI mic) */
+.vpop-bg{position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px}
+.vpop-bg[hidden]{display:none}
+.vpop{width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 32px);overflow:auto;background:var(--card,#fff);border:1px solid var(--line,rgba(0,0,0,.08));border-radius:26px;padding:20px 22px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;gap:14px}
+.vpop-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vpop-h h4{margin:0;font-size:16px;font-weight:700}
+.vpop-x{width:32px;height:32px;border:1px solid var(--line);background:var(--canvas);color:var(--ink2);border-radius:10px;display:grid;place-items:center;font-size:18px;line-height:1}
+.vpop-x:hover{background:var(--line);color:var(--ink)}
+.vorb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 0 6px;gap:12px}
+.vorb{width:136px;height:136px;border:none;cursor:pointer;position:relative;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(circle at 32% 28%, #a5b4fc 0%, #7c5cff 42%, #38bdf8 78%, #2dd4bf 100%);
+  border-radius:54% 46% 52% 48% / 48% 54% 46% 52%;
+  box-shadow:0 16px 40px rgba(124,92,255,.38), inset 0 -10px 24px rgba(56,189,248,.35), inset 0 10px 22px rgba(255,255,255,.35);
+  transition:border-radius .09s linear, transform .09s linear, box-shadow .18s ease;
+  animation:vorbIdle 5.5s ease-in-out infinite}
+.vorb.live{animation:none;background:radial-gradient(circle at 30% 30%, #c084fc 0%, #6366f1 40%, #0ea5e9 75%, #34d399 100%);
+  box-shadow:0 0 0 10px rgba(124,92,255,.16), 0 18px 46px rgba(99,102,241,.48), inset 0 8px 20px rgba(255,255,255,.4)}
+@keyframes vorbIdle{
+  0%,100%{border-radius:54% 46% 52% 48% / 48% 54% 46% 52%;transform:scale(1)}
+  33%{border-radius:46% 54% 48% 52% / 55% 45% 55% 45%;transform:scale(1.03)}
+  66%{border-radius:52% 48% 56% 44% / 46% 52% 48% 54%;transform:scale(.98)}
+}
+.vorb-live-txt{width:100%;min-height:46px;max-height:110px;overflow:auto;text-align:center;font-size:15px;line-height:1.45;font-weight:500;color:var(--ink,#0f172a);padding:8px 12px;border-radius:14px;background:var(--bg,#f8fafc);border:1px solid var(--line,rgba(0,0,0,.07))}
+.vorb-live-txt.empty{color:var(--muted,#64748b);font-weight:400;font-size:13.5px}
+.vpop-row{display:flex;align-items:center;gap:8px}
+.vpop textarea,.vpop input[type="text"],.vpop input[type="datetime-local"]{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(0,0,0,.12));border-radius:12px;padding:9px 11px;font:inherit;font-size:13.5px;background:var(--bg,#f8fafc);color:var(--ink,#0f172a)}
+.vpop-hint{font-size:12px;color:var(--muted,#64748b);min-height:16px;text-align:center}
+.vpop-hint.bad{color:#dc2626}
+.vpop-chips{display:flex;flex-wrap:wrap;gap:6px}
+.vchip{border:1px solid var(--line2);background:var(--canvas);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .12s ease,color .12s ease}
+.vchip:hover{background:var(--line)}
+.vchip.on{background:var(--lilac-d);border-color:var(--lilac-d);color:#fff}
+.vpop-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+@media (max-width:600px){.vpop{padding:16px}}
+/* Global overflow guards across all tabs (desktop & mobile) */
+html, body { max-width:100%; overflow-x:hidden; }
+.app, .main, .sheet, .body, .view, .col, .task, .pcard, .kpi, .draftcard, .msg, .ai-card { min-width:0; max-width:100%; }
+.msg, .task .t, .pcard b, .pcard small, .draftcard { overflow-wrap:anywhere; word-break:break-word; }
+.week { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+.week::-webkit-scrollbar { display:none; }
+.keyrow, .fmt, .team-actions, .acts-row { flex-wrap:wrap; max-width:100%; }
+.keyrow input { min-width:0; flex:1 1 180px; }
+@media (max-width:640px) { .copilot { flex-wrap:wrap; padding:14px; gap:12px; } .compose { min-width:0; width:100%; } }
+</style>
+</head>
+<body>
+<div class="glow" style="width:420px;height:420px;background:#e2d9ff;left:-120px;top:-80px"></div>
+<div class="glow" style="width:360px;height:360px;background:#ffd6c2;right:-100px;top:30%;--dx:-50px;--dy:40px;animation-delay:-6s"></div>
+<div class="glow" style="width:380px;height:380px;background:#cfe3ff;left:30%;bottom:-160px;--dx:30px;--dy:-40px;animation-delay:-11s"></div>
+
+<div class="app">
+  <aside id="side" hidden>
+    <div class="brand"><div class="logo"><i style="height:10px;background:#cfe3ff"></i><i style="height:18px;background:#ffd6c2"></i><i style="height:13px;background:#cdefd9"></i></div>
+      <div><b>Leyla</b><small id="sideCo"></small></div></div>
+    <div class="side-nav" id="sideNav">
+      <button data-v="chat"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>Leyla AI</button>
+      <button data-v="day"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3"/></svg>Gün planı<span class="n" id="nToday">0</span></button>
+      <button data-v="board"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg>Lövhə<span class="n" id="nOpen">0</span></button>
+      <button data-v="team"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M19 14.5c1.4.8 2.2 2.6 2.5 5.5"/></svg>Komanda<span class="n" id="nPeople">0</span></button>
+      <button data-v="ai" class="owner-only"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>AI ayarları<span class="n" id="aiDot" style="background:var(--mint);color:var(--mint-i)">•</span></button>
+    </div>
+    <div class="side-h">Filiallar<button id="sideAddBranch" title="Filial əlavə et">+</button></div>
+    <div id="sideBranches"></div>
+    <div class="me-card"><span id="meAv"></span><div><b id="meName" style="font-size:13.5px"></b><br><small style="color:var(--ink3)" id="meRole"></small></div><button id="logout">Çıxış</button></div>
+  </aside>
+
+  <div class="mtop" id="mtop" hidden>
+    <div class="brand" style="padding:0"><div class="logo"><i style="height:10px;background:#cfe3ff"></i><i style="height:18px;background:#ffd6c2"></i><i style="height:13px;background:#cdefd9"></i></div>
+      <div><b>Leyla</b><small id="mCo"></small></div><span id="mAv" style="margin-left:auto"></span></div>
+    <div class="chips-row" id="mBranches"></div>
+  </div>
+
+  <main class="sheet" id="main" hidden>
+    <div class="head">
+      <div class="crumb"><span id="crumbCo"></span><span>›</span><span id="crumbBranch">Bütün filiallar</span><span class="pill mint"><span class="dot"></span><span id="todayTxt">Bu gün</span></span></div>
+      <div class="title-row">
+        <div class="sticker" id="sticker">✦</div><h1 id="viewTitle">Leyla AI</h1>
+        <div class="stats">
+          <div class="stat clay"><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#f1ebf3" stroke-width="5"/><circle id="ringArc" cx="20" cy="20" r="16" fill="none" stroke="#f08b5e" stroke-width="5" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5" transform="rotate(-90 20 20)" style="transition:stroke-dashoffset 1s var(--spring)"/><text x="20" y="24" text-anchor="middle" font-size="11" font-weight="700" font-family="Bricolage Grotesque, sans-serif" fill="#23212b" id="ringTxt">0</text></svg>
+            <div><small>Bitən tapşırıqlar</small><b class="tabular" id="statDone">0/0</b></div></div>
+          <div class="stat clay"><div><small>Gecikir</small><b class="tabular" id="statLate">0</b></div><span class="pill rose" id="latePill" hidden>diqqət</span></div>
+        </div>
+      </div>
+      <div class="tabs-row">
+        <div class="tabs" id="tabs">
+          <button data-v="chat" class="on">Leyla AI</button><button data-v="day">Gün</button><button data-v="board">Lövhə <span class="badge" id="tabOpen" hidden></span></button><button data-v="team">Komanda</button><button data-v="ai" class="owner-only">AI</button>
+          <span class="blob" id="blob"></span>
+        </div>
+        <div class="right-tools">
+          <div class="seg" id="seg" hidden><button data-f="all" class="on">Hamısı</button><button data-f="mine">Mənim</button><button data-f="late">Gecikən</button></div>
+          <button class="btn-dark" id="newTask"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Yeni tapşırıq</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="body soft-scroll" id="scroller">
+      <section id="v-chat">
+        <div class="copilot mesh-copilot" id="copilot">
+          <div class="orbwrap"><canvas id="orb" style="width:140px;height:140px;display:block"></canvas><span>LEYLA AI</span></div>
+          <div class="main">
+            <h2>Tapşırıq ver <span class="pill mint" id="aiState"><span class="dot"></span>Hazır</span></h2>
+            <div class="prompt">
+              <button id="cam" class="cam" type="button" title="Kağız siyahının şəkli: kamera və ya qalereya"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
+              <input id="camFile" type="file" accept="image/*" hidden>
+              <textarea id="txt" rows="1" maxlength="2000" placeholder="Kimə, nə, nə vaxt…"></textarea>
+              <button id="vlang" class="vlang" type="button" title="Səs dili">AZ</button>
+              <button id="mic" class="mic" type="button" title="Səslə de"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+              <button id="send" title="Göndər"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            </div>
+            <div class="attach" id="attach" hidden><img id="attachImg" alt=""><span>Şəkil əlavə olundu. Lazımsa göstəriş yazın: kimə, nə vaxt.</span><button type="button" id="attachX" title="Şəkli sil">×</button></div>
+            <div class="editreq" id="editReq" hidden>✎ Sorğunu düzəldirsiniz: göndərəndə kartlar yenidən hazırlanacaq <button type="button" id="editReqX">Ləğv et</button></div>
+            <div class="vhint" id="voiceHint" hidden></div>
+            <div class="steps" id="steps"></div>
+          </div>
+          <div class="sweep" id="sweep" hidden></div>
+        </div>
+        <div class="thread" id="chat"></div>
+        <div class="pushbar clay" id="pushBar" hidden><span>🔔</span><div><b>Xatırlatmalar telefona gəlsin</b><small id="pushNote">Bildirişləri açın: tətbiq bağlı olsa da xəbər gəlir.</small></div><button class="btn-dark" id="pushOn" type="button">Bildirişləri aç</button><button class="x" id="pushX" type="button" title="Bağla">×</button></div>
+        <p class="empty-hint" id="chatHint">Kimə, nə və nə vaxt — bir cümlə ilə yazın. Leyla tapşırığı hazırlayır, siz təsdiqləyirsiniz.</p>
+      </section>
+      <section id="v-day" hidden>
+        <div class="week clay" id="week"></div>
+        <div class="day-grid">
+          <div class="timeline clay" id="timeline"></div>
+          <div class="inbox-col">
+            <div class="inbox clay"><h3><span class="dot" style="background:var(--rose-d)"></span>Gecikənlər <span class="n" id="lateN">0</span></h3><div id="lateList"></div></div>
+            <div class="inbox clay"><h3><span class="dot" style="background:var(--lilac-d)"></span>Tarixsiz <span class="n" id="inboxN">0</span></h3><div id="inboxList"></div></div>
+          </div>
+        </div>
+      </section>
+      <section id="v-ai" hidden>
+        <div class="ai-panel">
+          <div class="aicard clay">
+            <div class="ai-head"><div class="mini-orb"></div><div><h3>Süni intellekt bağlantısı</h3><div class="hint" id="aiNow">Yüklənir…</div></div></div>
+            <ol class="wiz">
+              <li class="wstep" id="st1"><span class="sn">1</span><div class="sb">
+                <div class="st">Provayderi seçin</div>
+                <div class="presets" id="presets"></div>
+                <div class="hint" id="aiGetKey"></div>
+              </div></li>
+              <li class="wstep" id="st2"><span class="sn">2</span><div class="sb">
+                <div class="st">Açarı yapışdırın</div>
+                <div class="keyrow"><input id="aiKey" type="password" autocomplete="off" placeholder="sk-…"><button class="btn-soft" id="aiEye" type="button">Göstər</button></div>
+                <div class="hint" id="aiKeyHint"></div>
+                <div class="hint" id="aiKeyInfo"></div>
+              </div></li>
+              <li class="wstep" id="st3"><span class="sn">3</span><div class="sb">
+                <div class="st">Ünvan <span class="hint">· provayder seçiləndə özü dolur</span></div>
+                <div class="fmt" id="aiFmt"><button type="button" data-f="anthropic">Anthropic formatı</button><button type="button" data-f="openai">OpenAI formatı</button></div>
+                <input id="aiBase" placeholder="https://api.anthropic.com">
+                <div class="hint" id="aiDetect"></div>
+              </div></li>
+              <li class="wstep" id="st4"><span class="sn">4</span><div class="sb">
+                <div class="st">Yoxlayın və modeli seçin</div>
+                <div class="keyrow"><input id="aiModel" list="aiModels" placeholder="claude-haiku-5-5"><button class="btn-soft" id="aiLoad" type="button">Modelləri yüklə</button></div>
+                <datalist id="aiModels"></datalist>
+                <div class="chips-m" id="modelChips"></div>
+                <div class="acts-row"><span class="err" id="aiErr" style="flex:1;color:var(--rose-i);font-size:13px;font-weight:600"></span><button class="btn-soft" id="aiTest">Yoxla</button><button class="btn-dark" id="aiSave">Yadda saxla</button></div>
+                <div class="testres" id="aiRes" hidden></div>
+              </div></li>
+            </ol>
+          </div>
+          <div class="aicard clay" id="sttCard">
+            <div class="ai-head"><div class="mini-orb"></div><div><h3>Səs → mətn</h3><div class="hint" id="sttNow">Yüklənir…</div></div></div>
+            <div class="hint" style="margin:6px 0 10px">iPhone və bəzi brauzerlər səsi özü tanımır. O zaman səs bu xidmətlə mətnə çevrilir. GhostCLI və Anthropic bunu etmir, ona görə ayrıca açar lazımdır.</div>
+            <div class="presets" id="sttPresets"><button class="preset on" data-sp="groq">Groq (pulsuz)</button><button class="preset" data-sp="openai">OpenAI</button><button class="preset" data-sp="custom">Öz ünvanı</button></div>
+            <div class="hint" id="sttGetKey"></div>
+            <div class="keyrow" style="margin-top:8px"><input id="sttKey" type="password" autocomplete="off" placeholder="gsk_…"></div>
+            <div class="hint" id="sttKeyInfo"></div>
+            <div class="keyrow" id="sttCustom" hidden style="margin-top:8px"><input id="sttBase" placeholder="https://…/v1"><input id="sttModel" placeholder="whisper-1" style="max-width:180px"></div>
+            <div class="acts-row"><span id="sttMsg" style="flex:1;font-size:13px;font-weight:600"></span><button class="btn-soft" id="sttTest">Yoxla</button><button class="btn-dark" id="sttSave">Yadda saxla</button></div>
+          </div>
+          <div class="aicard clay side-note">
+            <h3>Necə işləyir</h3>
+            <p>Çatda yazdığınız mesajı bu model oxuyur: kimə, nə, nə vaxt. Alınmasa və ya açar yoxdursa, Leyla sadə qaydalarla oxuyur, kartda <span class="pill lilac">Qayda ilə oxundu</span> görünür.</p>
+            <p>Açar yalnız serverdə saxlanır, brauzerə tam göndərilmir. Dəyişməyi yalnız şirkət sahibi edə bilər.</p>
+            <h3 style="margin-top:16px">Tez-tez xətalar</h3>
+            <table class="errtab">
+              <tr><td>401</td><td>Açar səhvdir və ya boşluqla kopyalanıb</td></tr>
+              <tr><td>402</td><td>API əlavəsi alınmayıb və ya bitib</td></tr>
+              <tr><td>403</td><td>Serverin IP-sinə icazə yoxdur</td></tr>
+              <tr><td>404</td><td>Anthropic ünvanı /v1 ilə bitir (özümüz düzəldirik)</td></tr>
+              <tr><td>429</td><td>Limit dolub</td></tr>
+              <tr><td>Qoşulmur</td><td>http:// və ya port yazılıb, https:// istifadə edin</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="v-board" hidden><div class="cols" id="board"></div></section>
+      <section id="v-team" hidden>
+        <div class="kpis" id="kpis"></div>
+        <div class="team-actions"><button class="btn-dark" id="mBtn">+ İşçi</button><button class="btn-soft" id="bBtn">+ Filial</button></div>
+        <div class="people-grid" id="members"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="modal"><form method="dialog" id="mForm"></form></dialog>
+
+<div class="vpop-bg" id="vpopBg" hidden>
+<section class="vpop" id="vpop" aria-label="Səsli xatırlatma">
+  <div class="vpop-h">
+    <h4>🎙️ Səsli xatırlatma</h4>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button type="button" class="vchip" id="vpopLang">AZ</button>
+      <button type="button" class="vpop-x" id="vpopClose" aria-label="Bağla">×</button>
+    </div>
+  </div>
+  <div id="vpopInputStep" style="display:flex;flex-direction:column;gap:10px">
+    <div class="vorb-wrap">
+      <button type="button" class="vorb" id="vorb" title="Danışmaq üçün basın" aria-label="Səsli dinləməni başlat">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg>
+      </button>
+      <div class="vorb-live-txt empty" id="vpopLive">Dairəyə basıb danışın… sözləriniz burada canlı görünəcək</div>
+    </div>
+    <textarea id="vpopTxt" rows="2" placeholder="Və ya bura yazın / düzəldin (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"></textarea>
+    <div class="vpop-hint" id="vpopHint">Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.</div>
+    <div class="vpop-actions">
+      <button type="button" class="btn-soft" id="vpopMic">🎙️ Danış</button>
+      <button type="button" class="btn-dark" id="vpopGo">Hazırla</button>
+    </div>
+  </div>
+  <div id="vpopConfirmStep" hidden style="display:flex;flex-direction:column;gap:10px">
+    <input type="text" id="vpopTitle" placeholder="Xatırlatma başlığı">
+    <div>
+      <div style="font-size:12px;color:var(--muted,#64748b);margin-bottom:4px">Kimə əlavə olunsun:</div>
+      <div class="vpop-chips" id="vpopWho"></div>
+    </div>
+    <div class="vpop-row">
+      <label style="flex:1;font-size:12px;color:var(--muted,#64748b)">Xatırlatma vaxtı
+        <input type="datetime-local" id="vpopRemind">
+      </label>
+    </div>
+    <div class="vpop-hint" id="vpopConfirmHint"></div>
+    <div class="vpop-actions">
+      <button type="button" class="btn-soft" id="vpopCancel">Ləğv et</button>
+      <button type="button" class="btn-dark" id="vpopSave">Təsdiqlə</button>
+    </div>
+  </div>
+</section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('leyla_token'), me = null, co = null, members = [], branches = [], tasks = [];
+let branchFilter = null, boardFilter = 'all';
+const api = async (method, path, body) => {
+  const r = await fetch(path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && token) { localStorage.removeItem('leyla_token'); location.reload(); }
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const AY = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avq', 'sen', 'okt', 'noy', 'dek'];
+const baku = iso => new Date(new Date(iso).getTime() + 4 * 3600e3);
+const p2 = n => String(n).padStart(2, '0');
+const fmt = iso => { if (!iso) return '—'; const d = baku(iso); return `${d.getUTCDate()} ${AY[d.getUTCMonth()]}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+const sameDay = (a, b) => baku(a).toISOString().slice(0, 10) === baku(b).toISOString().slice(0, 10);
+const toInput = iso => iso ? baku(iso).toISOString().slice(0, 16) : '';
+const fromInput = v => v ? new Date(v + ':00+04:00').toISOString() : null;
+const TONES = ['lilac', 'peach', 'sky', 'mint', 'butter', 'rose'];
+const toneOf = id => TONES[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
+const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toLocaleUpperCase('az');
+const av = (id, name, cls = '') => `<span class="av ${cls}" title="${esc(name)}" style="background:var(--${toneOf(id)});color:var(--${toneOf(id)}-i)">${esc(initials(name))}</span>`;
+const isPhoneName = n => /^\+?[\d\s()-]{6,}$/.test(String(n || '').trim());
+function personLabel(u) {
+  const first = String(u.full_name).split(/\s+/)[0].toLocaleLowerCase('az');
+  const twin = members.filter(x => String(x.full_name).split(/\s+/)[0].toLocaleLowerCase('az') === first).length > 1;
+  return esc(u.full_name) + (me && u.id === me.id ? ' <small style="color:var(--ink3)">(siz)</small>' : '') + (twin && u.phone ? ` <small style="color:var(--ink3)">·${esc(u.phone.slice(-4))}</small>` : '');
+}
+const ROLE = { owner: 'Sahib', manager: 'Menecer', employee: 'İşçi' };
+const PRIO = { urgent: ['rose', 'Təcili'], high: ['peach', 'Vacib'], low: ['sky', 'Aşağı'] };
+// "Bu gün 15:00", "Sabah 11:00", "Cümə 16:00", else "12 dek, 11:00" (Baku time)
+const WD_FULL = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
+const dayLabel = iso => { if (!iso) return null; const d = baku(iso), now = baku(new Date().toISOString());
+  const days = Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / 864e5);
+  const hm = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+  return days === 0 ? `Bu gün ${hm}` : days === 1 ? `Sabah ${hm}` : days > 1 && days < 7 ? `${WD_FULL[d.getUTCDay()]} ${hm}` : `${d.getUTCDate()} ${AY[d.getUTCMonth()]}, ${hm}`; };
+const durAz = m => !m ? '' : m < 60 ? `${m} dəq` : `${Math.floor(m / 60)} s${m % 60 ? ' ' + (m % 60) + ' dəq' : ''}`;
+const endOf = t => t.due_at && t.duration_min ? new Date(new Date(t.due_at).getTime() + t.duration_min * 60e3).toISOString() : null;
+const hmOf = iso => fmt(iso).split(', ')[1];
+const REP_AZ = r => !r ? '' : r.every === 'day' ? `${r.count} gün hər gün` : r.every === 'week' ? `hər həftə${r.weekdays ? ' ' + r.weekdays.map(w => WDS[w]).join(' ') : ''} · ${r.count} dəfə` : `hər ay${r.month_day ? ' ' + r.month_day + '-i' : ''} · ${r.count} dəfə`;
+const ICON_KW = [[/hesabat|report|rapor/i, '📊'], [/zəng|call/i, '📞'], [/anbar|ambar|depo|sayım/i, '📦'], [/iclas|toplant|meeting/i, '👥'], [/kassa|bank|pul|kiray/i, '💰'], [/təmiz|yığış/i, '🧹'], [/imtahan|sertifikat|təlim/i, '🎓'], [/vitrin|mağaza/i, '🛍️']];
+const iconOf = p => p.icon || (ICON_KW.find(([re]) => re.test(p.title || '')) || [, '✅'])[1];
+
+/* ── orb: port of Kanbo CopilotOrb (Canvas 2D particle sphere) ── */
+const Orb = (() => {
+  const c = $('orb'), size = 140, ctx = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = size * dpr; c.height = size * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const N = 380, G = Math.PI * (3 - Math.sqrt(5)), STOPS = [[138,104,238],[240,139,94],[79,143,234],[47,154,99],[138,104,238]];
+  const mix = t => { const x = ((t % 1) + 1) % 1, s = x * 4, i = Math.floor(s), f = s - i, a = STOPS[i], b = STOPS[Math.min(i + 1, 4)]; return a.map((v, k) => v + (b[k] - v) * f); };
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  const pts = Array.from({ length: N }, (_, i) => { const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), ph = i * G, sx = Math.cos(ph) * r, sz = Math.sin(ph) * r,
+    k = 1.8 + Math.random() * 2.4, a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1);
+    return { x: sx, y, z: sz, lat: Math.asin(y), sx: Math.cos(a) * Math.sin(b) * k, sy: Math.cos(b) * k, sz: Math.sin(a) * Math.sin(b) * k, hue: (Math.atan2(sz, sx) / 6.28 + .5) * .75 + (y + 1) * .12, d: Math.random() * .35 }; });
+  const cx = size / 2, cy = size / 2, R = size * .355, start = performance.now();
+  let mode = 'idle', spin = 0, speed = .25, energy = 0, last = start, wave = -1, raf = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    speed += ((mode === 'thinking' ? 1.6 : mode === 'done' ? .45 : .3) - speed) * Math.min(1, dt * 3);
+    energy += ((mode === 'thinking' ? 1 : 0) - energy) * Math.min(1, dt * 2.5); spin += speed * dt;
+    const t = (now - start) / 1000, asm = reduce ? 1 : Math.min(1, t / 1.5);
+    ctx.clearRect(0, 0, size, size);
+    const halo = ctx.createRadialGradient(cx, cy, R * .2, cx, cy, size * .5);
+    halo.addColorStop(0, `rgba(226,217,255,${.75 + energy * .2})`); halo.addColorStop(.45, `rgba(255,214,194,${.28 + energy * .15})`); halo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = halo; ctx.fillRect(0, 0, size, size);
+    const pulse = 1 + Math.sin(t * (2 + energy * 4)) * (.015 + energy * .035), cr = R * .78 * pulse * (.4 + .6 * ease(asm));
+    const core = ctx.createRadialGradient(cx - cr * .35, cy - cr * .4, cr * .05, cx, cy, cr);
+    core.addColorStop(0, 'rgba(255,255,255,.95)'); core.addColorStop(.35, 'rgba(255,214,194,.9)'); core.addColorStop(.7, 'rgba(184,160,255,.85)'); core.addColorStop(1, 'rgba(130,170,255,.55)');
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(.5, cr), 0, 6.283); ctx.fillStyle = core; ctx.fill();
+    if (wave > 0) { const w = (now - wave) / 1000; if (w < 1.4) for (let k = 0; k < 2; k++) { const p = Math.max(0, w - k * .18) / 1.2; if (p <= 0 || p >= 1) continue;
+      ctx.beginPath(); ctx.arc(cx, cy, R * (.9 + p * .75), 0, 6.283); ctx.strokeStyle = `rgba(138,104,238,${(1 - p) * .45})`; ctx.lineWidth = 2.5 * (1 - p) + .5; ctx.stroke(); } else wave = -1; }
+    const cY = Math.cos(spin), sY = Math.sin(spin), ax = .42 + Math.sin(t * .35) * .12, cX = Math.cos(ax), sX = Math.sin(ax);
+    for (const p of pts) {
+      const a = ease(Math.max(0, Math.min(1, (asm - p.d) / (1 - p.d))));
+      const wob = 1 + Math.sin(p.lat * 5 + t * 3.2) * (.012 + energy * .07) + Math.sin(p.hue * 18 + t * 2) * energy * .03;
+      const x = (p.sx + (p.x - p.sx) * a) * wob, y = (p.sy + (p.y - p.sy) * a) * wob, z = (p.sz + (p.z - p.sz) * a) * wob;
+      const x1 = x * cY + z * sY, z1 = -x * sY + z * cY, y1 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+      const s = 3.2 / (3.2 - Math.min(z2, 2.2)), dep = Math.max(0, Math.min(1, (z2 + 1) / 2)), [r, g, b] = mix(p.hue + t * .03);
+      ctx.beginPath(); ctx.arc(cx + x1 * R * s, cy + y1 * R * s, Math.max(.2, (.55 + dep * 1.35) * (1 + energy * .25)), 0, 6.283);
+      ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${((.18 + dep * .8) * (.35 + .65 * a)).toFixed(3)})`; ctx.fill();
+    }
+    if (!reduce && !document.hidden && c.offsetParent) raf = requestAnimationFrame(frame);
+  }
+  const run = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  return { run, set(m) { if (m === 'done' && mode !== 'done') wave = performance.now(); mode = m; run(); } };
+})();
+
+/* ── popup form ── */
+function ask({ title, note, fields, submit, cancel = true, links = [], onSubmit }) {
+  const dlg = $('modal'), f = $('mForm');
+  f.innerHTML = `<div class="mhead"><div class="mini-orb"></div><h2>${esc(title)}</h2></div>${note ? `<div class="hint">${note}</div>` : ''}` + fields.map(x => `<div><label>${esc(x.label)}</label>${
+    x.options ? `<select name="${x.name}">${x.options.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`
+              : `<input name="${x.name}" type="${x.type || 'text'}" ${x.required ? 'required' : ''} inputmode="${x.inputmode || 'text'}" autocomplete="${x.auto || 'off'}" placeholder="${esc(x.placeholder || '')}" value="${esc(x.value || '')}">`}</div>`).join('')
+    + `<div class="err"></div>${links.length ? `<div class="links">${links.map((l, i) => `<a class="lnk" data-l="${i}">${esc(l.label)}</a>`).join('')}</div>` : ''}`
+    + `<div class="acts">${cancel ? '<button class="btn-soft" value="cancel" formnovalidate>Bağla</button>' : ''}<button class="btn-dark" value="ok">${esc(submit)}</button></div>`;
+  f.onclick = e => { const l = e.target.dataset.l; if (l !== undefined) { dlg.close(); links[l].go(); } };
+  f.onsubmit = async e => {
+    if (e.submitter?.value === 'cancel') return;
+    e.preventDefault();
+    const btn = e.submitter, vals = Object.fromEntries(new FormData(f));
+    btn.disabled = true; f.querySelector('.err').textContent = '';
+    try { await onSubmit(vals); dlg.close(); }
+    catch (err) { f.querySelector('.err').textContent = err.message; btn.disabled = false; }
+  };
+  dlg.oncancel = e => { if (!cancel) e.preventDefault(); };
+  if (dlg.open) dlg.close();
+  dlg.showModal();
+  setTimeout(() => f.querySelector('input[value=""], input')?.focus(), 60);
+}
+
+/* ── login ── */
+function askPhone(phone = localStorage.getItem('leyla_phone') || '') {
+  ask({ title: 'Leyla-ya xoş gəldiniz', note: 'Telefon nömrənizi yazın, giriş kodu göndərəcəyik.', cancel: false, submit: 'Kod göndər',
+    fields: [{ name: 'phone', label: 'Telefon', inputmode: 'tel', auto: 'tel', placeholder: '+994501234567', value: phone, required: true }],
+    onSubmit: async v => {
+      const r = await api('POST', '/auth/request', { phone: v.phone });
+      localStorage.setItem('leyla_phone', v.phone);
+      setTimeout(() => askCode(v.phone, r.dev_code), 0);
+    } });
+}
+function askCode(phone, devCode) {
+  ask({ title: 'Kodu daxil edin', note: `${esc(phone)} nömrəsinə göndərilən 6 rəqəmli kod.${devCode ? ' <span class="pill butter">sınaq rejimi: avtomatik dolduruldu</span>' : ''}`, cancel: false, submit: 'Daxil ol',
+    fields: [{ name: 'code', label: 'Kod', inputmode: 'numeric', auto: 'one-time-code', value: devCode || '', required: true },
+             { name: 'full_name', label: 'Adınız (ilk girişdə)', placeholder: 'Əli Vəliyev' }],
+    links: [{ label: 'Kodu yenidən göndər', go: () => api('POST', '/auth/request', { phone }).then(r => askCode(phone, r.dev_code)) },
+            { label: 'Nömrəni dəyiş', go: () => askPhone(phone) }],
+    onSubmit: async v => {
+      const r = await api('POST', '/auth/verify', { phone, code: v.code.trim(), full_name: v.full_name || undefined });
+      token = r.token; localStorage.setItem('leyla_token', token); setTimeout(boot, 0);
+    } });
+}
+const askCompany = () => ask({ title: 'Şirkətinizi yaradın', note: 'Filiallar və işçilər sonra əlavə olunur.', cancel: false, submit: 'Yarat',
+  fields: [{ name: 'name', label: 'Şirkət adı', required: true }],
+  onSubmit: async v => { await api('POST', '/companies', { name: v.name }); setTimeout(boot, 0); } });
+const askBranch = () => ask({ title: 'Filial əlavə et', submit: 'Əlavə et', fields: [{ name: 'name', label: 'Filial adı', placeholder: 'Məs: Sumqayıt', required: true }],
+  onSubmit: async v => { await api('POST', `/companies/${co.id}/branches`, { name: v.name }); await refresh(); } });
+const askMember = () => ask({ title: 'İşçi əlavə et', submit: 'Əlavə et',
+  fields: [{ name: 'full_name', label: 'Ad Soyad', required: true }, { name: 'phone', label: 'Telefon', inputmode: 'tel', placeholder: '+994…', required: true },
+           { name: 'branch_id', label: 'Filial', options: [['', '—'], ...branches.map(b => [b.id, b.name])] },
+           { name: 'role', label: 'Rol', options: [['employee', 'İşçi'], ['manager', 'Menecer']] }],
+  onSubmit: async v => { await api('POST', `/companies/${co.id}/members`, { ...v, branch_id: v.branch_id || null }); await refresh(); } });
+
+/* ── navigation ── */
+let view = 'chat';
+const TITLES = { chat: ['Leyla AI', '✦', 'var(--lilac)'], day: ['Gün planı', '◷', 'var(--butter)'], ai: ['AI ayarları', '⚙', 'var(--sky)'], board: ['Lövhə', '▦', 'var(--peach)'], team: ['Komanda', '☺', 'var(--mint)'] };
+function moveBlob() { const b = $('tabs').querySelector(`[data-v="${view}"]`); if (!b) return; $('blob').style.left = b.offsetLeft + 10 + 'px'; $('blob').style.width = b.offsetWidth - 20 + 'px'; }
+function show(v) {
+  view = v; document.body.classList.toggle('chat', v === 'chat');
+  for (const b of document.querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === v);
+  for (const s of ['chat', 'day', 'board', 'team', 'ai']) $('v-' + s).hidden = s !== v;
+  $('seg').hidden = v !== 'board';
+  const [t, icon, bg] = TITLES[v]; $('viewTitle').textContent = t; $('sticker').textContent = icon; $('sticker').style.background = bg;
+  moveBlob();
+  const bodyEl = document.querySelector('.body'); if (bodyEl) bodyEl.scrollTop = 0;
+  window.scrollTo(0, 0);
+  if (v === 'chat') { Orb.run(); lastSig = ''; loadChat(); } else if (v === 'board') renderBoard(); else if (v === 'day') loadDay(); else if (v === 'ai') loadAI(); else renderTeam();
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
+$('sideNav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { renderDay.scrolled = false; show(b.dataset.v); } };
+$('newTask').onclick = () => { show('chat'); setTimeout(() => $('txt').focus(), 50); };
+$('seg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; boardFilter = b.dataset.f; for (const x of $('seg').children) x.classList.toggle('on', x === b); renderBoard(); };
+addEventListener('resize', moveBlob);
+
+/* ── data ── */
+async function refresh() {
+  [members, branches, tasks] = await Promise.all([api('GET', `/companies/${co.id}/members`), api('GET', `/companies/${co.id}/branches`), api('GET', '/tasks')]);
+  renderChrome();
+  if (view === 'board') renderBoard(); if (view === 'team') renderTeam(); if (view === 'day') renderDay();
+}
+const memberBranch = id => members.find(m => m.id === id)?.branch_id;
+const inBranch = t => !branchFilter || t.assignees.some(a => memberBranch(a.user_id) === branchFilter);
+const isLate = t => t.due_at && t.status !== 'done' && t.status !== 'cancelled' && new Date(t.due_at) < new Date();
+function renderChrome() {
+  const vis = tasks.filter(inBranch), done = vis.filter(t => t.status === 'done').length, open = vis.length - done, late = vis.filter(isLate).length;
+  $('statDone').textContent = `${done}/${vis.length}`; const pct = vis.length ? Math.round(done / vis.length * 100) : 0;
+  $('ringTxt').textContent = pct; $('ringArc').style.strokeDashoffset = 100.5 * (1 - pct / 100);
+  $('statLate').textContent = late; $('latePill').hidden = !late;
+  $('nOpen').textContent = open; $('tabOpen').textContent = open; $('tabOpen').hidden = !open; $('nPeople').textContent = members.length; $('nToday').textContent = vis.filter(t => t.due_at && t.status !== 'done' && sameDay(t.due_at, new Date())).length;
+  const now = baku(new Date()); $('todayTxt').textContent = `Bu gün ${now.getUTCDate()} ${AY[now.getUTCMonth()]}`;
+  const tones = ['peach', 'mint', 'sky', 'butter', 'rose', 'lilac'];
+  const item = (id, name, i) => {
+    const bt = tasks.filter(t => !id || t.assignees.some(a => memberBranch(a.user_id) === id)), d = bt.filter(t => t.status === 'done').length;
+    const pc = bt.length ? Math.round(d / bt.length * 100) : 0, tone = id ? tones[i % 6] : 'lilac', on = (branchFilter || null) === (id || null) ? 'on' : '';
+    return { side: `<button class="branch ${on}" data-b="${id || ''}"><div class="r"><span class="dot" style="background:var(--${tone}-d)"></span>${esc(name)}<em>${bt.length - d} açıq</em></div><div class="bar"><i style="width:${pc}%;background:var(--${tone}-d)"></i></div></button>`,
+             chip: `<button class="branch ${on}" data-b="${id || ''}"><span class="dot" style="background:var(--${tone}-d)"></span>${esc(name)} <span style="color:var(--ink3)">${bt.length - d}</span></button>` };
+  };
+  const items = [item(null, 'Bütün filiallar', 0), ...branches.map((b, i) => item(b.id, b.name, i))];
+  $('sideBranches').innerHTML = items.map(x => x.side).join(''); $('mBranches').innerHTML = items.map(x => x.chip).join('');
+  $('crumbBranch').textContent = branchFilter ? branches.find(b => b.id === branchFilter)?.name : 'Bütün filiallar';
+}
+const pickBranch = e => { const b = e.target.closest('[data-b]'); if (!b) return; branchFilter = b.dataset.b || null; renderChrome(); if (view === 'chat') show('board'); else if (view === 'board') renderBoard(); else if (view === 'day') renderDay(); else renderTeam(); };
+$('sideBranches').onclick = pickBranch; $('mBranches').onclick = pickBranch;
+$('sideAddBranch').onclick = askBranch; $('bBtn').onclick = askBranch; $('mBtn').onclick = askMember;
+$('logout').onclick = () => { localStorage.removeItem('leyla_token'); location.reload(); };
+
+/* ── chat ── */
+let lastSig = '', lastMsgs = [];
+async function loadChat() {
+  const msgs = await api('GET', '/messages');
+  const sig = msgs.map(m => m.id + m.proposal_state).join();
+  if (sig === lastSig) return; lastSig = sig;
+  $('chatHint').hidden = msgs.length > 0;
+  $('copilot').classList.toggle('compact', msgs.length > 0);
+  // L-021: count pending cards per message so the last one carries "Accept all"
+  const pend = {}; for (const m of msgs) if (m.proposal_state === 'pending' && m.proposal?.batch) (pend[m.proposal.batch] ||= []).push(m.id);
+  lastMsgs = msgs; $('chat').innerHTML = msgs.map(m => renderMsg(m, pend)).join('');
+  $('scroller').scrollTop = $('scroller').scrollHeight;
+}
+const WDS = ['B.', 'B.e.', 'Ç.a.', 'Ç.', 'C.a.', 'C.', 'Ş.'];
+const repeatHint = r => `dəfə${r.every === 'week' && r.weekdays ? ' · ' + r.weekdays.map(w => WDS[w]).join(' ') : r.every === 'month' && r.month_day ? ' · ayın ' + r.month_day + '-i' : ''}`;
+function renderMsg(m, pend = {}) {
+  if (m.sender === 'user') return `<div class="m user"><div class="bubble"><span class="b">${m.has_image ? '<span class="imgtag">📷 Şəkil</span>' : ''}${m.kind === 'voice' ? '<span title="Səslə">🎙</span> ' : ''}${esc(m.body)}</span><time>${fmt(m.created_at)}</time></div></div>`;
+  let draft = '';
+  if (m.proposal && m.proposal_state === 'pending' && m.proposal.kind === 'edit') {
+    // L-022: change card for existing tasks; untick to leave a task as it is
+    const p = m.proposal, ACT = { shift: ['Vaxtı dəyiş', 'lilac'], cancel: ['Sil', 'rose'], complete: ['Tamamla', 'mint'] }[p.action] || ['Dəyiş', 'lilac'];
+    draft = `<div class="draftcard ai-border clay editcard" data-id="${m.id}" data-batch="${p.batch || ''}" data-kind="edit">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="pill lilac">✦ ${p.source === 'ai' ? 'AI ilə hazırlandı' + (p.model ? ' · ' + esc(p.model) : '') : 'Qayda ilə oxundu'}</span><span class="pill ${ACT[1]}">${ACT[0]}</span></div>
+      ${p.ai_error && !p.batch_i ? `<div class="aifail"><div><b>AI cavab vermədi, qayda ilə oxundu.</b><div class="sub">${esc(p.ai_error)}</div></div>${p.batch ? `<button class="btn-soft" data-act="regen" data-batch="${p.batch}">↻ AI ilə yenidən</button>` : ''}</div>` : ''}
+      <div class="edititems">${p.items.map(x => `<label class="edititem"><input type="checkbox" name="eid" value="${x.id}" checked><span class="t">${esc(x.title)}</span>
+        <span class="w">${p.action === 'shift' ? `${x.from ? fmt(x.from) : 'tarixsiz'} → <b>${fmt(x.to)}</b>` : x.from ? fmt(x.from) : ''}</span></label>`).join('')}</div>
+      <div class="acts-row">${p.batch && !p.ai_error && (pend[p.batch] || []).length < 2 ? `<button class="btn-soft" data-act="regen" data-batch="${p.batch}" title="Mesajı yenidən oxu">↻ Yenidən</button>` : ''}<span style="flex:1"></span><button class="btn-soft" data-act="reject">İmtina</button><button class="btn-dark" data-act="confirm">✓ Təsdiqlə</button></div></div>`;
+    const ids = pend[p.batch] || [];
+    if (ids.length > 1 && ids[ids.length - 1] === m.id)
+      draft += `<div class="batchbar" data-batch="${p.batch}"><span style="white-space:nowrap">${ids.length} kart<span class="wide-only"> hazırdır</span></span><span style="flex:1"></span><button class="btn-soft" data-act="regen" title="Mesajı yenidən oxu">↻<span class="wide-only"> Yenidən</span></button><button class="btn-dark" data-act="all">✓ Hamısını<span class="wide-only"> qəbul et</span></button></div>`;
+  } else if (m.proposal && m.proposal_state === 'pending' && m.proposal.kind !== 'replan') {
+    const p = m.proposal, pr = PRIO[p.priority];
+    // Structured-style preview: icon, title and chips; "Düzəlt" (or a tap on a chip) opens the full form
+    const who = p.assignee_ids.map(id => members.find(u => u.id === id)).filter(Boolean);
+    const needPick = (p.ambiguous || []).some(a => !a.picked) || !who.length;
+    draft = `<div class="draftcard ai-border clay tcard ${needPick ? 'editing' : ''}" data-id="${m.id}" data-batch="${p.batch || ''}">${p.batch_n > 1 ? `<div class="lbl" style="margin:0 0 6px">${p.batch_i + 1} / ${p.batch_n}</div>` : ''}
+      ${p.ai_error && !p.batch_i ? `<div class="aifail"><div><b>AI cavab vermədi, qayda ilə oxundu.</b><div class="sub">${esc(p.ai_error)}</div></div>${p.batch ? `<button class="btn-soft" data-act="regen" data-batch="${p.batch}">↻ AI ilə yenidən</button>` : ''}</div>` : ''}
+      <div class="tc-main" data-act="edit"><span class="tc-ico" style="background:var(--${toneOf(p.title)})">${esc(iconOf(p))}</span>
+        <div class="tc-body"><div class="tc-title">${esc(p.title)}</div>
+          <div class="tc-chips">${who.length ? `<span class="chip">${who.slice(0, 3).map(u => av(u.id, u.full_name, 'xs')).join('')}${esc(who.map(u => String(u.full_name).split(/\s+/)[0]).join(', '))}</span>` : '<span class="chip warnchip">👤 Kimə? seçin</span>'}
+            <span class="chip ${p.due_at ? '' : 'muted'}">🗓 ${esc(dayLabel(p.due_at) || 'Tarixsiz')}${p.due_at && p.duration_min ? '–' + esc(hmOf(endOf(p))) : ''}</span>
+            ${p.duration_min ? `<span class="chip">⏱ ${esc(durAz(p.duration_min))}</span>` : ''}
+            ${p.remind_at ? `<span class="chip">⏰ ${esc(dayLabel(p.remind_at))}${p.repeat ? ' · ' + esc(REP_AZ(p.repeat)) : ''}</span>` : ''}
+            ${pr ? `<span class="chip ${pr[0]}">${pr[1]}</span>` : ''}${p.subtasks?.length ? `<span class="chip">☑ ${p.subtasks.length} addım</span>` : ''}</div>
+          ${p.subtasks?.length ? `<ul class="tc-subs">${p.subtasks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${p.description ? `<div class="tc-desc">📝 ${esc(p.description)}</div>` : ''}</div></div>
+      ${(p.conflicts || []).map(x => `<div class="conflict">⚠ ${esc(String(x.name).split(/\s+/)[0])} həmin vaxt məşğuldur: ${esc(dayLabel(x.due_at))} · “${esc(x.title)}”</div>`).join('')}
+      <div class="tc-meta">✦ ${p.source === 'ai' ? 'AI' + (p.model ? ' · ' + esc(p.model) : '') : 'Qayda ilə oxundu'}${p.from_image ? ' · 📷 şəkildən' : ''}</div>
+      <div class="tc-edit">
+      <div class="lbl">Tapşırıq</div><input name="title" value="${esc(p.title)}">
+      <div class="lbl">Kimə</div>${(p.ambiguous || []).map(a => a.picked ? `<div class="warn soft">${esc(a.name)}: son seçiminiz götürüldü, başqasıdırsa dəyişin</div>` : `<div class="warn">⚠ ${esc(a.name)} adlı ${a.ids.length} nəfər var — kimdir, seçin</div>`).join('')}
+      <div class="people">${members.map(u => { const maybe = (p.ambiguous || []).some(a => a.ids.includes(u.id));
+        return `<span class="person ${p.assignee_ids.includes(u.id) ? 'on' : ''} ${maybe ? 'maybe' : ''}" data-u="${u.id}">${av(u.id, u.full_name)}${personLabel(u)}</span>`; }).join('')}</div>
+      <div class="dates"><div><div class="lbl">Son tarix</div><input type="datetime-local" name="due" value="${toInput(p.due_at)}"></div>
+      <div><div class="lbl">Müddət (dəq)</div><input type="number" name="dur" min="1" max="1440" step="5" value="${p.duration_min || ''}" placeholder="məs. 30"></div>
+      <div><div class="lbl">Xatırlatma</div><input type="datetime-local" name="rem" value="${toInput(p.remind_at)}"></div></div>
+      <div class="repeat" data-wd="${(p.repeat?.weekdays || []).join(',')}" data-md="${p.repeat?.month_day || ''}"><span class="lbl" style="margin:0">Təkrar</span>
+        <select name="repf">${[['once', 'Bir dəfə'], ['day', 'Hər gün'], ['week', 'Hər həftə'], ['month', 'Hər ay']].map(([v, l]) => `<option value="${v}" ${v === (p.repeat?.every || 'once') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input type="number" name="repn" min="2" max="60" value="${p.repeat?.count || 3}" title="Neçə dəfə" ${p.repeat ? '' : 'hidden'}><span class="repw">${p.repeat ? repeatHint(p.repeat) : ''}</span></div>
+      <div class="lbl">Qeyd</div><textarea name="desc" rows="2" placeholder="Əlavə məlumat (istəyə bağlı)">${esc(p.description || '')}</textarea>
+      <div class="lbl">Alt tapşırıqlar</div><textarea name="subs" rows="${Math.max(2, (p.subtasks || []).length)}" placeholder="Hər sətirdə bir addım (istəyə bağlı)">${esc((p.subtasks || []).join('\n'))}</textarea>
+      </div>
+      <div class="acts-row">${p.batch && !p.ai_error && (pend[p.batch] || []).length < 2 ? `<button class="btn-soft" data-act="regen" data-batch="${p.batch}" title="Mesajı yenidən oxu">↻</button>` : ''}<button class="btn-soft" data-act="edit">✎ Düzəlt</button>${p.batch && (pend[p.batch] || []).length < 2 ? `<button class="btn-soft" data-act="req" data-batch="${p.batch}" title="Yazdığınız sorğunu dəyişib yenidən hazırlayın">✎<span class="wide-only"> Sorğu</span></button>` : ''}<span style="flex:1"></span><button class="btn-soft" data-act="reject">Sil</button><button class="btn-dark" data-act="confirm">✓ Əlavə et</button></div></div>`;
+    const ids = pend[p.batch] || [];
+    if (ids.length > 1 && ids[ids.length - 1] === m.id)
+      draft += `<div class="batchbar" data-batch="${p.batch}"><span style="white-space:nowrap">${ids.length} tapşırıq<span class="wide-only"> hazırdır</span></span><span style="flex:1"></span><button class="btn-soft" data-act="req" title="Sorğunu düzəlt">✎<span class="wide-only"> Sorğu</span></button><button class="btn-soft" data-act="regen" title="Mesajı yenidən oxu">↻<span class="wide-only"> Yenidən</span></button><button class="btn-dark" data-act="all">✓ Hamısını<span class="wide-only"> qəbul et</span></button></div>`;
+  } else if (m.proposal?.kind === 'replan') {
+    // L-042: one row per overdue task, four choices; done rows stay visible with what was chosen
+    draft = `<div class="draftcard ai-border clay rpcard" data-id="${m.id}"><div class="rp-items">${m.proposal.items.map(x => rpRow(x, m.id)).join('')}</div></div>`;
+  } else if (m.proposal_state === 'rejected') draft = '<div style="color:var(--ink3);font-size:12.5px;margin-top:4px">Ləğv edildi</div>';
+  let text = m.body;
+  if (m.proposal && m.proposal_state === 'pending' && !['edit', 'replan'].includes(m.proposal.kind)) {   // the card says it all; the bubble keeps only the question
+    const p = m.proposal, ask = String(m.body || '').split('\n').slice(2).filter(l => l && l !== 'Təsdiqləyin.').join(' ');
+    text = p.batch_n > 1 ? (p.batch_i === 0 ? `${p.batch_n} tapşırıq hazırladım, yoxlayın 👇` : '') : (ask || 'Hazırdır, yoxlayın 👇');
+  }
+  return `<div class="m ${m.kind}"><span class="ai-av"></span><div style="min-width:0;flex:1">${text ? `<div class="bubble"><span class="b">${esc(text)}</span><time>${fmt(m.created_at)}</time></div>` : ''}${draft}</div></div>`;
+}
+/* ── Replan (L-042): inbox / reschedule / delete / complete for a past unfinished task ── */
+const RP_DONE = { inbox: '📥 Tarixsizə atıldı', reschedule: '↻ Yenidən planlandı', delete: '🗑 Silindi', complete: '✓ Tamamlandı' };
+const ppBadge = n => n >= 3 ? `<span class="pill peach" title="Neçə dəfə sonraya keçirilib">${n}× təxirə salınıb</span>` : '';
+const rpActs = (id, mid = '') => `<span class="rp-acts" data-rp="${id}" data-mid="${mid}"><button class="btn-soft" data-a="inbox" title="Tarixsizə at">📥<span class="wide-only"> Tarixsiz</span></button><button class="btn-soft" data-a="reschedule" title="Növbəti günə eyni saata">↻ Sabaha</button><button class="btn-soft" data-a="pick" title="Vaxt seç">📅</button><button class="btn-soft" data-a="delete" title="Sil">🗑</button><button class="btn-dark" data-a="complete" title="Tamamla">✓</button></span>`;
+function rpRow(x, mid) {
+  if (x.done) return `<div class="rp-item done"><div class="t">${esc(x.title)}<small>${RP_DONE[x.done]}${x.to ? ' · ' + esc(dayLabel(x.to)) : ''}</small></div></div>`;
+  return `<div class="rp-item"><div class="t">${esc(x.title)}<small>${esc(fmt(x.due_at))}${x.who?.length ? ' · ' + esc(x.who.join(', ')) : ''}</small></div>${ppBadge(x.postponed || 0)}${rpActs(x.id, mid)}</div>`;
+}
+async function replan(btn) {
+  const box = btn.closest('[data-rp]'), a = btn.dataset.a, id = box.dataset.rp, body = { action: a, message_id: box.dataset.mid || undefined };
+  if (a === 'pick') {
+    const t = tasks.find(x => x.id === id);
+    return ask({ title: 'Yeni vaxt', fields: [{ name: 'when', type: 'datetime-local', label: 'Tarix və saat', placeholder: 'YYYY-MM-DDTHH:MM', value: toInput(new Date(Date.now() + 864e5).toISOString()) }], submit: 'Planla',
+      note: t ? esc(t.title) : '', onSubmit: async v => { await api('POST', `/tasks/${id}/replan`, { ...body, action: 'reschedule', due_at: fromInput(v.when) }); await afterReplan(); } });
+  }
+  btn.disabled = true;
+  try { await api('POST', `/tasks/${id}/replan`, body); await afterReplan(); } catch (err) { alert(err.message); btn.disabled = false; }
+}
+async function afterReplan() { tasks = await api('GET', '/tasks'); renderChrome(); lastSig = ''; if (view === 'chat') await loadChat(); if (view === 'day') renderDay(); if (view === 'board') renderBoard(); }
+
+/* ── task detail: subtasks to tick, Replan when late, history ── */
+const EV_AZ = { created: 'yaradıldı', status_changed: 'status dəyişdi', due_changed: 'vaxt dəyişdi', assigned: 'təyin edildi', handed_off: 'ötürüldü', subtask_added: 'alt tapşırıq əlavə olundu', updated: 'yeniləndi', reminder_set: 'xatırlatma quruldu', unassigned: 'çıxarıldı', comment: 'şərh' };
+const ST_AZ = { todo: 'Gözləyir', in_progress: 'İcrada', review: 'Yoxlamada', done: 'Bitdi', cancelled: 'Silinib' };
+async function openTask(id) {
+  const [t, ev] = await Promise.all([api('GET', `/tasks/${id}`), api('GET', `/tasks/${id}/events`).catch(() => [])]);
+  const dlg = $('modal'), f = $('mForm'), late = isLate(t), subs = t.subtasks.filter(x => x.status !== 'cancelled');
+  f.innerHTML = `<div class="mhead"><span class="tc-ico" style="background:var(--${toneOf(t.title)})">${esc(iconOf(t))}</span><h2>${esc(t.title)}</h2></div>
+    <div class="tc-chips"><span class="chip">${esc(ST_AZ[t.status] || t.status)}</span><span class="chip ${late ? 'rose' : ''}">🗓 ${esc(t.due_at ? dayLabel(t.due_at) : 'Tarixsiz')}${endOf(t) ? '–' + esc(hmOf(endOf(t))) : ''}</span>${t.duration_min ? `<span class="chip">⏱ ${esc(durAz(t.duration_min))}</span>` : ''}
+      ${t.assignees.filter(a => a.state === 'active').map(a => `<span class="chip">${av(a.user_id, a.full_name, 'xs')}${esc(a.full_name)}</span>`).join('')}${ppBadge(t.postponed || 0)}</div>
+    ${t.description ? `<div class="hint" style="margin-top:8px">${esc(t.description)}</div>` : ''}
+    ${subs.length ? `<label>Alt tapşırıqlar · ${subs.filter(x => x.status === 'done').length}/${subs.length}</label><div class="td-subs">${subs.map(x => `<label class="td-sub ${x.status === 'done' ? 'done' : ''}" style="text-transform:none;letter-spacing:0;font:500 14px var(--sans);color:var(--ink);margin:0"><input type="checkbox" data-sub="${x.id}" ${x.status === 'done' ? 'checked' : ''}><span>${esc(x.title)}</span></label>`).join('')}</div>` : ''}
+    ${late ? `<label>Vaxtı keçib · nə edək?</label><div style="display:flex;justify-content:flex-end">${rpActs(t.id)}</div>` : ''}
+    ${ev.length ? `<label>Tarixçə</label><div class="td-hist">${ev.slice(-12).reverse().map(e => `<div>${esc(fmt(e.created_at))} · ${esc(e.actor || '')} ${esc(EV_AZ[e.type] || e.type)}${e.type === 'due_changed' ? ' → ' + esc(e.data?.to ? fmt(e.data.to) : 'tarixsiz') : e.type === 'status_changed' ? ' → ' + esc(ST_AZ[e.data?.to] || '') : ''}</div>`).join('')}</div>` : ''}
+    <div class="acts"><button class="btn-soft" value="cancel" formnovalidate>Bağla</button></div>`;
+  f.onsubmit = null; dlg.oncancel = null;
+  f.onclick = async e => {
+    const cb = e.target.closest('[data-sub]');
+    if (cb) { cb.disabled = true; await api('PATCH', `/tasks/${cb.dataset.sub}`, { status: cb.checked ? 'done' : 'todo' }); tasks = await api('GET', '/tasks'); renderChrome(); return openTask(id); }
+    const rb = e.target.closest('.rp-acts [data-a]'); if (rb) { e.preventDefault(); if (rb.dataset.a !== 'pick') dlg.close(); return replan(rb); }
+  };
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o && !e.target.closest('#mForm')) openTask(o.dataset.open); });
+
+$('chat').addEventListener('change', e => {
+  if (e.target.name !== 'repf') return;
+  const r = e.target.closest('.repeat'), once = e.target.value === 'once';
+  r.querySelector('[name=repn]').hidden = once; r.querySelector('.repw').textContent = once ? '' : 'dəfə';
+});
+$('chat').onclick = async e => {
+  const chip = e.target.closest('.person'); if (chip) return chip.classList.toggle('on');
+  if (e.target.closest('.edititem')) return;
+  const rb = e.target.closest('.rp-acts [data-a]'); if (rb) return replan(rb);
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  if (btn.dataset.act === 'req') { const b = btn.dataset.batch || btn.closest('.batchbar')?.dataset.batch; return editRequest(b); }
+  if (btn.dataset.act === 'edit') { const card = btn.closest('.tcard'); card.classList.toggle('editing'); if (card.classList.contains('editing')) card.querySelector('[name=title]')?.focus(); return; }
+  const cardBody = el => el.dataset.kind === 'edit' ? { ids: [...el.querySelectorAll('[name=eid]:checked')].map(i => i.value) } : ({ title: el.querySelector('[name=title]').value, assignee_ids: [...el.querySelectorAll('.person.on')].map(c => c.dataset.u),
+    due_at: fromInput(el.querySelector('[name=due]').value), remind_at: fromInput(el.querySelector('[name=rem]').value),
+    description: (el.querySelector('[name=desc]')?.value || '').trim() || null,
+    duration_min: +el.querySelector('[name=dur]')?.value || null,
+    subtasks: (el.querySelector('[name=subs]')?.value || '').split('\n').map(x => x.trim()).filter(Boolean),
+    repeat: (() => { const r = el.querySelector('.repeat'), f = r?.querySelector('[name=repf]').value; if (!r || f === 'once') return null;
+      return { every: f, count: +r.querySelector('[name=repn]').value || 2, weekdays: f === 'week' && r.dataset.wd ? r.dataset.wd.split(',').map(Number) : undefined, month_day: f === 'month' && r.dataset.md ? +r.dataset.md : undefined }; })() });
+  if (btn.dataset.act === 'all' || btn.dataset.act === 'regen') {
+    const batch = btn.dataset.batch || btn.closest('.batchbar').dataset.batch; btn.disabled = true;
+    try {
+      if (btn.dataset.act === 'all') {
+        const edits = {}; for (const el of $('chat').querySelectorAll('.draftcard')) if (el.dataset.batch === batch) edits[el.dataset.id] = cardBody(el);
+        const r = await api('POST', `/messages/batch/${batch}/confirm`, { edits });
+        Orb.set('done'); setState(`${r.tasks.length} tapşırıq yaradıldı`, 'mint'); tasks = await api('GET', '/tasks'); renderChrome();
+      } else { Orb.set('thinking'); setState('Yenidən oxuyur…', 'lilac'); await api('POST', `/messages/batch/${batch}/regenerate`); Orb.set('done'); setState('Kart hazırdır', 'mint'); }
+      lastSig = ''; await loadChat();
+    } catch (err) { alert(err.message); btn.disabled = false; Orb.set('idle'); }
+    return;
+  }
+  const box = e.target.closest('.draftcard'); if (!box) return;
+  btn.disabled = true;
+  try {
+    if (btn.dataset.act === 'reject') await api('POST', `/messages/${box.dataset.id}/reject`);
+    else {
+      await api('POST', `/messages/${box.dataset.id}/confirm`, cardBody(box));
+      Orb.set('done'); setState(box.dataset.kind === 'edit' ? 'Dəyişdi' : 'Yaradıldı', 'mint'); tasks = await api('GET', '/tasks'); renderChrome();
+    }
+    await loadChat();
+  } catch (err) { alert(err.message); btn.disabled = false; }
+};
+function setState(txt, tone) { $('aiState').className = 'pill ' + tone; $('aiState').innerHTML = `<span class="dot"></span>${txt}`; }
+/* ── photo of a paper list → tasks; edit the request and regenerate (Structured-style "Your plans") ── */
+let pickedImage = null, editBatch = null;
+$('cam').onclick = () => $('camFile').click();
+$('camFile').onchange = async () => {
+  const f = $('camFile').files[0]; $('camFile').value = ''; if (!f) return;
+  try { pickedImage = await shrinkImage(f); } catch { return alert('Şəkli açmaq olmadı'); }
+  $('attachImg').src = 'data:' + pickedImage.mime + ';base64,' + pickedImage.data; $('attach').hidden = false; $('txt').focus();
+};
+$('attachX').onclick = () => { pickedImage = null; $('attach').hidden = true; };
+// ≤1600 px JPEG: enough to read handwriting, small enough for the AI call
+function shrinkImage(file, max = 1600) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res({ mime: 'image/jpeg', data: c.toDataURL('image/jpeg', .85).split(',')[1] }); };
+    img.onerror = rej; img.src = url;
+  });
+}
+function editRequest(batch) {
+  const src = lastMsgs.find(m => m.id === batch); if (!src) return;
+  editBatch = batch; $('txt').value = src.body; grow(); $('editReq').hidden = false; $('txt').focus(); $('scroller').scrollTop = 0;
+}
+$('editReqX').onclick = () => { editBatch = null; $('editReq').hidden = true; $('txt').value = ''; grow(); };
+function lenHint() { const n = $('txt').value.length; if (n > 1500) micState(false, `${n}/2000 simvol${n >= 2000 ? ': limit, bir neçə mesaja bölün' : ''}`, n >= 2000); else if ($('voiceHint').textContent.includes('/2000')) micState(false); }
+async function send() {
+  if (editBatch) return sendEdit();
+  const body = $('txt').value.trim(), image = pickedImage; if (!body && !image) return;
+  $('send').disabled = true; Orb.set('thinking'); setState('Düşünür…', 'lilac'); $('sweep').hidden = false; $('steps').innerHTML = '';
+  $('chat').insertAdjacentHTML('beforeend', `<div class="m user"><div class="bubble"><span class="b">${image ? '<span class="imgtag">📷 Şəkil</span>' : ''}${esc(body)}</span></div></div><div class="m" id="typing"><span class="ai-av"></span><div class="bubble typing"><i></i><i></i><i></i></div></div>`);
+  $('chatHint').hidden = true; $('scroller').scrollTop = $('scroller').scrollHeight; $('txt').value = ''; grow();
+  try {
+    const r = await api('POST', '/messages', { body, voice: voiceUsed || undefined, image: image || undefined }); pickedImage = null; $('attach').hidden = true; const cards = r.slice(1).map(x => x.proposal).filter(Boolean), p0 = cards[0] || {}, p = p0.kind === 'edit' ? { assignee_ids: [] } : { assignee_ids: [], ...p0 }; voiceUsed = false; micState(false);
+    const steps = p0.kind === 'edit' && cards.length === 1 ? ['Mesaj oxundu', `${p0.items.length} tapşırıq tapıldı`, 'Dəyişiklik kartı hazırdır'] : !cards.length ? ['Mesaj oxundu'] : cards.length > 1 ? ['Mesaj oxundu', `${cards.length} ayrı tapşırıq`, 'Kartlar hazırdır'] : ['Mesaj oxundu', p.assignee_ids.length ? `${p.assignee_ids.length} icraçı` : null, p.due_at ? 'Son tarix: ' + fmt(p.due_at) : null, p.remind_at ? (p.repeat ? `${{ day: 'Hər gün', week: 'Hər həftə', month: 'Hər ay' }[p.repeat.every]} × ${p.repeat.count}` : 'Xatırlatma') : null, 'Kart hazırdır'].filter(Boolean);
+    $('steps').innerHTML = steps.map((s, i) => `<span class="step" style="animation-delay:${i * .09}s"><i>✓</i>${esc(s)}</span>`).join('');
+    Orb.set('done'); setState('Kart hazırdır', 'mint'); lastSig = ''; await loadChat();
+  } catch (e) { $('typing')?.remove(); $('txt').value = body; setState('Xəta', 'rose'); Orb.set('idle'); alert(e.message); }
+  finally { $('send').disabled = false; $('sweep').hidden = true; }
+}
+async function sendEdit() {
+  const body = $('txt').value.trim(); if (!body) return;
+  $('send').disabled = true; Orb.set('thinking'); setState('Yenidən hazırlayır…', 'lilac'); $('sweep').hidden = false;
+  try { await api('POST', `/messages/batch/${editBatch}/regenerate`, { body }); editBatch = null; $('editReq').hidden = true; $('txt').value = ''; grow(); Orb.set('done'); setState('Kart hazırdır', 'mint'); lastSig = ''; await loadChat(); }
+  catch (e) { setState('Xəta', 'rose'); Orb.set('idle'); alert(e.message); }
+  finally { $('send').disabled = false; $('sweep').hidden = true; }
+}
+/* ── voice (L-010/L-011): browser speech recognition, or record → /transcribe; transcript lands in the composer for checking ── */
+const VLANGS = [['az', 'az-AZ', 'AZ'], ['tr', 'tr-TR', 'TR'], ['ru', 'ru-RU', 'RU'], ['en', 'en-US', 'EN']];
+let vlang = localStorage.getItem('leyla_vlang') || 'az', voiceUsed = false, rec = null, mediaRec = null, serverStt = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const renderLang = () => { $('vlang').textContent = VLANGS.find(l => l[0] === vlang)[2]; };
+$('vlang').onclick = () => { vlang = VLANGS[(VLANGS.findIndex(l => l[0] === vlang) + 1) % VLANGS.length][0]; localStorage.setItem('leyla_vlang', vlang); renderLang(); };
+function micState(on, text, bad) { $('mic').classList.toggle('rec', on); $('voiceHint').hidden = !text; $('voiceHint').textContent = text || ''; $('voiceHint').classList.toggle('bad', !!bad); }
+let sttReady = null;   // server can turn audio into text? asked once, before recording
+$('mic').onclick = async () => {
+  if (rec || mediaRec) return stopVoice();
+  if (SR && !serverStt) return startSR();
+  if (sttReady === null) sttReady = await api('GET', '/transcribe/status').catch(() => ({ server: false, hint: 'Səs xidməti cavab vermədi.' }));
+  if (!sttReady.server) return micState(false, sttReady.hint, true);
+  startRecorder();
+};
+function stopVoice() { if (rec) rec.stop(); if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop(); }
+function doneVoice() { voiceUsed = !!$('txt').value.trim(); micState(false, voiceUsed ? 'Səsdən yazıldı. Yoxlayın, lazım olsa düzəldin və göndərin.' : 'Səs tanınmadı, yenidən cəhd edin.', !voiceUsed); $('txt').focus(); }
+function startSR() {
+  const base = $('txt').value.trim() ? $('txt').value.trim() + ' ' : '';
+  let finalTxt = ''; rec = new SR(); rec.lang = VLANGS.find(l => l[0] === vlang)[1]; rec.interimResults = true; rec.continuous = true;
+  rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalTxt += r[0].transcript; else interim += r[0].transcript; } $('txt').value = base + finalTxt + interim; grow(); };
+  rec.onerror = e => { rec = null;
+    if (['language-not-supported', 'network', 'service-not-allowed'].includes(e.error) && window.MediaRecorder) { serverStt = true; startRecorder(); }
+    else micState(false, e.error === 'not-allowed' ? 'Mikrofona icazə verilməyib.' : e.error === 'no-speech' ? 'Səs eşidilmədi.' : 'Səs tanıma xətası: ' + e.error, true); };
+  rec.onend = () => { if (rec) { rec = null; doneVoice(); } };
+  rec.start(); micState(true, '● Dinləyirəm… bitirəndə mikrofona yenidən basın');
+}
+async function startRecorder() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return micState(false, 'Bu brauzer səs yazmağı dəstəkləmir.', true);
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return micState(false, 'Mikrofona icazə verilməyib.', true); }
+  const chunks = []; mediaRec = new MediaRecorder(stream);
+  mediaRec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  mediaRec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); const mime = mediaRec.mimeType || 'audio/webm'; mediaRec = null; clearTimeout(window._recCap);
+    micState(false, 'Mətnə çevrilir…');
+    try {
+      const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(new Blob(chunks, { type: mime })); });
+      const r = await api('POST', '/transcribe', { audio: b64, mime, lang: vlang });
+      $('txt').value = ($('txt').value.trim() ? $('txt').value.trim() + ' ' : '') + r.text; grow(); doneVoice();
+    } catch (err) { micState(false, err.message, true); }
+  };
+  mediaRec.start(); window._recCap = setTimeout(stopVoice, 120_000); micState(true, '● Yazılır… bitirəndə mikrofona yenidən basın');
+}
+renderLang();
+if (innerWidth < 600) $('txt').placeholder = 'Kimə, nə, nə vaxt';
+const grow = () => { const t = $('txt'); t.style.height = 'auto'; if (t.value) t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
+$('send').onclick = send; $('txt').oninput = () => { grow(); lenHint(); };
+$('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+/* ── board ── */
+const COLS = [['todo', 'Gözləyir', 'lilac', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3"><circle cx="12" cy="12" r="9"/></svg>'],
+              ['in_progress', 'İcrada', 'sky', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin 6s linear infinite"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'],
+              ['done', 'Bitib', 'mint', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>']];
+const NEXT = { todo: ['in_progress', 'Başla'], in_progress: ['done', 'Bitir'], review: ['done', 'Bitir'], done: ['todo', 'Yenidən aç'] };
+function renderBoard() {
+  let vis = tasks.filter(inBranch);
+  if (boardFilter === 'mine') vis = vis.filter(t => t.assignees.some(a => a.user_id === me.id));
+  if (boardFilter === 'late') vis = vis.filter(isLate);
+  $('board').innerHTML = COLS.map(([st, label, tone, icon]) => {
+    const list = vis.filter(t => (t.status === 'review' ? 'in_progress' : t.status) === st);
+    return `<section class="col ${tone}"><div class="col-h"><span class="ic" style="color:var(--${tone}-d)">${icon}</span><h3>${label}</h3><span class="n">${list.length}</span></div>
+      ${list.map((t, i) => {
+        const late = isLate(t), today = t.due_at && !late && t.status !== 'done' && sameDay(t.due_at, new Date()), pr = PRIO[t.priority];
+        return `<article class="task clay" style="animation-delay:${.05 * i}s">
+          <button class="adv" data-t="${t.id}" data-st="${NEXT[t.status]?.[0] || 'todo'}" title="${NEXT[t.status]?.[1] || ''}" aria-label="${NEXT[t.status]?.[1] || ''}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${t.status === 'done' ? '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>' : '<path d="M5 12h14M13 6l6 6-6 6"/>'}</svg></button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${pr ? `<span class="pill ${pr[0]}">${pr[1]}</span>` : ''}${late ? '<span class="pill rose">Gecikir</span>' : ''}${t.sub_total ? `<span class="pill ${t.sub_done === t.sub_total ? 'mint' : 'lilac'}">☑ ${t.sub_done}/${t.sub_total}</span>` : ''}${ppBadge(t.postponed || 0)}</div>
+          <div class="t open" data-open="${t.id}">${esc(t.title)}</div>
+          <div class="foot"><span class="datechip ${late ? 'late' : today ? 'today' : ''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${t.due_at ? (today ? 'Bu gün ' + fmt(t.due_at).split(', ')[1] : fmt(t.due_at)) : 'Tarixsiz'}</span>
+          <span class="stack-av" style="margin-left:auto">${t.assignees.map(a => av(a.user_id, a.name)).join('')}</span></div></article>`;
+      }).join('') || '<div class="col-empty">Boşdur</div>'}</section>`;
+  }).join('');
+}
+$('board').onclick = async e => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  b.closest('.task').classList.add('hop');
+  await Promise.all([api('PATCH', `/tasks/${b.dataset.t}`, { status: b.dataset.st }), new Promise(r => setTimeout(r, 450))]);
+  tasks = await api('GET', '/tasks'); renderChrome(); renderBoard();
+};
+
+/* ── day plan: Structured-style week strip + hourly timeline + inbox ── */
+const WD = ['B', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş'];
+let dayISO = null, reminders = [];
+const dayKey = iso => baku(iso).toISOString().slice(0, 10);
+async function loadDay() { reminders = await api('GET', '/reminders').catch(() => []); renderDay(); }
+function renderDay() {
+  dayISO ||= dayKey(new Date());
+  const vis = tasks.filter(inBranch).filter(t => t.status !== 'cancelled');
+  const sel = new Date(dayISO + 'T12:00:00Z'), dow = (sel.getUTCDay() + 6) % 7;
+  const monday = new Date(sel.getTime() - dow * 864e5), todayK = dayKey(new Date());
+  $('week').innerHTML = `<button class="nav" data-w="-7">‹</button><div class="days">${Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday.getTime() + i * 864e5), k = d.toISOString().slice(0, 10), ts = vis.filter(t => t.due_at && dayKey(t.due_at) === k);
+    return `<button class="wd ${k === dayISO ? 'on' : ''} ${k === todayK ? 'today' : ''}" data-d="${k}"><small>${WD[d.getUTCDay()]}</small><b>${d.getUTCDate()}</b><span class="dots">${ts.slice(0, 4).map(t => `<i style="background:var(--${t.status === 'done' ? 'mint' : isLate(t) ? 'rose' : toneOf(t.assignees[0]?.user_id || t.id)}-d)"></i>`).join('')}</span></button>`;
+  }).join('')}</div><button class="nav" data-w="7">›</button>`;
+  const items = vis.filter(t => t.due_at && dayKey(t.due_at) === dayISO).sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+  const rems = reminders.filter(r => dayKey(r.remind_at) === dayISO);
+  const hourOf = iso => baku(iso).getUTCHours();
+  const hrs = [...items.map(t => hourOf(t.due_at)), ...rems.map(r => hourOf(r.remind_at))];
+  const from = Math.min(8, ...hrs), to = Math.max(20, ...hrs);
+  const tname = id => tasks.find(t => t.id === id)?.title;
+  let html = '';
+  for (let h = from; h <= to; h++) {
+    const here = items.filter(t => hourOf(t.due_at) === h), rh = rems.filter(r => hourOf(r.remind_at) === h);
+    html += `<div class="hour" data-h="${h}"><span>${p2(h)}:00</span><div class="slot">${rh.map(r => `<span class="tl-rem">⏰ ${fmt(r.remind_at).split(', ')[1]} · ${esc(r.note || tname(r.task_id) || 'Xatırlatma')}</span>`).join('')}${here.map((t, i) => {
+      const tone = t.status === 'done' ? 'mint' : isLate(t) ? 'rose' : toneOf(t.assignees[0]?.user_id || t.id);
+      return `<div class="tl-item ${t.status === 'done' ? 'done' : ''}" style="background:var(--${tone});animation-delay:${i * .05}s"><span class="ico" style="color:var(--${tone}-i)">${hmOf(t.due_at)}${endOf(t) ? '<br><small>' + hmOf(endOf(t)) + '</small>' : ''}</span>
+        <div style="min-width:0"><div class="tt open" data-open="${t.id}">${esc(t.title)}${t.sub_total ? ` <small>☑ ${t.sub_done}/${t.sub_total}</small>` : ''}</div><small>${t.assignees.map(a => esc(a.name)).join(', ') || '—'}${isLate(t) ? ' · <b style="color:var(--rose-i)">gecikir</b>' : ''}</small></div>
+        <button class="chk" data-done="${t.id}" data-st="${t.status === 'done' ? 'todo' : 'done'}" aria-label="Bitdi">✓</button></div>`; }).join('')}</div></div>`;
+  }
+  $('timeline').innerHTML = html + (dayISO === todayK ? '<div class="now" id="nowLine"></div>' : '');
+  if (dayISO === todayK) { const n = baku(new Date()), row = $('timeline').querySelector(`[data-h="${n.getUTCHours()}"]`);
+    if (row) $('nowLine').style.top = row.offsetTop + row.offsetHeight * n.getUTCMinutes() / 60 + 'px'; else $('nowLine').remove(); }
+  const first = $('timeline').querySelector('.tl-item, .tl-rem'); if (first && !renderDay.scrolled) { renderDay.scrolled = true; first.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  const late = vis.filter(isLate).sort((a, b) => new Date(a.due_at) - new Date(b.due_at)), inbox = vis.filter(t => !t.due_at && t.status !== 'done');
+  const row = t => `<div class="row">${av(t.assignees[0]?.user_id || t.id, t.assignees[0]?.name || '?')}<b class="open" data-open="${t.id}">${esc(t.title)}</b>${t.due_at ? `<small>${fmt(t.due_at)}</small>` : ''}<button class="chk-s btn-soft" style="padding:4px 8px" data-done="${t.id}" data-st="done">✓</button></div>`;
+  const lateRow = t => `<div class="row">${av(t.assignees[0]?.user_id || t.id, t.assignees[0]?.name || '?')}<b class="open" data-open="${t.id}">${esc(t.title)}</b>${ppBadge(t.postponed || 0)}<small>${fmt(t.due_at)}</small>${rpActs(t.id)}</div>`;
+  $('lateN').textContent = late.length; $('lateList').innerHTML = late.map(lateRow).join('') || '<div class="empty">Gecikən yoxdur 🎉</div>';
+  $('inboxN').textContent = inbox.length; $('inboxList').innerHTML = inbox.map(row).join('') || '<div class="empty">Tarixsiz tapşırıq yoxdur</div>';
+}
+$('v-day').onclick = async e => {
+  const rb = e.target.closest('.rp-acts [data-a]'); if (rb) return replan(rb);
+  const w = e.target.closest('[data-w]'); if (w) { dayISO = new Date(new Date(dayISO + 'T12:00:00Z').getTime() + +w.dataset.w * 864e5).toISOString().slice(0, 10); return renderDay(); }
+  const d = e.target.closest('[data-d]'); if (d) { dayISO = d.dataset.d; return renderDay(); }
+  const c = e.target.closest('[data-done]'); if (c) { await api('PATCH', `/tasks/${c.dataset.done}`, { status: c.dataset.st }); tasks = await api('GET', '/tasks'); renderChrome(); renderDay(); }
+};
+
+/* ── AI settings: 4-step flow (provider → key → endpoint → test & model) ── */
+const PRESETS = [
+  { id: 'ghostcli', label: 'GhostCLI', provider: 'anthropic', base: 'https://ghostcli.cloud', prefix: /^gcli_/, keyUrl: 'https://ghostcli.cloud/dashboard/chaves', keyPh: 'gcli_…',
+    note: 'API əlavəsi və bu serverin IP icazəsi lazımdır.', models: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-sonnet-5', 'claude-fable-5.2', 'z-ai/glm-5.3-flash', 'z-ai/glm-5.3', 'deepseek-ai/DeepSeek-V4.1-Flash-1017'] },
+  { id: 'anthropic', label: 'Anthropic (Claude)', provider: 'anthropic', base: 'https://api.anthropic.com', prefix: /^sk-ant-/, keyUrl: 'https://console.anthropic.com/settings/keys', keyPh: 'sk-ant-…', models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] },
+  { id: 'openrouter', label: 'OpenRouter', provider: 'openai', base: 'https://openrouter.ai/api/v1', prefix: /^sk-or-/, keyUrl: 'https://openrouter.ai/keys', keyPh: 'sk-or-…', models: [] },
+  { id: 'groq', label: 'Groq', provider: 'openai', base: 'https://api.groq.com/openai/v1', prefix: /^gsk_/, keyUrl: 'https://console.groq.com/keys', keyPh: 'gsk_…', models: [] },
+  { id: 'openai', label: 'OpenAI', provider: 'openai', base: 'https://api.openai.com/v1', prefix: /^sk-/, keyUrl: 'https://platform.openai.com/api-keys', keyPh: 'sk-…', models: [] },
+  { id: 'ollama', label: 'Ollama (lokal)', provider: 'openai', base: 'http://host.docker.internal:11434/v1', noKey: true, keyPh: 'açar lazım deyil', models: [] },
+  { id: 'custom', label: 'Digər', provider: 'openai', base: '', keyPh: 'açar', models: [] },
+];
+let aiState = { preset: 'anthropic', provider: 'anthropic', has_key: false, tested: null };
+const presetOf = () => PRESETS.find(p => p.id === aiState.preset);
+const hostOf = u => { try { return new URL(u).host; } catch { return ''; } };
+const guessPreset = base => PRESETS.find(p => p.base && hostOf(p.base) === hostOf(base))?.id || (base ? 'custom' : null);
+function normBase(b, prov) {   // mirror of the server rule, shown to the owner before saving
+  let u = b.trim().replace(/\/+$/, ''); const fixes = [];
+  if (prov === 'anthropic') { const n = u.replace(/\/v1(\/messages)?$/, ''); if (n !== u) fixes.push('sonundakı /v1 silinəcək'); u = n; }
+  else { const n = u.replace(/\/chat\/completions$/, ''); if (n !== u) fixes.push('/chat/completions silinəcək'); u = n; }
+  return { url: u, fixes };
+}
+function selectPreset(id, { keepBase } = {}) {
+  const pr = PRESETS.find(p => p.id === id); aiState.preset = id; aiState.provider = pr.provider; aiState.tested = null;
+  if (!keepBase) $('aiBase').value = pr.base;
+  if (pr.models.length && !pr.models.includes($('aiModel').value)) $('aiModel').value = pr.models[0];
+  if (!pr.models.length && PRESETS.some(p => p.models.includes($('aiModel').value))) $('aiModel').value = '';
+  setModelChips(pr.models); renderAI();
+}
+function renderAI() {
+  const pr = presetOf(), key = $('aiKey').value.replace(/\s+/g, ''), base = $('aiBase').value.trim();
+  $('presets').innerHTML = PRESETS.map(p => `<button class="preset ${aiState.preset === p.id ? 'on' : ''}" data-p="${p.id}">${p.label}</button>`).join('');
+  $('aiGetKey').innerHTML = pr.keyUrl ? `Açarı buradan yaradın: <a class="lnk" href="${pr.keyUrl}" target="_blank" rel="noopener">${hostOf(pr.keyUrl)} ↗</a>${pr.note ? ' · ' + esc(pr.note) : ''}` : pr.noKey ? 'Lokal serverdə açar lazım deyil.' : 'İstənilən OpenAI və ya Anthropic formatlı xidmət.';
+  $('aiKey').placeholder = aiState.has_key ? 'Saxlanıb (dəyişmək üçün yenisini yazın)' : pr.keyPh || 'açar';
+  // step 2: does the key look like this provider's key?
+  const owner = PRESETS.find(p => p.prefix && p.prefix.test(key));
+  $('aiKeyHint').innerHTML = !key ? '' : /\s/.test($('aiKey').value) ? '<span class="warnline">Açardakı boşluqlar silinəcək.</span>'
+    : owner && owner.id === pr.id ? `<span class="okline">✓ ${owner.label} açarı tanındı</span>`
+    : owner && pr.id !== 'custom' ? `<span class="warnline">Bu açar ${owner.label} açarına oxşayır.</span>` : '';
+  // step 3: format + endpoint rule
+  for (const b of $('aiFmt').children) b.classList.toggle('on', b.dataset.f === aiState.provider);
+  $('aiBase').placeholder = pr.base || (aiState.provider === 'anthropic' ? 'https://… (/v1 olmadan)' : 'https://…/v1');
+  const n = normBase(base || pr.base, aiState.provider);
+  $('aiDetect').innerHTML = !base && !pr.base ? 'Xidmətin ünvanını yazın.'
+    : (aiState.provider === 'anthropic' ? 'Anthropic formatı: ünvan <b>/v1 olmadan</b> yazılır.' : 'OpenAI formatı: ünvan <b>/v1 ilə</b> bitir.')
+      + (n.fixes.length ? ` <span class="warnline">${n.fixes.join(', ')}.</span>` : '') + (/^http:\/\//.test(n.url) && pr.id !== 'ollama' ? ' <span class="warnline">https:// istifadə edin.</span>' : '');
+  // step states
+  const st = (id, done, bad) => { $(id).classList.toggle('done', !!done); $(id).classList.toggle('bad', !!bad); };
+  st('st1', true); st('st2', key || aiState.has_key || pr.noKey); st('st3', base || pr.base);
+  st('st4', aiState.tested === true, aiState.tested === false);
+}
+function setModelChips(list) {
+  $('aiModels').innerHTML = list.map(m => `<option value="${esc(m)}">`).join('');
+  $('modelChips').innerHTML = list.slice(0, 60).map(m => `<button type="button" class="${$('aiModel').value === m ? 'on' : ''}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
+}
+async function loadAI() {
+  const r = await api('GET', `/companies/${co.id}/ai`);
+  aiState = { preset: (r.base_url && guessPreset(r.base_url)) || (r.provider === 'anthropic' ? 'anthropic' : 'custom'), provider: r.provider, has_key: r.has_key, tested: null };
+  $('aiBase').value = r.base_url || presetOf().base; $('aiModel').value = r.model || ''; $('aiKey').value = '';
+  $('aiKeyInfo').innerHTML = r.has_key ? `Saxlanılan açar: <b>${esc(r.key_masked)}</b> · <a class="lnk" id="aiClear">Açarı sil</a>` : '';
+  $('aiNow').innerHTML = r.active === 'company' ? `<span class="pill mint"><span class="dot"></span>İşləyir</span> ${esc(r.model || '')}` : r.active === 'server' ? `<span class="pill sky">Server açarı</span> ${esc(r.server_model || '')}` : '<span class="pill butter">AI qoşulmayıb</span> mesajlar qaydalarla oxunur';
+  $('aiRes').hidden = true; $('aiErr').textContent = ''; setModelChips(presetOf().models); renderAI();
+  loadStt();
+}
+/* ── speech-to-text settings ── */
+const STT_P = { groq: { base: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo', url: 'https://console.groq.com/keys', ph: 'gsk_…' }, openai: { base: 'https://api.openai.com/v1', model: 'whisper-1', url: 'https://platform.openai.com/api-keys', ph: 'sk-…' }, custom: { base: '', model: '', ph: 'açar' } };
+let sttPreset = 'groq';
+function renderStt() {
+  for (const b of $('sttPresets').children) b.classList.toggle('on', b.dataset.sp === sttPreset);
+  const p = STT_P[sttPreset];
+  $('sttGetKey').innerHTML = p.url ? `Açarı buradan yaradın: <a class="lnk" href="${p.url}" target="_blank" rel="noopener">${hostOf(p.url)} ↗</a>` : 'OpenAI-uyğun /audio/transcriptions ünvanı.';
+  $('sttKey').placeholder = sttState.has_key ? 'Saxlanıb (dəyişmək üçün yenisini yazın)' : p.ph;
+  $('sttCustom').hidden = sttPreset !== 'custom';
+}
+let sttState = {};
+async function loadStt() {
+  const r = await api('GET', `/companies/${co.id}/stt`).catch(() => null); if (!r) return;
+  sttState = r; sttPreset = !r.base_url || /groq\.com/.test(r.base_url) ? 'groq' : /api\.openai\.com/.test(r.base_url) ? 'openai' : 'custom';
+  if (sttPreset === 'custom') { $('sttBase').value = r.base_url; $('sttModel').value = r.model || ''; }
+  $('sttNow').innerHTML = r.active === 'stt' ? '<span class="pill mint"><span class="dot"></span>İşləyir</span>' : r.active === 'ai' ? '<span class="pill sky">Əsas AI açarı ilə</span>' : r.active === 'server' ? '<span class="pill mint"><span class="dot"></span>İşləyir</span> Leyla-nın öz Whisper serveri, açar lazım deyil. Aşağıdakı açar yalnız ehtiyat üçündür.' : '<span class="pill mint"><span class="dot"></span>Brauzer səsi aktivdir (iPhone & Desktop)</span> İstəsəniz daha yüksək dəqiqlik üçün aşağıdan Groq/OpenAI açarı əlavə edə bilərsiniz.';
+  $('sttKeyInfo').innerHTML = r.has_key ? `Saxlanılan açar: <b>${esc(r.key_masked)}</b> · <a class="lnk" id="sttClear">Açarı sil</a>` : '';
+  $('sttKey').value = ''; $('sttMsg').textContent = ''; renderStt();
+}
+const sttBody = () => ({ preset: sttPreset, base_url: sttPreset === 'custom' ? $('sttBase').value.trim() : STT_P[sttPreset].base, model: sttPreset === 'custom' ? $('sttModel').value.trim() : STT_P[sttPreset].model, api_key: $('sttKey').value.replace(/\s+/g, '') || undefined });
+$('sttCard').onclick = async e => {
+  const b = e.target.closest('[data-sp]'); if (b) { sttPreset = b.dataset.sp; return renderStt(); }
+  const msg = (t, ok) => { $('sttMsg').textContent = t; $('sttMsg').style.color = ok ? 'var(--mint-d)' : 'var(--rose-i)'; };
+  if (e.target.id === 'sttClear') { if (!confirm('Səs açarı silinsin?')) return; await api('PUT', `/companies/${co.id}/stt`, { clear_key: true }); return loadStt(); }
+  if (e.target.id === 'sttTest') { e.target.disabled = true; msg('Yoxlanır…', true); try { const r = await api('POST', `/companies/${co.id}/stt/test`, sttBody()); msg(r.ok ? `✓ İşləyir (${(r.ms / 1000).toFixed(1)} san)` : r.error, r.ok); } catch (err) { msg(err.message); } e.target.disabled = false; }
+  if (e.target.id === 'sttSave') { e.target.disabled = true; try { await api('PUT', `/companies/${co.id}/stt`, sttBody()); await loadStt(); msg('✓ Yadda saxlandı', true); sttReady = null; } catch (err) { msg(err.message); } e.target.disabled = false; }
+};
+const aiBody = () => ({ provider: aiState.provider, base_url: $('aiBase').value.trim() || presetOf().base || '', api_key: $('aiKey').value.replace(/\s+/g, '') || undefined, model: $('aiModel').value.trim() });
+$('v-ai').onclick = async e => {
+  const p = e.target.closest('[data-p]'); if (p) return selectPreset(p.dataset.p);
+  const f = e.target.closest('[data-f]'); if (f) { aiState.provider = f.dataset.f; aiState.tested = null; return renderAI(); }
+  const m = e.target.closest('[data-m]'); if (m) { $('aiModel').value = m.dataset.m; for (const b of $('modelChips').children) b.classList.toggle('on', b === m); return; }
+  if (e.target.id === 'aiClear') { if (!confirm('Saxlanılan API açarı silinsin?')) return; await api('PUT', `/companies/${co.id}/ai`, { ...aiBody(), api_key: undefined, clear_key: true }); return loadAI(); }
+};
+$('aiBase').oninput = () => { const g = guessPreset($('aiBase').value.trim()); if (g && g !== aiState.preset) { aiState.preset = g; aiState.provider = presetOf().provider; } aiState.tested = null; renderAI(); };
+$('aiKey').oninput = () => {   // paste a key → jump to its provider (like ghostcli's gcli_ keys), unless the owner typed a custom endpoint
+  const key = $('aiKey').value.replace(/\s+/g, ''), owner = PRESETS.find(p => p.prefix && p.prefix.test(key));
+  const baseIsPreset = !$('aiBase').value.trim() || PRESETS.some(p => p.base && p.base === $('aiBase').value.trim());
+  if (owner && owner.id !== aiState.preset && baseIsPreset) selectPreset(owner.id); else { aiState.tested = null; renderAI(); }
+};
+$('aiEye').onclick = () => { const k = $('aiKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('aiEye').textContent = k.type === 'password' ? 'Göstər' : 'Gizlət'; };
+$('aiLoad').onclick = async () => {
+  $('aiLoad').disabled = true; $('aiErr').textContent = '';
+  try { const r = await api('POST', `/companies/${co.id}/ai/models`, aiBody()); if (!r.ok) throw new Error(r.error); setModelChips(r.models); if (!r.models.length) $('aiErr').textContent = 'Model siyahısı boş gəldi'; }
+  catch (err) { $('aiErr').textContent = 'Modelləri yükləmək alınmadı: ' + err.message; } finally { $('aiLoad').disabled = false; }
+};
+$('aiTest').onclick = async () => {
+  $('aiTest').disabled = true; $('aiRes').hidden = false; $('aiRes').className = 'testres'; $('aiRes').innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+  try { const r = await api('POST', `/companies/${co.id}/ai/test`, aiBody());
+    aiState.tested = !!r.ok;
+    const fixed = r.fixes?.length ? `<br>Ünvan düzəldildi: ${esc(r.fixes.join(', '))} → ${esc(r.base_url)}` : '';
+    if (r.fixes?.length) $('aiBase').value = r.base_url;
+    if (r.ok && r.models?.length) setModelChips(r.models);
+    $('aiRes').className = 'testres ' + (r.ok ? 'ok' : 'bad');
+    $('aiRes').innerHTML = r.ok ? `✓ Bağlantı işləyir · <b>${esc(r.model)}</b> · ${r.ms} ms<br>Sınaq mesajından: “${esc(r.sample.title)}”${r.sample.assignee_ok ? ' → Rəşad tapıldı' : ''}${r.sample.due_at ? ' · ' + esc(fmt(r.sample.due_at)) : ''}${r.models?.length ? `<br>Bu açarla ${r.models.length} model əlçatandır, aşağıdan seçə bilərsiniz.` : ''}${fixed}<br>İndi <b>Yadda saxla</b> basın.`
+      : `✗ ${esc(r.error)}${fixed}${r.detail && r.detail !== r.error ? `<small>Texniki: ${esc(r.detail)}</small>` : ''}`;
+  } catch (err) { aiState.tested = false; $('aiRes').className = 'testres bad'; $('aiRes').textContent = '✗ ' + err.message; } finally { $('aiTest').disabled = false; renderAI(); }
+};
+$('aiSave').onclick = async () => {
+  $('aiSave').disabled = true; $('aiErr').textContent = '';
+  try { await api('PUT', `/companies/${co.id}/ai`, aiBody()); const t = aiState.tested; await loadAI(); aiState.tested = t; renderAI(); $('aiRes').hidden = false; $('aiRes').className = 'testres ok'; $('aiRes').textContent = '✓ Yadda saxlanıldı. Çatdakı yeni mesajlar bu modellə oxunacaq.'; }
+  catch (err) { $('aiErr').textContent = err.message; } finally { $('aiSave').disabled = false; }
+};
+
+/* ── team ── */
+function renderTeam() {
+  const ms = members.filter(m => !branchFilter || m.branch_id === branchFilter);
+  const open = tasks.filter(inBranch).filter(t => t.status !== 'done' && t.status !== 'cancelled');
+  const late = open.filter(isLate).length, dueToday = open.filter(t => t.due_at && sameDay(t.due_at, new Date())).length;
+  $('kpis').innerHTML = [['Açıq tapşırıq', open.length, 'bold'], ['Bu gün bitməli', dueToday], ['Gecikir', late], ['İşçi', ms.length]]
+    .map(([l, v, c], i) => `<div class="kpi clay ${c || ''}" style="animation-delay:${i * .05}s"><small>${l}</small><b class="tabular">${v}</b></div>`).join('');
+  const bn = id => branches.find(b => b.id === id)?.name || 'Filialsız';
+  const mineOf = m => open.filter(t => t.assignees.some(a => a.user_id === m.id));
+  const max = Math.max(3, ...ms.map(m => mineOf(m).length));
+  $('members').innerHTML = ms.map((m, i) => {
+    const mine = mineOf(m), lt = mine.filter(isLate).length, ok = mine.length - lt;
+    return `<div class="pcard clay" style="animation-delay:${i * .04}s">${av(m.id, m.full_name, 'lg')}<div style="flex:1;min-width:0"><b>${esc(m.full_name)}</b>
+      <small>${ROLE[m.role] || m.role} · ${esc(bn(m.branch_id))} · ${esc(m.phone || '')}</small>
+      <div class="load"><i style="width:${ok / max * 100}%;background:var(--${toneOf(m.id)}-d)"></i><i style="width:${lt / max * 100}%;background:var(--rose-d)"></i></div>
+      <small>${mine.length} açıq${lt ? ` · <span style="color:var(--rose-i);font-weight:600">${lt} gecikir</span>` : ''}</small></div></div>`;
+  }).join('') || '<p class="empty-hint">Bu filialda işçi yoxdur.</p>';
+}
+
+/* ── boot ── */
+async function boot() {
+  if (!token) return askPhone();
+  const r = await api('GET', '/me'); me = r.user; co = r.companies[0];
+  if (!co) return askCompany();
+  for (const id of ['side', 'main', 'mtop']) $(id).hidden = false;
+  document.body.classList.toggle('owner', co.role === 'owner');
+  $('sideCo').textContent = $('mCo').textContent = $('crumbCo').textContent = co.name;
+  $('meName').textContent = me.full_name; $('meRole').textContent = ROLE[co.role] || co.role;
+  $('meAv').innerHTML = av(me.id, me.full_name); $('mAv').innerHTML = av(me.id, me.full_name);
+  await refresh(); show(view); initPushUI().catch(() => {});
+  if (isPhoneName(me.full_name)) ask({ title: 'Adınızı yazın', note: 'İşçilər tapşırığı kimdən aldığını görsün.', submit: 'Yadda saxla',
+    fields: [{ name: 'full_name', label: 'Ad Soyad', required: true }],
+    onSubmit: async v => { me = await api('PATCH', '/me', { full_name: v.full_name }); $('meName').textContent = me.full_name; $('meAv').innerHTML = $('mAv').innerHTML = av(me.id, me.full_name); await refresh(); } });
+}
+/* ── PWA + web push (L-012/L-013) ── */
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let swReg = null;
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function initPushUI() {
+  if (!('serviceWorker' in navigator)) return;
+  swReg = await navigator.serviceWorker.register('/sw.js').catch(() => null);
+  const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!pushOK) { if (ios && !standalone && localStorage.getItem('leyla_push_x') !== '1') { $('pushBar').hidden = false; $('pushOn').hidden = true; $('pushNote').textContent = 'iPhone-da: Paylaş → “Ana ekrana əlavə et”, sonra tətbiqi oradan açın.'; } return; }
+  const sub = swReg && await swReg.pushManager.getSubscription();
+  $('pushBar').hidden = !!(sub && Notification.permission === 'granted') || localStorage.getItem('leyla_push_x') === '1';
+  if (Notification.permission === 'denied') { $('pushOn').hidden = true; $('pushNote').textContent = 'Bildirişlər brauzerdə bağlanıb. Sayt ayarlarından icazə verin.'; }
+}
+async function enablePush() {
+  $('pushOn').disabled = true;
+  try {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('İcazə verilmədi');
+    const { publicKey } = await api('GET', '/push/key');
+    const sub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(publicKey) });
+    await api('POST', '/push/subscribe', sub.toJSON());
+    await api('POST', '/push/test');
+    $('pushNote').textContent = '✓ Bildirişlər açıldı.'; setTimeout(() => { $('pushBar').hidden = true; }, 2500);
+  } catch (err) { $('pushNote').textContent = 'Alınmadı: ' + err.message; } finally { $('pushOn').disabled = false; }
+}
+$('pushOn').onclick = enablePush;
+$('pushX').onclick = () => { localStorage.setItem('leyla_push_x', '1'); $('pushBar').hidden = true; };
+setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draftcard')) loadChat().catch(() => {}); }, 30000);
+/* ── bottom-right voice trigger + centered Gemini-style morphing orb modal ── */
+(function initVoiceFab() {
+  let vRec = null, vMedia = null, vDraft = null, vSelected = new Set();
+  let audioCtx = null, analyser = null, animStream = null, rafId = 0, speechPulse = 0;
+  const isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const pickAudioMime = () => {
+    if (!window.MediaRecorder?.isTypeSupported) return '';
+    for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']) if (MediaRecorder.isTypeSupported(m)) return m;
+    return '';
+  };
+
+  const toLocalInput = iso => {
+    if (!iso) return '';
+    const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
+    if (isNaN(d)) return '';
+    return d.toISOString().slice(0, 16);
+  };
+  const fromBakuInput = v => v ? new Date(v + ':00+04:00').toISOString() : null;
+  const setVHint = (txt, bad) => { $('vpopHint').textContent = txt || ''; $('vpopHint').classList.toggle('bad', !!bad); };
+  const setLiveText = txt => {
+    const el = $('vpopLive');
+    const clean = String(txt || '').trim();
+    el.textContent = clean || 'Dairəyə basıb danışın… sözləriniz burada canlı görünəcək';
+    el.classList.toggle('empty', !clean);
+    el.scrollTop = el.scrollHeight;
+  };
+  $('vpopTxt').oninput = () => setLiveText($('vpopTxt').value);
+  const syncLang = () => { $('vpopLang').textContent = VLANGS.find(l => l[0] === vlang)[2]; };
+  syncLang();
+  $('vpopLang').onclick = () => { $('vlang').click(); syncLang(); };
+
+  // Playdough-like organic orb animation driven by real mic audio (Web Audio AnalyserNode) + speech pulse
+  async function startOrbAnim(existingStream, useMicAnalyser = true) {
+    stopOrbAnim();
+    $('vorb').classList.add('live');
+    if (useMicAnalyser) {
+      try {
+        const stream = existingStream || await navigator.mediaDevices?.getUserMedia({ audio: true });
+        if (stream) {
+          if (!existingStream) animStream = stream;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            audioCtx = new AC();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 128;
+            audioCtx.createMediaStreamSource(stream).connect(analyser);
+          }
+        }
+      } catch {}
+    }
+    const bins = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+    const tick = t => {
+      let amp = 0.08 + speechPulse * 0.45;
+      speechPulse *= 0.9;
+      if (analyser && bins) {
+        analyser.getByteFrequencyData(bins);
+        let sum = 0;
+        for (let i = 0; i < 24; i++) sum += bins[i];
+        amp = Math.max(amp, Math.min(1, (sum / (24 * 170))));
+      }
+      const s = t * 0.0045;
+      const w = 10 + amp * 26;
+      const r1 = Math.round(50 + Math.sin(s * 1.3) * w);
+      const r2 = Math.round(50 + Math.cos(s * 1.7 + 1) * w);
+      const r3 = Math.round(50 + Math.sin(s * 1.1 + 2.2) * w);
+      const r4 = Math.round(50 + Math.cos(s * 1.5 + 3.1) * w);
+      const r5 = Math.round(50 + Math.cos(s * 1.2 + 0.7) * w);
+      const r6 = Math.round(50 + Math.sin(s * 1.6 + 1.9) * w);
+      const r7 = Math.round(50 + Math.cos(s * 1.4 + 2.8) * w);
+      const r8 = Math.round(50 + Math.sin(s * 1.8 + 0.4) * w);
+      const scale = (1 + amp * 0.24).toFixed(3);
+      const orb = $('vorb');
+      orb.style.borderRadius = `${r1}% ${100 - r1}% ${r2}% ${100 - r2}% / ${r5}% ${r6}% ${100 - r6}% ${100 - r5}%`;
+      orb.style.transform = `scale(${scale}) rotate(${Math.sin(s * 0.7) * (4 + amp * 12)}deg)`;
+      orb.style.boxShadow = `0 0 0 ${Math.round(8 + amp * 22)}px rgba(124,92,255,${(0.14 + amp * 0.18).toFixed(2)}), 0 18px 48px rgba(99,102,241,${(0.4 + amp * 0.3).toFixed(2)}), inset 0 8px 22px rgba(255,255,255,.45)`;
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+  function stopOrbAnim() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; analyser = null; }
+    if (animStream) { animStream.getTracks().forEach(t => t.stop()); animStream = null; }
+    const orb = $('vorb');
+    orb.classList.remove('live');
+    orb.style.borderRadius = '';
+    orb.style.transform = '';
+    orb.style.boxShadow = '';
+  }
+
+  function stopVRec() {
+    if (vRec) { try { vRec.stop(); } catch {} vRec = null; }
+    if (vMedia && vMedia.state !== 'inactive') { try { vMedia.stop(); } catch {} }
+    stopOrbAnim();
+    $('mic')?.classList.remove('rec');
+    $('vpopMic').textContent = '🎙️ Danış';
+  }
+  function resetVPop() {
+    stopVRec();
+    vDraft = null;
+    vSelected = new Set();
+    $('vpopTxt').value = '';
+    setLiveText('');
+    $('vpopInputStep').hidden = false;
+    $('vpopConfirmStep').hidden = true;
+    setVHint('Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.');
+  }
+  function closeVPop() { $('vpopBg').hidden = true; stopVRec(); }
+  function renderWhoChips() {
+    $('vpopWho').innerHTML = members.map(m =>
+      `<button type="button" class="vchip ${vSelected.has(m.id) ? 'on' : ''}" data-uid="${m.id}">${esc(m.full_name)}</button>`
+    ).join('');
+  }
+  $('vpopWho').onclick = e => {
+    const b = e.target.closest('[data-uid]'); if (!b) return;
+    const id = b.dataset.uid;
+    if (vSelected.has(id)) vSelected.delete(id); else vSelected.add(id);
+    renderWhoChips();
+  };
+  function openVoiceModal(autoStart = false) {
+    $('vpopBg').hidden = false;
+    syncLang();
+    if ($('txt').value.trim() && !$('vpopTxt').value.trim()) $('vpopTxt').value = $('txt').value.trim();
+    setLiveText($('vpopTxt').value);
+    if (autoStart) startVVoice();
+  }
+  $('mic').onclick = () => openVoiceModal(true);
+  $('vpopClose').onclick = closeVPop;
+  $('vpopBg').onclick = e => { if (e.target === $('vpopBg')) closeVPop(); };
+
+  async function startVVoice(langOverride = null) {
+    if (vRec || vMedia) return stopVRec();
+    if (SR && !serverStt) {
+      const base = $('vpopTxt').value.trim() ? $('vpopTxt').value.trim() + ' ' : '';
+      let finalTxt = '';
+      const useLang = langOverride || VLANGS.find(l => l[0] === vlang)[1];
+      vRec = new SR();
+      vRec.lang = useLang;
+      vRec.interimResults = true;
+      vRec.continuous = !isIOS;   // iOS Safari fails when continuous=true
+      vRec.onresult = e => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) finalTxt += r[0].transcript; else interim += r[0].transcript;
+        }
+        speechPulse = 1;
+        const full = base + finalTxt + interim;
+        $('vpopTxt').value = full;
+        setLiveText(full);
+      };
+      vRec.onerror = e => {
+        stopVRec();
+        if (e.error === 'language-not-supported' && isIOS && useLang === 'az-AZ') {
+          setVHint('iPhone-da TR səs tanıma ilə davam edilir…');
+          return startVVoice('tr-TR');
+        }
+        setVHint(e.error === 'not-allowed' ? 'Mikrofona icazə verilməyib. Safari ayarlarından mikrofona icazə verin.' : e.error === 'no-speech' ? 'Səs eşidilmədi, yenidən cəhd edin.' : 'Səs tanıma xətası: ' + e.error, true);
+      };
+      vRec.onend = () => { stopVRec(); if ($('vpopTxt').value.trim()) setVHint('Səsdən yazıldı. "Hazırla" düyməsinə basın.'); };
+      vRec.start();
+      // On iOS Safari, opening a second getUserMedia stream kills webkitSpeechRecognition, so animate via speechPulse
+      startOrbAnim(null, !isIOS);
+      $('mic')?.classList.add('rec');
+      $('vpopMic').textContent = '⏹ Dayandır';
+      setVHint('● Dinləyirəm… bitirəndə dairəyə və ya Dayandır düyməsinə basın');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return setVHint('Bu brauzer səs yazmağı dəstəkləmir.', true);
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return setVHint('Mikrofona icazə verilməyib.', true); }
+    const chunks = [];
+    const mimeOpt = pickAudioMime();
+    vMedia = mimeOpt ? new MediaRecorder(stream, { mimeType: mimeOpt }) : new MediaRecorder(stream);
+    vMedia.ondataavailable = e => e.data.size && chunks.push(e.data);
+    vMedia.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const mime = vMedia.mimeType || mimeOpt || (isIOS ? 'audio/mp4' : 'audio/webm');
+      vMedia = null;
+      stopOrbAnim();
+      $('mic')?.classList.remove('rec');
+      $('vpopMic').textContent = '🎙️ Danış';
+      setVHint('Mətnə çevrilir…');
+      try {
+        const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(new Blob(chunks, { type: mime })); });
+        const r = await api('POST', '/transcribe', { audio: b64, mime, lang: vlang });
+        const full = ($('vpopTxt').value.trim() ? $('vpopTxt').value.trim() + ' ' : '') + r.text;
+        $('vpopTxt').value = full;
+        setLiveText(full);
+        setVHint('Səsdən yazıldı. "Hazırla" düyməsinə basın.');
+      } catch (err) { setVHint(err.message, true); }
+    };
+    vMedia.start();
+    startOrbAnim(stream, true);
+    $('mic')?.classList.add('rec');
+    $('vpopMic').textContent = '⏹ Dayandır';
+    setVHint('● Yazılır… bitirəndə dairəyə və ya Dayandır düyməsinə basın');
+  }
+  $('vpopMic').onclick = () => startVVoice();
+  $('vorb').onclick = () => startVVoice();
+
+  $('vpopGo').onclick = async () => {
+    const body = $('vpopTxt').value.trim();
+    if (!body) return setVHint('Əvvəlcə səsli danışın və ya mətn yazın.', true);
+    stopVRec();
+    $('vpopGo').disabled = true;
+    setVHint('Hazırlanır…');
+    try {
+      const msgs = await api('POST', '/messages', { body, voice: true });
+      const card = msgs.find(m => m.proposal && m.proposal_state === 'pending' && m.proposal.kind !== 'edit' && m.proposal.kind !== 'replan');
+      if (!card) {
+        setVHint(msgs[msgs.length - 1]?.body || 'Xatırlatma anlaşılmadı, vaxt və mövzu əlavə edin.', true);
+        return;
+      }
+      vDraft = card;
+      const p = card.proposal;
+      $('vpopTitle').value = p.title || body;
+      vSelected = new Set(p.assignee_ids?.length ? p.assignee_ids : [me.id]);
+      renderWhoChips();
+      const remIso = p.remind_at || p.due_at || new Date(Date.now() + 3600e3).toISOString();
+      $('vpopRemind').value = toLocalInput(remIso);
+      const whoNames = [...vSelected].map(id => members.find(m => m.id === id)?.full_name).filter(Boolean);
+      $('vpopConfirmHint').textContent = whoNames.length ? `Seçilənlər: ${whoNames.join(', ')}` : 'Ən azı bir nəfər seçin.';
+      $('vpopInputStep').hidden = true;
+      $('vpopConfirmStep').hidden = false;
+    } catch (err) { setVHint(err.message, true); }
+    finally { $('vpopGo').disabled = false; }
+  };
+
+  $('vpopCancel').onclick = async () => {
+    if (vDraft) await api('POST', `/messages/${vDraft.id}/reject`).catch(() => {});
+    resetVPop();
+  };
+
+  $('vpopSave').onclick = async () => {
+    if (!vDraft) return;
+    const title = $('vpopTitle').value.trim();
+    if (!title) { $('vpopConfirmHint').textContent = 'Başlıq boş ola bilməz.'; return; }
+    const assignee_ids = [...vSelected];
+    if (!assignee_ids.length) { $('vpopConfirmHint').textContent = 'Ən azı bir nəfər seçin.'; return; }
+    const rv = $('vpopRemind').value;
+    const remind_at = fromBakuInput(rv);
+    const due_at = vDraft.proposal?.due_at || remind_at;
+    $('vpopSave').disabled = true;
+    try {
+      await api('POST', `/messages/${vDraft.id}/confirm`, { title, assignee_ids, due_at, remind_at });
+      resetVPop();
+      closeVPop();
+      await refresh();
+      if (view === 'chat') { lastSig = ''; await loadChat(); }
+    } catch (err) { $('vpopConfirmHint').textContent = err.message; }
+    finally { $('vpopSave').disabled = false; }
+  };
+})();
+
+boot();
+</script>
+</body>
+</html>

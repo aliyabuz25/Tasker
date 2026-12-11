@@ -1,0 +1,15 @@
+{
+  "name": "Leyla — tapşırıqlar",
+  "short_name": "Leyla",
+  "description": "Çatda yaz, Leyla tapşırığa çevirsin.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3edf5",
+  "theme_color": "#1e1a2b",
+  "lang": "az",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

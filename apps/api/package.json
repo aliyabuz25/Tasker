@@ -1,0 +1,19 @@
+{
+  "name": "leyla-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/unit/*.test.mjs",
+    "test:e2e": "node test/chat.mjs && node test/isolation.mjs && node test/structured.mjs && node test/push.mjs",
+    "check": "for f in src/*.js; do node --check $f || exit 1; done",
+    "test:voice": "node test/voice.mjs",
+    "test:create": "node test/create.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "web-push": "^3.6.7"
+  }
+}

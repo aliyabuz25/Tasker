@@ -1,0 +1,97 @@
+# Changelog
+
+## 2026-12-08 (planning: build scope and Codex hand-off)
+- Ali decided that all open and in-progress backlog items are built, in phases P1–P7. Set aside: L-052 Telegram bot, L-053 Leyla MCP, L-070 Google sign-in, L-071 calendar sync, L-072 Teams/Slack, L-097 invite link. L-003 stays deferred.
+- `docs/BACKLOG.md`: statuses, build scope, execution order and acceptance criteria per item; L-030/L-031 duplicate ids fixed (L-081, L-082); L-090…L-099 added from the Structured MCP research.
+- New: `docs/CODEX_PROMPT.md` (self-contained prompt), `docs/decisions/0002-build-scope-for-codex.md`. Updated: `AGENTS.md` (test database, live-system rules, git), `docs/PLAN.md`, `docs/ARCHITECTURE.md`, `SECURITY.md`, `TECHNICAL_DEBT.md`.
+
+## 2026-12-08 (task creation like Structured's guide)
+- **Photo / scan → tasks (L-026):** camera button in the composer (camera or gallery on the phone). The browser shrinks the picture to ≤1600 px JPEG; the text is the instruction ("Rəşad etsin, sabaha"), or "Şəkildəki tapşırıqları yarat" when empty. The AI gets the image (Anthropic image block / OpenAI image_url) and a rule for paper lists: one item = one task, ticked items skipped, indented lines = subtasks, the text wins over the picture. Cards say "📷 şəkildən". No model or a model without vision → a clear reply, no rule-made card. The image is kept (`0008_message_images.sql`) so "↻ Yenidən" reads it again.
+- **Edit the request → regenerate:** "✎ Sorğu" on a card or on the "N tapşırıq hazırdır" bar puts the original message into the composer; sending replaces the message text and makes the cards again (`POST /messages/batch/:batch/regenerate {body}`).
+- **Note on the card:** "Qeyd" field in the card form; the AI's details show on the card (📝) and are saved as the task description.
+- **2000-character limit** per message (server 400, `maxlength`, counter from 1500).
+- Mobile: buttons on cards and the batch bar no longer push the chat wider than the screen at 390 px.
+- **Task length (L-030, first slice), from the guide's tips:** `tasks.duration_min` (`0009_task_duration.sql`). Rules read "yarım saat", "30 dəqiqə", "2 saat", "for 2 hours", "на 2 часа" and ranges "14:00-15:30", "17:00-dan 18:00-dək" (start = first time, length = difference; "30 dəqiqə əvvəl" and "1 saat sonra" are not lengths). The AI has a `duration_min` field. Cards show "⏱ 30 dəq" and "08:00–08:30", the form has "Müddət (dəq)", the day plan shows start and end, the task view shows both. Conflict warning also fires when two lengths overlap.
+- **AI prompt:** details (place, what to bring) go to the note, the title stays short; tasks in sequence ("ondan sonra") start when the previous one ends; up to 20 tasks per message (a multi-week plan becomes one task per session).
+- Tests: `test/create.mjs` (14, needs the mock AI: `npm run test:create`), unit test for the image block format.
+
+## 2026-12-08 (Structured: subtasks, Replan, conflicts)
+- **List → subtasks (L-024):** "Rəşad sabah 16:00 açılışa hazırlaşsın:\n- vitrini sil\n- kassanı aç" or "…bunları alsın: un, şəkər və yağ" → one card with steps. Lines that name people stay separate tasks. The AI gets a `subtasks` field. The card shows the steps and edits them ("Alt tapşırıqlar", one per line). Subtasks are child tasks with the parent's people, kept in order; board and day plan show ☑ 2/3.
+- **Task view (L-044):** tap a task title on the board, day plan or late list: status, time, people, subtasks to tick, Replan buttons when late, last 12 history lines.
+- **Conflict warning (L-025):** a draft warns when the same person already has an open task within 60 minutes ("⚠ Rəşad həmin vaxt məşğuldur: Sabah 16:00 · …").
+- **Replan (L-042/L-043):** `POST /tasks/:id/replan {action: inbox|reschedule|delete|complete, due_at?, message_id?}`. Reschedule without a time = same time on the next day that is still ahead; unsent reminders move with it. "gecikənlər" in chat (or the worker at 09:00 Baku, `REPLAN_HOUR`, -1 = off) posts a card with every overdue task and four buttons; the card closes when each has a decision; a push goes with the morning card. The day plan's "Gecikənlər" list has the same buttons. `tasks.postponed` counts moves later or to the inbox; a "3× təxirə salınıb" badge shows from 3 (`0007_replan.sql`). Chat shifts to a later time count too.
+- Fix: "açılış" no longer marks a task urgent (it matched the Turkish "acil").
+- Tests: `test/unit/subtasks.test.mjs` (7), `test/structured.mjs` (24 E2E, part of `npm run test:e2e`).
+
+## 2026-12-08 (closer to Structured AI)
+- Leyla talks: greetings and questions get a reply instead of a task ("Salam" no longer makes a task "Salam"); greetings and thanks are answered at once without the AI.
+- Missing WHAT → one question ("Nurlana nəyi xatırladım?"); the last 2 h of the chat go to the AI, so the answer is read together with the request.
+- Cleaner titles (no names, times, "tapşır/yarat", "-malı" endings; spelling fixed): "Test tapşırıq yarat" → "Test tapşırığı", "ambar hesabatı hazırlamalı" → "Anbar hesabatını hazırla" (checked on GhostCLI).
+- Two people with the same name: the one this sender assigned last is preselected; the card still lets them switch.
+- Hedged AI call: if the provider has not answered in 8 s (`AI_HEDGE_MS`), a second identical call starts and the first good answer wins. GhostCLI measured at 10–33 s (median 17 s) for claude-sonnet-5-5.
+- Visual task cards: icon (AI-chosen emoji, keyword fallback; `0006_task_icon.sql`), title, chips for person, "Bu gün / Sabah / Cümə 15:00", reminder with repeat, priority; "✎ Düzəlt" opens the full form (opened by itself when a person must be picked); bubble above the card keeps only the question.
+
+## 2026-12-08 (own Whisper, no key)
+- New `whisper` service (`services/whisper`, faster-whisper large-v3 on the RTX 3070, float16; falls back to CPU int8). OpenAI-compatible `/v1/audio/transcriptions`, internal to compose. The API uses it by default (`STT_BASE_URL=http://whisper:8000/v1`); a company's own "Səs" key is the fallback if it fails.
+- The prompt carries the company's member names and task words, so names and verbs are spelled the company's way; Azerbaijani "xatırladı/tapışır" are turned back into "xatırlat/tapşır".
+- Verified live in a test company: 6–7.5 s Azerbaijani voice notes → correct text in about 1 s through https://leyla.octotech.az.
+- Backlog: L-028 done; Google sign-in, Calendar/Outlook sync and Teams/Slack added at the end (L-070…L-072).
+
+## 2026-12-08 (voice on iPhone)
+- Separate "Səs → mətn" settings in AI ayarları (Groq / OpenAI / own endpoint, key encrypted, owner only, Yoxla sends 1 s of silence). Needed because GhostCLI/Anthropic have no transcription endpoint, and iPhone browsers have no built-in speech recognition (live log showed three 501s).
+- `0005_stt_settings.sql` (stt_base_url, stt_api_key, stt_model on ai_settings).
+- The mic asks `GET /transcribe/status` before recording; without a speech service it explains at once and points to the keyboard 🎤 instead of recording and failing.
+
+## 2026-12-07 (dates in chat lines)
+- Each draft line and the "yaradıldı" list now show every task with its person, due date-time (🗓) and reminder (⏰, with repeat).
+
+## 2026-12-07 (weekly and monthly repeats)
+- "hər bazar ertəsi və cümə saat 9-da xatırlat", "hər həftə", "hər ayın 1-i", "hər ay 6 ay", "3 dəfə", "every Friday at 17:00", "каждый день" → repeating reminders. Defaults: daily 7, weekly 4 weeks, monthly 3; at most 60 reminders. The 31st falls on the last day of shorter months.
+- Card: Təkrar = Bir dəfə / Hər gün / Hər həftə / Hər ay plus a count; weekdays and day of month kept.
+- AI returns `repeat {every, count, weekdays, month_day}`; a missing first time is filled (next matching day, 10:00 or the due hour).
+
+## 2026-12-07 (change tasks from chat, L-022)
+- "hamısını 1 saat sürüşdür", "Rəşadın bugünkü tapşırıqlarını sabaha keçir", "depo tapşırığını sil", "vitrin tapşırığı tamamlandı" → a change card listing the matching open tasks (from → to); untick any, then Təsdiqlə. Shifts move unsent reminders too; delete = status cancelled (kept in history); history records the change.
+- AI gets the sender's open tasks (up to 80) and answers with `edits`; rules handle the same phrases when AI is down. A change needs a task word ("tapşırıq", "hamısı") plus a verb, so "vitrini silsin" stays a new task.
+- Employees can target only tasks they created or hold.
+
+## 2026-12-07 (daily repeat reminders)
+- "Nurlana 3 gün xatırlatma yarat", "hər gün saat 9-da xatırlat", "every day for 5 days" → one reminder per day (first slice of L-040). No time said → 10:00 Baku, today if still ahead, else tomorrow; the task is due on the last day; "hər gün" without a number = 7 days; at most 31. "3 gün sonra" stays a one-off.
+- AI returns `repeat_days`; the card has a "Təkrar" selector (Bir dəfə / Hər gün, N gün).
+- Reminder-only titles no longer become "Yarat"; `chat.mjs` takes `REMINDER_WAIT_MS` to run against the live server.
+
+## 2026-12-07 (F2 several tasks + AI retries)
+- One message → several draft cards (L-020): rule parser splits at new lines, ";", bullets, or ", / və / and" before another person's name; a time said once at the end applies to every card. The AI answers with a list of tasks (old single answers still accepted).
+- Card list actions (L-021): "Hamısını qəbul et" (keeps edits on each card), "Sil" per card, "↻ Yenidən" re-reads the message. Routes: `POST /messages/batch/:id/confirm`, `POST /messages/batch/:id/regenerate`.
+- AI calls: 40 s per attempt, up to 3 attempts with backoff (1 s, 3 s) on timeout, network errors, 429 and 5xx, never on 400/401/403/404; whole call under 85 s (`AI_TIMEOUT_MS`, `AI_RETRIES`, `AI_DEADLINE_MS`). If every attempt fails the card is read by rules and says "AI cavab vermədi, qayda ilə oxundu" with "↻ AI ilə yenidən".
+- Real GhostCLI key verified (L-027): model list and a chat draft work with claude-fable-5.2 and claude-sonnet-5-5.
+- Rule parser: bare hours with a suffix ("sabah 10-da", "15-ə qədər").
+- Fixed: the card's cancel button and "Test bildirişi" failed in the browser (JSON header sent with an empty body).
+- Telegram login codes (L-003) deferred by Ali.
+- Tests: `test/unit/split.test.mjs`, `test/unit/retry.test.mjs` (fake slow/failing server), new checks in `chat.mjs` and `voice.mjs`.
+
+## 2026-12-07 (F1 voice + push)
+- Voice: mic button with language chip (AZ/TR/RU/EN). Browser speech recognition fills the composer live; otherwise the recording goes to `POST /transcribe` (OpenAI-compatible Whisper: OpenAI, Groq, or `STT_BASE_URL`). The transcript is checked and edited before sending; voice messages are marked 🎙.
+- PWA: manifest, icons, service worker (installable, no offline cache).
+- Web push: "Bildirişləri aç" banner, `push_subscriptions` (`0004_push.sql`), VAPID keys generated once and kept in `app_kv`, reminders also sent as push; push endpoints limited to real push services.
+- Tests: `test/voice.mjs`, `test/push.mjs`, `test/mock-ai.mjs` (OpenAI-compatible mock incl. transcription).
+
+## 2026-12-07 (F0 security)
+- Git repository with `.gitignore`; CI workflow (`.github/workflows/ci.yml`): syntax check, unit tests, migrations, both E2E suites.
+- Login codes from `crypto.randomInt`; codes are logged only in dev mode.
+- AI keys encrypted at rest (AES-256-GCM, `AI_KEY_SECRET`); existing keys migrated on start.
+- SSRF guard: AI endpoints on private/loopback/metadata addresses are refused (`AI_ALLOW_PRIVATE=1` for a local Ollama); redirects not followed.
+- Employees see only their own tasks and tasks of people in their branch; managers/owners see all.
+- Role checks: only the owner adds managers/owners; foreign branch ids refused.
+- Rule parser: English and Russian phrases, Turkish spelling drift (Reşat → Rəşad), "xatırlat ki …" titles.
+- Tests: `npm test` (15 unit tests), `test/isolation.mjs` (18 checks).
+
+## 2026-12-07
+- Roadmap: `docs/IMPROVEMENT_PLAN.md`, `docs/BACKLOG.md` (items L-001…L-064 with acceptance criteria) and `docs/STRUCTURED_RESEARCH.md`; PLAN.md now lists phases F0–F6.
+- AI settings rebuilt as a 4-step flow (provider → key → endpoint → test and model), modelled on the GhostCLI docs. GhostCLI preset, key prefix detection, automatic `/v1` fix, Azerbaijani error hints, and a model list after a successful test.
+- AI settings per company (`0003_ai_settings.sql`): Anthropic or any OpenAI-compatible endpoint, masked key, owner only, Yoxla/test and model list.
+- Compose reads secrets only from `infra/.env` (fixes a shell key leaking into the container).
+- Gün planı (day timeline), inspired by Structured. Parser fixes: "N gün sonra", title cleanup, same-name ambiguity on the card.
+- Kanbo design ported to the web page (copilot orb, clay cards, blob tabs, mobile layout).
+- Login codes stored in the DB (`0002_otp_codes.sql`), plus popups for login and setup fields.
+- First slice: chat → AI/rule task draft → confirm → board, reminders into chat, E2E test.

@@ -1,0 +1,48 @@
+# Native Portainer Stack (SQLite, single-container, zero external DB).
+# In Portainer: Stacks -> Add stack -> Repository (or Web editor) -> set JWT_SECRET & AI_KEY_SECRET in Environment variables.
+services:
+  leyla-api:
+    build: ../apps/api
+    image: leyla-api:latest
+    container_name: leyla-api
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      SQLITE_PATH: /data/leyla.sqlite
+      ADMINER_URL: http://leyla-adminer:8080
+      JWT_SECRET: ${JWT_SECRET:-change-me-jwt-secret}
+      AI_KEY_SECRET: ${AI_KEY_SECRET:-change-me-ai-key-secret}
+      DEV_SHOW_OTP: ${DEV_SHOW_OTP:-1}
+      AI_ALLOW_PRIVATE: ${AI_ALLOW_PRIVATE:-0}
+      LEYLA_MODEL: ${LEYLA_MODEL:-claude-haiku-5-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      STT_BASE_URL: ${STT_BASE_URL:-}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-whisper-1}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@leyla.local}
+    volumes:
+      - leyla-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${LEYLA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  leyla-adminer:
+    image: adminer:latest
+    container_name: leyla-adminer
+    restart: unless-stopped
+    environment:
+      ADMINER_DESIGN: nette
+      ADMINER_PLUGINS: "tables-filter tinymce dump-json dump-zip edit-foreign login-password-less"
+    volumes:
+      - leyla-data:/data
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+
+volumes:
+  leyla-data:
