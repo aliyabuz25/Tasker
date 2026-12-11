@@ -22,8 +22,6 @@ import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark, Mascot } from "@/components/ui/Brand";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
-import { Team } from "@/components/views/Team";
-import { Timeline } from "@/components/views/Timeline";
 import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
 import {
   api,
@@ -634,11 +632,79 @@ export default function App() {
             )}
 
             {view === "day" && (
-              <Timeline range="4 weeks" showDeps={true} iso={false} />
+              <div className="mx-auto flex max-w-[920px] flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="clay rounded-[22px] bg-ink p-4 text-white">
+                    <div className="text-[12px] text-white/65">Açıq tapşırıq</div>
+                    <div className="mt-1 font-display text-[28px] font-bold tabular">{openCount}</div>
+                  </div>
+                  <div className="clay rounded-[22px] bg-white p-4">
+                    <div className="text-[12px] text-ink-3">Tamamlandı</div>
+                    <div className="mt-1 font-display text-[28px] font-bold text-mint-ink tabular">{doneCount}</div>
+                  </div>
+                  <div className="clay rounded-[22px] bg-white p-4">
+                    <div className="text-[12px] text-ink-3">Gecikir</div>
+                    <div className="mt-1 font-display text-[28px] font-bold text-rose-ink tabular">{lateCount}</div>
+                  </div>
+                </div>
+
+                <div className="clay rounded-[24px] bg-white p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-display text-[16px] font-bold text-ink">Planlaşdırılmış tapşırıqlar</h3>
+                    <span className="text-[12px] font-semibold text-ink-3">{filteredTasks.length} tapşırıq</span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {filteredTasks.map((t) => {
+                      const isLate = Boolean(t.due_at && t.status !== "done" && new Date(t.due_at) < new Date());
+                      return (
+                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas/60 px-4 py-3">
+                          <div className="min-w-0 flex-1">
+                            <div className={`font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
+                              <span className={isLate ? "font-semibold text-rose-ink" : ""}>{fmtDate(t.due_at)}</span>
+                              <span>·</span>
+                              <span>{t.assignees.map((a) => a.name).join(", ") || "Təyin edilməyib"}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => advanceTask(t, t.status === "done" ? "todo" : "done")}
+                            className={`shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${
+                              t.status === "done" ? "border border-line bg-white text-ink-2" : "bg-ink text-white hover:opacity-90"
+                            }`}
+                          >
+                            {t.status === "done" ? "Geri al" : "Tamamla"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {!filteredTasks.length && <div className="py-8 text-center text-[13.5px] text-ink-3">Hələ tapşırıq yoxdur.</div>}
+                  </div>
+                </div>
+              </div>
             )}
 
             {view === "team" && (
               <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                  <div className="clay rounded-[22px] bg-ink p-4 text-white">
+                    <div className="text-[12px] text-white/65">Komanda üzvləri</div>
+                    <div className="mt-1 font-display text-[30px] font-bold tabular">{members.length}</div>
+                  </div>
+                  <div className="clay rounded-[22px] bg-white p-4">
+                    <div className="text-[12px] text-ink-3">Filiallar</div>
+                    <div className="mt-1 font-display text-[30px] font-bold tabular">{branches.length}</div>
+                  </div>
+                  <div className="clay rounded-[22px] bg-white p-4">
+                    <div className="text-[12px] text-ink-3">Açıq tapşırıq</div>
+                    <div className="mt-1 font-display text-[30px] font-bold text-lilac-ink tabular">{openCount}</div>
+                  </div>
+                  <div className="clay rounded-[22px] bg-white p-4">
+                    <div className="text-[12px] text-ink-3">Gecikən</div>
+                    <div className="mt-1 font-display text-[30px] font-bold text-rose-ink tabular">{lateCount}</div>
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -655,7 +721,33 @@ export default function App() {
                     <Plus size={15} /> Filial əlavə et
                   </button>
                 </div>
-                <Team week="This week" />
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {members.map((m) => {
+                    const mOpen = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === m.id));
+                    const mLate = mOpen.filter((t) => t.due_at && new Date(t.due_at) < new Date()).length;
+                    const maxLoad = Math.max(4, ...members.map((x) => tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === x.id)).length));
+                    const brName = branches.find((b) => b.id === m.branch_id)?.name || "Filialsız";
+                    return (
+                      <div key={m.id} className="clay flex items-center gap-3.5 rounded-[22px] bg-white p-4">
+                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-peach font-display text-[16px] font-bold text-peach-ink">
+                          {m.full_name.slice(0, 1).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
+                          <div className="truncate text-[12px] text-ink-3">{m.role} · {brName} · {m.phone}</div>
+                          <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink/[0.07]">
+                            <div className="bg-lilac-deep" style={{ width: `${((mOpen.length - mLate) / maxLoad) * 100}%` }} />
+                            <div className="bg-rose-deep" style={{ width: `${(mLate / maxLoad) * 100}%` }} />
+                          </div>
+                          <div className="mt-1 text-[12px] text-ink-3">
+                            {mOpen.length} açıq{mLate ? <span className="font-semibold text-rose-ink"> · {mLate} gecikir</span> : null}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
