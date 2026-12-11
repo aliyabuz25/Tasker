@@ -18,8 +18,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CopilotOrb } from "@/components/hero/CopilotOrb";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
+import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark, Mascot } from "@/components/ui/Brand";
 import { ProgressRing } from "@/components/ui/Stats";
+import { Board } from "@/components/views/Board";
+import { Team } from "@/components/views/Team";
+import { Timeline } from "@/components/views/Timeline";
+import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
 import {
   api,
   getToken,
@@ -58,7 +63,10 @@ export default function App() {
 
   const [view, setView] = useState<ViewId>("board");
   const [branchFilter, setBranchFilter] = useState<string | null>(null);
-  const [boardFilter, setBoardFilter] = useState<"all" | "mine" | "late">("all");
+  const [boardFilter, setBoardFilter] = useState<BoardFilter>("All");
+  const [hops, setHops] = useState<Record<string, number>>({});
+  const [planRun, setPlanRun] = useState(false);
+  const [planKey, setPlanKey] = useState(0);
   const [search, setSearch] = useState("");
   const [chatText, setChatText] = useState("");
   const [sending, setSending] = useState(false);
@@ -216,11 +224,38 @@ export default function App() {
       if (t.status === "cancelled") return false;
       if (branchFilter && !t.assignees.some((a) => memberBranchMap.get(a.user_id) === branchFilter)) return false;
       if (q && !t.title.toLowerCase().includes(q)) return false;
-      if (boardFilter === "mine" && me && !t.assignees.some((a) => a.user_id === me.id)) return false;
-      if (boardFilter === "late" && !(t.due_at && t.status !== "done" && new Date(t.due_at) < new Date())) return false;
       return true;
     });
-  }, [tasks, branchFilter, search, boardFilter, me, memberBranchMap]);
+  }, [tasks, branchFilter, search, memberBranchMap]);
+
+  const PERSON_IDS: PersonId[] = ["priya", "jonas", "mia", "sam", "elif", "hana", "noah", "leo"];
+  const kanboTasks = useMemo<KanboTask[]>(() => {
+    const statusToCol: Record<string, ColumnId> = { todo: "backlog", in_progress: "progress", review: "review", done: "done" };
+    return filteredTasks.map((t, i) => ({
+      id: t.id,
+      key: `TSK-${i + 1}`,
+      column: statusToCol[t.status] || "backlog",
+      title: t.title,
+      tags: (t.priority === "urgent" ? ["Blocked"] : t.priority === "high" ? ["iOS"] : ["Design"]) as any,
+      priority: t.priority === "urgent" ? "urgent" : t.priority === "high" ? "high" : undefined,
+      due: fmtDate(t.due_at),
+      dueTone: t.due_at && t.status !== "done" && new Date(t.due_at) < new Date() ? "late" : undefined,
+      assignees: (t.assignees.length ? t.assignees : [{ user_id: "0", name: "" }]).map((_, idx) => PERSON_IDS[(i + idx) % PERSON_IDS.length]),
+      comments: 0,
+      attachments: 0,
+      checklist: [t.sub_done || 0, t.sub_total || 0] as [number, number],
+      estimate: t.duration_min ? `${t.duration_min}d` : undefined,
+    }));
+  }, [filteredTasks]);
+
+  const handleKanboAdvance = useCallback(async (id: string) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const nextMap: Record<string, string> = { todo: "in_progress", in_progress: "review", review: "done", done: "todo" };
+    setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
+    await api("PATCH", `/tasks/${id}`, { status: nextMap[t.status] || "in_progress" });
+    if (co) await loadAll(co.id);
+  }, [tasks, co, loadAll]);
 
   const doneCount = filteredTasks.filter((t) => t.status === "done").length;
   const openCount = filteredTasks.length - doneCount;
@@ -478,28 +513,23 @@ export default function App() {
               </div>
             </div>
 
-            {/* Tabs */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex max-w-full gap-1 overflow-x-auto pb-1">
-                {NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => switchView(n.id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 font-display text-[14px] font-semibold transition ${
-                      view === n.id ? "bg-ink text-white" : "text-ink-3 hover:bg-canvas hover:text-ink"
-                    }`}
-                  >
-                    {n.icon}
-                    {n.label}
-                  </button>
-                ))}
-              </div>
+            {/* BlobTabs (07-kanbo) */}
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+              <BlobTabs
+                tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
+                  id: n.id,
+                  icon: n.icon,
+                  badge: n.count,
+                }))}
+                value={view}
+                onChange={switchView}
+                introDelay={0.1}
+              />
 
               {view === "board" && (
-                <div className="flex items-center gap-2">
+                <div className="mb-2 flex items-center gap-2">
                   <div className="flex rounded-xl bg-ink/[0.05] p-1">
-                    {(["all", "mine", "late"] as const).map((f) => (
+                    {(["All", "Mine", "Urgent"] as BoardFilter[]).map((f) => (
                       <button
                         key={f}
                         type="button"
@@ -508,7 +538,7 @@ export default function App() {
                           boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3"
                         }`}
                       >
-                        {f === "all" ? "Hamısı" : f === "mine" ? "Mənim" : "Gecikən"}
+                        {f === "All" ? "Hamısı" : f === "Mine" ? "Mənim" : "Təcili"}
                       </button>
                     ))}
                   </div>
@@ -586,79 +616,30 @@ export default function App() {
             )}
 
             {view === "board" && (
-              <div className="grid gap-4 md:grid-cols-3">
-                {COLS.map((col) => {
-                  const list = filteredTasks.filter((t) => (t.status === "review" ? "in_progress" : t.status) === col.id);
-                  return (
-                    <section key={col.id} className={`rounded-[24px] p-3.5 ${col.tone}`}>
-                      <div className="mb-3 flex items-center gap-2 px-1">
-                        <span className={`h-2.5 w-2.5 rounded-full ${col.dot}`} />
-                        <h3 className="font-display text-[15px] font-bold text-ink">{col.label}</h3>
-                        <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[11.5px] font-bold text-ink-2 tabular">{list.length}</span>
-                      </div>
-                      <div className="flex flex-col gap-2.5">
-                        {list.map((t) => (
-                          <article key={t.id} className="clay rounded-[20px] bg-white p-3.5 transition hover:-translate-y-0.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="text-[14px] font-semibold text-ink">{t.title}</div>
-                              <button
-                                type="button"
-                                onClick={() => advanceTask(t, col.next)}
-                                className="shrink-0 rounded-lg border border-line bg-canvas px-2 py-1 text-[11px] font-semibold text-ink-2 hover:bg-ink hover:text-white"
-                              >
-                                {col.id === "done" ? "Aç" : "İrəli"}
-                              </button>
-                            </div>
-                            <div className="mt-3 flex items-center justify-between text-[12px] text-ink-3">
-                              <span>{fmtDate(t.due_at)}</span>
-                              <div className="flex -space-x-1.5">
-                                {t.assignees.map((a) => (
-                                  <span
-                                    key={a.user_id}
-                                    title={a.name}
-                                    className="grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-lilac text-[10px] font-bold text-lilac-ink"
-                                  >
-                                    {a.name.slice(0, 1).toUpperCase()}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          </article>
-                        ))}
-                        {!list.length && <div className="py-6 text-center text-[13px] text-ink-3">Boşdur</div>}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
+              <Board
+                tasks={kanboTasks}
+                filter={boardFilter}
+                hops={hops}
+                estimates={false}
+                scan={0}
+                onAdvance={handleKanboAdvance}
+                plan={{
+                  run: planRun,
+                  key: planKey,
+                  onStep: () => {},
+                  onDone: () => setPlanRun(false),
+                  onReplay: () => { setPlanKey((k) => k + 1); setPlanRun(true); },
+                }}
+              />
             )}
 
             {view === "day" && (
-              <div className="mx-auto flex max-w-[780px] flex-col gap-3">
-                {filteredTasks.map((t) => (
-                  <div key={t.id} className="clay flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
-                    <div className="min-w-0">
-                      <div className={`font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
-                      <div className="text-[12px] text-ink-3">
-                        {fmtDate(t.due_at)} · {t.assignees.map((a) => a.name).join(", ") || "Təyin edilməyib"}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => advanceTask(t, t.status === "done" ? "todo" : "done")}
-                      className="shrink-0 rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12px] font-semibold text-ink hover:bg-ink hover:text-white"
-                    >
-                      {t.status === "done" ? "Geri al" : "Tamamla"}
-                    </button>
-                  </div>
-                ))}
-                {!filteredTasks.length && <div className="py-10 text-center text-ink-3">Bu gün üçün tapşırıq yoxdur.</div>}
-              </div>
+              <Timeline range="4 weeks" showDeps={true} iso={false} />
             )}
 
             {view === "team" && (
-              <div>
-                <div className="mb-4 flex flex-wrap gap-2">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setAddMode("member")}
@@ -674,23 +655,7 @@ export default function App() {
                     <Plus size={15} /> Filial əlavə et
                   </button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {members.map((m) => {
-                    const mTasks = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === m.id));
-                    return (
-                      <div key={m.id} className="clay flex items-center gap-3 rounded-[22px] bg-white p-4">
-                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-peach font-display text-[15px] font-bold text-peach-ink">
-                          {m.full_name.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
-                          <div className="text-[12px] text-ink-3">{m.role} · {m.phone}</div>
-                          <div className="mt-1 text-[12px] font-semibold text-lilac-ink">{mTasks.length} açıq tapşırıq</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <Team week="This week" />
               </div>
             )}
 
