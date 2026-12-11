@@ -99,12 +99,13 @@ export function Copilot({ onDone }: Props) {
             {thinking && <span className="text-[12px] font-medium text-ink-3">Hazırlanır…</span>}
           </div>
 
-          <form onSubmit={submit} className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3.5 py-2 focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-lilac-deep">
+          <form onSubmit={submit} className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3.5 py-2 focus-within:border-lilac-deep">
             <input
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
-              className="min-w-0 flex-1 rounded-none bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+              style={{ outline: "none", boxShadow: "none" }}
+              className="min-w-0 flex-1 rounded-none border-0 bg-transparent text-[14px] text-ink outline-none focus:outline-none focus-visible:outline-none placeholder:text-ink-3"
             />
             <button
               type="submit"
