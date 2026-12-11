@@ -9,6 +9,7 @@ import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import { TypingDots } from "@/components/ui/Brand";
 import { TagChip } from "@/components/ui/Controls";
 import { COLUMNS, ME, PEOPLE, TONE, type BoardFilter, type ColumnId, type Task } from "@/lib/data";
+import type { ApiMember } from "@/lib/api";
 
 type Props = {
   tasks: Task[];
@@ -18,6 +19,8 @@ type Props = {
   scan: number;
   onAdvance: (id: string) => void;
   onDropTask?: (id: string, col: ColumnId) => void;
+  members?: ApiMember[];
+  meId?: string;
   plan: { run: boolean; key: number; onStep: (i: number) => void; onDone: () => void; onReplay: () => void };
 };
 
@@ -39,7 +42,7 @@ const HOP: TargetAndTransition = {
 };
 const HOP_LAYOUT: Transition = { duration: 0.62, delay: 0.13, ease: [0.45, 0, 0.3, 1] };
 
-export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, plan }: Props) {
+export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, members, meId, plan }: Props) {
   const reduce = useReducedMotion();
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -55,7 +58,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
   return (
     <div className="relative h-full">
       <motion.div layoutScroll className="soft-scroll h-full overflow-y-auto overflow-x-hidden px-4 pb-8 pt-4 sm:px-7 lg:pb-6">
-        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} />
+        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} />
 
         <LayoutGroup>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

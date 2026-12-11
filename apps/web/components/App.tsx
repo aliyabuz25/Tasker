@@ -565,6 +565,8 @@ export default function App() {
                 scan={0}
                 onAdvance={handleKanboAdvance}
                 onDropTask={handleKanboDrop}
+                members={members}
+                meId={me.id}
                 plan={{
                   run: planRun,
                   key: planKey,
