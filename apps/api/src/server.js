@@ -39,7 +39,7 @@ app.setErrorHandler((err, req, reply) => {
 const normPhone = p => String(p || '').replace(/[^\d+]/g, '');
 
 app.get('/health', async () => ({ ok: true, service: 'leyla-api', db: 'sqlite' }));
-const WEB_OUT = path.resolve(new URL('../../web/out', import.meta.url).pathname);
+const WEB_OUT = path.resolve(process.env.WEB_OUT_DIR || new URL('../../web/out', import.meta.url).pathname);
 const HAS_NEXT = fs.existsSync(path.join(WEB_OUT, 'index.html'));
 const UI = HAS_NEXT ? path.join(WEB_OUT, 'index.html') : new URL('../public/index.html', import.meta.url);
 app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(fs.readFileSync(UI)));

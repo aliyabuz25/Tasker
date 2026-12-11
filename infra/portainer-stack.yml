@@ -1,6 +1,8 @@
 services:
   leyla-api:
-    build: ../apps/api
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
     image: leyla-api:latest
     container_name: leyla-api
     restart: unless-stopped
