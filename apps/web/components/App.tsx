@@ -51,6 +51,37 @@ const fmtDate = (iso: string | null) => {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 };
 
+const I18N = {
+  az: {
+    board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
+    branches: "Filiallar", allBranches: "Bütün filiallar", search: "Tapşırıq axtar…",
+    done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
+    editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
+    addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
+  },
+  tr: {
+    board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
+    branches: "Şubeler", allBranches: "Tüm şubeler", search: "Görev ara…",
+    done: "Tamamlandı", late: "Geciken", all: "Tümü", mine: "Benim", urgent: "Acil",
+    editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
+    addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
+  },
+  en: {
+    board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
+    branches: "Branches", allBranches: "All branches", search: "Search tasks…",
+    done: "Completed", late: "Overdue", all: "All", mine: "Mine", urgent: "Urgent",
+    editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
+    addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
+  },
+  ru: {
+    board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
+    branches: "Филиалы", allBranches: "Все филиалы", search: "Поиск задач…",
+    done: "Готово", late: "Просрочено", all: "Все", mine: "Мои", urgent: "Срочно",
+    editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
+    addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
+  },
+} as const;
+
 const AVATAR_PACK = [
   { id: "elif", src: "/avatars/elif-demir.svg", label: "Avatar 1" },
   { id: "jonas", src: "/avatars/jonas-weber.svg", label: "Avatar 2" },
@@ -397,11 +428,13 @@ export default function App() {
     );
   }
 
+  const L = I18N[(me.language as keyof typeof I18N) || "az"] || I18N.az;
+
   const NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
-    { id: "board", label: "Lövhə", icon: <KanbanSquare size={16} />, count: openCount },
-    { id: "day", label: "Gün planı", icon: <CalendarRange size={16} /> },
-    { id: "team", label: "Komanda", icon: <Users size={16} />, count: members.length },
-    { id: "ai", label: "Ayarlar", icon: <Settings size={16} />, ownerOnly: true },
+    { id: "board", label: L.board, icon: <KanbanSquare size={16} />, count: openCount },
+    { id: "day", label: L.day, icon: <CalendarRange size={16} /> },
+    { id: "team", label: L.team, icon: <Users size={16} />, count: members.length },
+    { id: "ai", label: L.ai, icon: <Settings size={16} />, ownerOnly: true },
   ];
 
   return (
@@ -569,6 +602,7 @@ export default function App() {
               <BlobTabs
                 tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
                   id: n.id,
+                  label: n.label,
                   icon: n.icon,
                   badge: n.count,
                 }))}
@@ -589,7 +623,7 @@ export default function App() {
                           boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3"
                         }`}
                       >
-                        {f === "All" ? "Hamısı" : f === "Mine" ? "Mənim" : "Təcili"}
+                        {f === "All" ? L.all : f === "Mine" ? L.mine : L.urgent}
                       </button>
                     ))}
                   </div>
