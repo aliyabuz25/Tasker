@@ -359,7 +359,10 @@ dialog::backdrop { background:rgba(35,33,43,.38); backdrop-filter:blur(3px); }
 #mForm .td-sub input { width:18px; height:18px; flex:0 0 18px; margin:0; padding:0; border:0; box-shadow:none; accent-color:var(--mint-d); } .td-sub.done span { text-decoration:line-through; color:var(--ink3); }
 .td-hist { max-height:160px; overflow:auto; font-size:12.5px; color:var(--ink2); display:flex; flex-direction:column; gap:3px; margin-top:4px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
-/* Centered Gemini-style morphing orb voice modal (opened from Leyla AI mic) */
+.vfab{position:fixed;right:20px;bottom:20px;z-index:60;width:56px;height:56px;border-radius:999px;border:none;cursor:pointer;display:grid;place-items:center;background:linear-gradient(135deg,var(--lilac-d),#5b3df5);color:#fff;box-shadow:0 10px 26px rgba(91,61,245,.34);transition:transform .16s ease,box-shadow .16s ease}
+.vfab:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(91,61,245,.42)}
+.vfab.rec{background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 0 0 8px rgba(239,68,68,.22);animation:vpulse 1.2s infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 4px rgba(239,68,68,.28)}50%{box-shadow:0 0 0 12px rgba(239,68,68,.08)}}
 .vpop-bg{position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px}
 .vpop-bg[hidden]{display:none}
 .vpop{width:420px;max-width:calc(100vw - 24px);max-height:calc(100vh - 32px);overflow:auto;background:var(--card,#fff);border:1px solid var(--line,rgba(0,0,0,.08));border-radius:26px;padding:20px 22px;box-shadow:0 24px 64px rgba(15,23,42,.28);display:flex;flex-direction:column;gap:14px}
@@ -392,7 +395,7 @@ dialog::backdrop { background:rgba(35,33,43,.38); backdrop-filter:blur(3px); }
 .vchip:hover{background:var(--line)}
 .vchip.on{background:var(--lilac-d);border-color:var(--lilac-d);color:#fff}
 .vpop-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
-@media (max-width:600px){.vpop{padding:16px}}
+@media (max-width:600px){.vfab{right:14px;bottom:86px;width:52px;height:52px}.vpop{padding:16px}}
 /* Global overflow guards across all tabs (desktop & mobile) */
 html, body { max-width:100%; overflow-x:hidden; }
 .app, .main, .sheet, .body, .view, .col, .task, .pcard, .kpi, .draftcard, .msg, .ai-card { min-width:0; max-width:100%; }
@@ -544,6 +547,21 @@ html, body { max-width:100%; overflow-x:hidden; }
               <tr><td>429</td><td>Limit dolub</td></tr>
               <tr><td>Qoşulmur</td><td>http:// və ya port yazılıb, https:// istifadə edin</td></tr>
             </table>
+            <h3 style="margin-top:18px">WhatsApp Bildirişləri (Baileys)</h3>
+            <div class="hint" id="waNow" style="margin-bottom:8px">Yüklənir…</div>
+            <div id="waQrBox" hidden style="margin:10px 0;text-align:center">
+              <img id="waQr" alt="WhatsApp QR" style="width:220px;height:220px;border-radius:14px;border:1px solid var(--line);background:#fff;padding:6px">
+              <div class="hint" style="margin-top:4px">WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button class="btn-dark" id="waConnect" type="button">WhatsApp qoş</button>
+              <button class="btn-soft" id="waDisconnect" type="button" hidden>Ayır</button>
+            </div>
+            <div id="waTestRow" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <input id="waTestPhone" placeholder="+994501234567" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:7px 10px">
+              <button class="btn-soft" id="waTestBtn" type="button">Test göndər</button>
+            </div>
+            <div class="hint" id="waMsg" style="margin-top:6px"></div>
           </div>
         </div>
       </section>
@@ -558,6 +576,9 @@ html, body { max-width:100%; overflow-x:hidden; }
 </div>
 <dialog id="modal"><form method="dialog" id="mForm"></form></dialog>
 
+<button class="vfab" id="vfab" hidden title="AI Asistan — Səsli xatırlatma" aria-label="AI Asistan">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/><path d="M8 22h8"/></svg>
+</button>
 <div class="vpop-bg" id="vpopBg" hidden>
 <section class="vpop" id="vpop" aria-label="Səsli xatırlatma">
   <div class="vpop-h">
@@ -1181,7 +1202,41 @@ async function loadAI() {
   $('aiNow').innerHTML = r.active === 'company' ? `<span class="pill mint"><span class="dot"></span>İşləyir</span> ${esc(r.model || '')}` : r.active === 'server' ? `<span class="pill sky">Server açarı</span> ${esc(r.server_model || '')}` : '<span class="pill butter">AI qoşulmayıb</span> mesajlar qaydalarla oxunur';
   $('aiRes').hidden = true; $('aiErr').textContent = ''; setModelChips(presetOf().models); renderAI();
   loadStt();
+  loadWA().catch(() => {});
 }
+let waPoll = null;
+async function loadWA() {
+  const s = await api('GET', '/whatsapp/status');
+  $('waNow').innerHTML = s.status === 'connected'
+    ? `<span class="pill mint"><span class="dot"></span>Qoşulub</span> ${esc(s.phone || '')}`
+    : s.status === 'qr'
+    ? '<span class="pill butter">QR gözləyir</span>'
+    : '<span class="pill rose">Bağlıdır</span>';
+  $('waQrBox').hidden = !(s.status === 'qr' && s.qr_data_url);
+  if (s.qr_data_url) $('waQr').src = s.qr_data_url;
+  $('waConnect').hidden = s.status === 'connected';
+  $('waDisconnect').hidden = s.status === 'disconnected';
+  $('waTestRow').hidden = s.status !== 'connected';
+  if (s.last_error) $('waMsg').textContent = s.last_error;
+  clearTimeout(waPoll);
+  if (s.status === 'qr' && view === 'ai') waPoll = setTimeout(() => loadWA().catch(() => {}), 2500);
+}
+$('waConnect').onclick = async () => {
+  $('waMsg').textContent = 'QR hazırlanır…';
+  await api('POST', '/whatsapp/connect');
+  setTimeout(() => loadWA().catch(() => {}), 1000);
+};
+$('waDisconnect').onclick = async () => {
+  await api('POST', '/whatsapp/disconnect');
+  $('waMsg').textContent = 'WhatsApp ayrıldı.';
+  loadWA();
+};
+$('waTestBtn').onclick = async () => {
+  const phone = $('waTestPhone').value.trim() || me?.phone || '';
+  $('waMsg').textContent = 'Göndərilir…';
+  try { await api('POST', '/whatsapp/test', { phone }); $('waMsg').textContent = '✓ Test mesajı göndərildi.'; }
+  catch (e) { $('waMsg').textContent = e.message; }
+};
 const STT_P = { groq: { base: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo', url: 'https://console.groq.com/keys', ph: 'gsk_…' }, openai: { base: 'https://api.openai.com/v1', model: 'whisper-1', url: 'https://platform.openai.com/api-keys', ph: 'sk-…' }, custom: { base: '', model: '', ph: 'açar' } };
 let sttPreset = 'groq';
 function renderStt() {
@@ -1267,7 +1322,7 @@ async function boot() {
   if (!token) return askPhone();
   const r = await api('GET', '/me'); me = r.user; co = r.companies[0];
   if (!co) return askCompany();
-  for (const id of ['side', 'main', 'mtop']) $(id).hidden = false;
+  for (const id of ['side', 'main', 'mtop', 'vfab']) $(id).hidden = false;
   document.body.classList.toggle('owner', co.role === 'owner');
   $('sideCo').textContent = $('mCo').textContent = $('crumbCo').textContent = co.name;
   $('meName').textContent = me.full_name; $('meRole').textContent = ROLE[co.role] || co.role;
@@ -1428,6 +1483,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
     if (autoStart) startVVoice();
   }
   $('mic').onclick = () => openVoiceModal(true);
+  $('vfab').onclick = () => openVoiceModal(false);
   $('vpopClose').onclick = closeVPop;
   $('vpopBg').onclick = e => { if (e.target === $('vpopBg')) closeVPop(); };
 

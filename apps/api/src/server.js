@@ -1,7 +1,9 @@
 import Fastify from 'fastify';
 import jwt from 'jsonwebtoken';
 import fs from 'node:fs';
+import path from 'node:path';
 import { createDb, uuid, nowIso } from './db.js';
+import { createWhatsApp } from './whatsapp.js';
 import { otpCode, encryptKey, safeDecrypt as decryptKey, isEncrypted } from './security.js';
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
@@ -14,6 +16,7 @@ if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
 const app = Fastify({ logger: true });
+const wa = createWhatsApp(path.join(path.dirname(path.resolve(SQLITE_PATH)), 'wa-auth'), app.log);
 
 const fail = (code, msg) => Object.assign(new Error(msg), { statusCode: code });
 
@@ -731,6 +734,32 @@ app.post('/push/unsubscribe', async req => {
 });
 app.post('/push/test', async req => ({ sent: await pushToUser(pool, req.uid, { title: 'Leyla', body: 'Bildirişlər işləyir ✓', tag: 'test' }, req.log) }));
 
+async function requireAnyOwner(req) {
+  const co = await tx(req.uid, c => myCompany(c, req.uid));
+  await tx(req.uid, c => requireRole(c, req.uid, co, ['owner']));
+}
+app.get('/whatsapp/status', async req => {
+  await requireAnyOwner(req);
+  return wa.getStatus();
+});
+app.post('/whatsapp/connect', async req => {
+  await requireAnyOwner(req);
+  return wa.connect();
+});
+app.post('/whatsapp/disconnect', async req => {
+  await requireAnyOwner(req);
+  return wa.disconnect();
+});
+app.post('/whatsapp/test', async req => {
+  await requireAnyOwner(req);
+  const ph = normPhone(req.body?.phone);
+  const text = String(req.body?.text || 'Tasker WhatsApp bildirişi işləyir ✓');
+  if (ph.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const sent = await wa.sendText(ph, text);
+  if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
+  return { ok: true };
+});
+
 async function deliverReminders() {
   try {
     await tx(null, async c => {
@@ -741,6 +770,8 @@ async function deliverReminders() {
         const co = r.company_id || (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [r.user_id])).rows[0]?.company_id;
         if (co) await say(c, co, r.user_id, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`, { kind: 'system' });
         pushToUser(pool, r.user_id, { title: '⏰ Xatırlatma', body: r.note || 'tapşırıq', tag: 'r' + r.id, url: '/' }, app.log).catch(() => {});
+        const uPhone = (await c.query('select phone from profiles where id=$1', [r.user_id])).rows[0]?.phone;
+        if (uPhone) wa.sendText(uPhone, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`).catch(() => {});
         await c.query('update reminders set sent_at=$2 where id=$1', [r.id, now]);
       }
     });
