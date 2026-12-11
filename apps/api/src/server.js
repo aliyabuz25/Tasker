@@ -20,6 +20,16 @@ const wa = createWhatsApp(path.join(path.dirname(path.resolve(SQLITE_PATH)), 'wa
 
 const fail = (code, msg) => Object.assign(new Error(msg), { statusCode: code });
 
+app.addHook('onRequest', async (req, reply) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    reply.header('access-control-allow-origin', origin);
+    reply.header('access-control-allow-headers', 'authorization, content-type');
+    reply.header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    if (req.method === 'OPTIONS') return reply.code(204).send();
+  }
+});
+
 app.setErrorHandler((err, req, reply) => {
   if (err.statusCode) return reply.code(err.statusCode).send({ error: err.message });
   if (err.code === 'ERR_SQLITE_ERROR' || /constraint failed/i.test(err.message || '')) return reply.code(400).send({ error: err.message });
