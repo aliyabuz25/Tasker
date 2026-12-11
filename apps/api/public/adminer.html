@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Adminer — Tasker SQLite</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+    aside { background: #1e1b2e; color: #e5e7eb; padding: 16px; overflow: auto; }
+    aside h2 { margin: 0 0 12px; font-size: 15px; color: #fff; }
+    .tbl { display: block; width: 100%; text-align: left; background: none; border: 0; color: #cbd5e1; padding: 7px 10px; border-radius: 8px; cursor: pointer; font: inherit; }
+    .tbl:hover, .tbl.on { background: #312e81; color: #fff; }
+    main { padding: 18px; overflow: auto; min-width: 0; }
+    textarea { width: 100%; min-height: 84px; font: 13px ui-monospace, monospace; padding: 10px; border: 1px solid #d1d5db; border-radius: 10px; }
+    .bar { display: flex; gap: 8px; align-items: center; margin: 8px 0 14px; }
+    button.run { background: #4f46e5; color: #fff; border: 0; padding: 8px 16px; border-radius: 9px; font-weight: 600; cursor: pointer; }
+    .wrap { overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { border-bottom: 1px solid #f1f5f9; padding: 7px 10px; text-align: left; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    th { background: #f8fafc; position: sticky; top: 0; }
+    .err { color: #dc2626; font-weight: 600; margin: 8px 0; }
+    @media (max-width: 720px) { body { grid-template-columns: 1fr; } aside { max-height: 180px; } }
+  </style>
+</head>
+<body>
+  <aside>
+    <h2>Adminer (SQLite)</h2>
+    <div id="tables"></div>
+  </aside>
+  <main>
+    <textarea id="sql" placeholder="SELECT * FROM tasks LIMIT 50;">SELECT name, type FROM sqlite_master WHERE type='table' ORDER BY name;</textarea>
+    <div class="bar">
+      <button class="run" id="run">Çalıştır</button>
+      <span id="meta" style="color:#6b7280;font-size:12.5px"></span>
+    </div>
+    <div id="err" class="err"></div>
+    <div class="wrap"><table id="res"></table></div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[<&]/g, m => ({ '<': '&lt;', '&': '&amp;' }[m]));
+
+    async function execSql(q) {
+      $('err').textContent = '';
+      $('meta').textContent = 'Çalıştırılıyor…';
+      const r = await fetch('/phpmyadmin/api/query', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sql: q }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        $('err').textContent = d.error || 'Hata';
+        $('meta').textContent = '';
+        return;
+      }
+      $('meta').textContent = (d.rows?.length ?? 0) + ' satır' + (d.rowCount != null ? ' (etkilenen: ' + d.rowCount + ')' : '');
+      if (!d.rows?.length) {
+        $('res').innerHTML = '<tr><td style="padding:14px;color:#6b7280">Sonuç yok</td></tr>';
+        return;
+      }
+      const cols = Object.keys(d.rows[0]);
+      $('res').innerHTML =
+        '<thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead>' +
+        '<tbody>' + d.rows.map(row => '<tr>' + cols.map(c => '<td>' + esc(row[c]) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+    }
+
+    async function loadTables() {
+      const r = await fetch('/phpmyadmin/api/query', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sql: "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name" }),
+      });
+      const d = await r.json();
+      $('tables').innerHTML = (d.rows || []).map(t => '<button class="tbl" data-t="' + esc(t.name) + '">' + esc(t.name) + '</button>').join('');
+    }
+
+    $('tables').onclick = e => {
+      const b = e.target.closest('[data-t]');
+      if (!b) return;
+      document.querySelectorAll('.tbl').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      $('sql').value = 'SELECT * FROM "' + b.dataset.t + '" LIMIT 100;';
+      execSql($('sql').value);
+    };
+    $('run').onclick = () => execSql($('sql').value);
+    $('sql').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') execSql($('sql').value); };
+
+    loadTables().then(() => execSql($('sql').value));
+  </script>
+</body>
+</html>

@@ -23,7 +23,6 @@ app.setErrorHandler((err, req, reply) => {
   req.log.error(err); reply.code(500).send({ error: 'server error' });
 });
 
-// ───── auth (dev OTP: code is printed to the server log until an SMS provider is connected) ─────
 const normPhone = p => String(p || '').replace(/[^\d+]/g, '');
 
 app.get('/health', async () => ({ ok: true, service: 'leyla-api', db: 'sqlite' }));
@@ -66,47 +65,11 @@ app.addHook('preHandler', async (req) => {
   try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET).sub; } catch { throw fail(401, 'unauthorized'); }
 });
 
-// ───── Adminer at /phpmyadmin (proxies to adminer:latest in Docker/Portainer, or built-in SQLite manager locally) ─────
 const ADMINER_URL = (process.env.ADMINER_URL || '').replace(/\/+$/, '');
-const LOCAL_ADMINER_HTML = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adminer — Leyla SQLite</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,sans-serif;background:#f4f5f7;color:#111827;display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-aside{background:#1e1b2e;color:#e5e7eb;padding:16px;overflow:auto}aside h2{margin:0 0 12px;font-size:15px;color:#fff}
-.tbl{display:block;width:100%;text-align:left;background:none;border:0;color:#cbd5e1;padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit}.tbl:hover,.tbl.on{background:#312e81;color:#fff}
-main{padding:18px;overflow:auto;min-width:0}textarea{width:100%;min-height:84px;font:13px ui-monospace,monospace;padding:10px;border:1px solid #d1d5db;border-radius:10px}
-.bar{display:flex;gap:8px;align-items:center;margin:8px 0 14px}button.run{background:#4f46e5;color:#fff;border:0;padding:8px 16px;border-radius:9px;font-weight:600;cursor:pointer}
-.wrap{overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px}table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{border-bottom:1px solid #f1f5f9;padding:7px 10px;text-align:left;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}th{background:#f8fafc;position:sticky;top:0}
-.err{color:#dc2626;font-weight:600;margin:8px 0}@media(max-width:720px){body{grid-template-columns:1fr}aside{max-height:180px}}
-</style></head><body><aside><h2>🗄️ Adminer (SQLite)</h2><div id="tables"></div></aside>
-<main><textarea id="sql" placeholder="SELECT * FROM tasks LIMIT 50;">SELECT name, type FROM sqlite_master WHERE type='table' ORDER BY name;</textarea>
-<div class="bar"><button class="run" id="run">▶ Çalıştır</button><span id="meta" style="color:#6b7280;font-size:12.5px"></span></div>
-<div id="err" class="err"></div><div class="wrap"><table id="res"></table></div></main>
-<script>
-const $=id=>document.getElementById(id);
-async function execSql(q){
-  $('err').textContent=''; $('meta').textContent='Çalıştırılıyor…';
-  const r=await fetch('/phpmyadmin/api/query',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sql:q})});
-  const d=await r.json();
-  if(!r.ok){$('err').textContent=d.error||'Hata';$('meta').textContent='';return;}
-  $('meta').textContent=(d.rows?.length??0)+' satır'+(d.rowCount!=null?' (etkilenen: '+d.rowCount+')':'');
-  if(!d.rows?.length){$('res').innerHTML='<tr><td style="padding:14px;color:#6b7280">Sonuç yok</td></tr>';return;}
-  const cols=Object.keys(d.rows[0]);
-  $('res').innerHTML='<thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(row=>'<tr>'+cols.map(c=>'<td>'+String(row[c]??'').replace(/[<&]/g,m=>({'<':'&lt;','&':'&amp;'}[m]))+'</td>').join('')+'</tr>').join('')+'</tbody>';
-}
-async function loadTables(){
-  const r=await fetch('/phpmyadmin/api/query',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"})});
-  const d=await r.json();
-  $('tables').innerHTML=(d.rows||[]).map(t=>'<button class="tbl" data-t="'+t.name+'">'+t.name+'</button>').join('');
-}
-$('tables').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;document.querySelectorAll('.tbl').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('sql').value='SELECT * FROM "'+b.dataset.t+'" LIMIT 100;';execSql($('sql').value);};
-$('run').onclick=()=>execSql($('sql').value);
-$('sql').onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')execSql($('sql').value);};
-loadTables().then(()=>execSql($('sql').value));
-</script></body></html>`;
+const ADMINER_UI = new URL('../public/adminer.html', import.meta.url);
 
 app.all('/phpmyadmin', async (req, reply) => {
-  if (!ADMINER_URL) return reply.type('text/html; charset=utf-8').send(LOCAL_ADMINER_HTML);
+  if (!ADMINER_URL) return reply.type('text/html; charset=utf-8').send(fs.readFileSync(ADMINER_UI));
   const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '?sqlite=&username=&db=' + encodeURIComponent(SQLITE_PATH);
   const target = ADMINER_URL + '/' + qs;
   const headers = { ...req.headers }; delete headers.host;
@@ -125,7 +88,6 @@ app.post('/phpmyadmin/api/query', async (req) => {
   return { rows: r.rows, rowCount: r.rowCount };
 });
 
-// ───── helpers ─────
 const memberOf = async (c, uid, company) => (await c.query('select role from members where company_id=$1 and user_id=$2', [company, uid])).rows[0];
 // Employees see tasks they created, are/were assigned to, or that someone in their branch is working on (L-006)
 const VISIBLE = `(m.role <> 'employee' or t.created_by=$1
@@ -145,7 +107,6 @@ async function assertUserInCompany(c, company, user) {
   if (!(await memberOf(c, user, company))) throw fail(400, 'user is not a member of this company');
 }
 
-// ───── me / companies / members ─────
 app.get('/me', async req => tx(req.uid, async c => ({
   user: (await c.query('select * from profiles where id=$1', [req.uid])).rows[0],
   companies: (await c.query('select c.id, c.name, m.role, m.branch_id from members m join companies c on c.id=m.company_id where m.user_id=$1', [req.uid])).rows,
@@ -195,7 +156,6 @@ app.get('/companies/:id/members', async req => tx(req.uid, async c => {
   return (await c.query(`select p.id, p.full_name, p.phone, m.role, m.branch_id from members m join profiles p on p.id=m.user_id where m.company_id=$1 order by p.full_name`, [req.params.id])).rows;
 }));
 
-// ───── projects ─────
 app.post('/projects', async req => tx(req.uid, async c => {
   const { company_id, name, description, branch_id } = req.body || {};
   if (!(await memberOf(c, req.uid, company_id))) throw fail(403, 'not a member');
@@ -206,7 +166,6 @@ app.get('/projects', async req => tx(req.uid, async c =>
   (await c.query(`select p.* from projects p join members m on m.company_id=p.company_id and m.user_id=$1
                   where ($2 is null or p.company_id=$2) order by p.created_at desc`, [req.uid, req.query.company_id || null])).rows));
 
-// ───── tasks ─────
 app.post('/tasks', async req => tx(req.uid, async c => {
   const b = req.body || {};
   const pr = (await c.query('select company_id from projects where id=$1', [b.project_id])).rows[0];
@@ -287,7 +246,6 @@ app.get('/tasks/:id/events', async req => tx(req.uid, async c => {
   return (await c.query(`select e.id, e.type, e.data, e.created_at, p.full_name as actor from task_events e left join profiles p on p.id=e.actor_id where e.task_id=$1 order by e.id`, [req.params.id])).rows;
 }));
 
-// ───── reminders ─────
 app.post('/reminders', async req => tx(req.uid, async c => {
   const b = req.body || {};
   if (b.task_id) await taskCompany(c, req.uid, b.task_id);
@@ -298,7 +256,6 @@ app.post('/reminders', async req => tx(req.uid, async c => {
 app.get('/reminders', async req => tx(req.uid, async c =>
   (await c.query('select * from reminders where user_id=$1 and sent_at is null order by remind_at', [req.uid])).rows));
 
-// ───── chat: message -> AI task draft -> confirm -> task (+ reminder) ─────
 const myCompany = async (c, uid) => {
   const co = (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [uid])).rows[0];
   if (!co) throw fail(400, 'join or create a company first');
@@ -407,7 +364,6 @@ app.post('/messages', { bodyLimit: 10 * 1024 * 1024 }, async req => {
   return [userMsg, ...await draftCards(co, members, req.uid, body, userMsg.id, req.log, image)];
 });
 
-// ───── Replan (L-042/L-043): past unfinished tasks get four choices: inbox, reschedule, delete, complete ─────
 const REPLAN_ASK = /^(gecikenler|gecikenleri goster|gecikmis(ler| tapsiriqlar| isler)?|geciken tapsiriqlar|yeniden planla|replan|plani yenile|overdue|просроченные)[\s?!.]*$/;
 // tasks this person should decide on: owner/manager see the company's, an employee only those they hold or created
 const overdueFor = (c, uid, co) => c.query(`select t.id, t.title, t.due_at, t.postponed,
@@ -686,7 +642,6 @@ app.post('/messages/:id/reject', async req => tx(req.uid, async c => {
   return { ok: true };
 }));
 
-// ───── AI settings per company (owner edits; key is never sent back in full) ─────
 async function aiConfig(company) {
   const r = (await pool.query('select provider, base_url, api_key, model from ai_settings where company_id=$1', [company])).rows[0];
   return r && (r.api_key || r.provider === 'openai') ? { ...r, api_key: decryptKey(r.api_key) } : null;
@@ -742,7 +697,6 @@ app.post('/companies/:id/ai/models', async req => {
   catch (e) { return { ok: false, models: [], ...explainError(e, cfg) }; }
 });
 
-// ───── web push (L-013) ─────
 app.get('/push/key', async () => ({ publicKey: publicKey() }));
 app.post('/push/subscribe', async req => {
   const b = req.body || {};
@@ -758,7 +712,6 @@ app.post('/push/unsubscribe', async req => {
 });
 app.post('/push/test', async req => ({ sent: await pushToUser(pool, req.uid, { title: 'Leyla', body: 'Bildirişlər işləyir ✓', tag: 'test' }, req.log) }));
 
-// ───── reminder worker: due reminders become a chat message for that person ─────
 async function deliverReminders() {
   try {
     await tx(null, async c => {

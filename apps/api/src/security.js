@@ -5,7 +5,6 @@ import net from 'node:net';
 
 export const otpCode = () => String(crypto.randomInt(100000, 1000000));
 
-// ── AES-256-GCM for ai_settings.api_key. Stored as "enc:v1:<base64 iv|tag|ciphertext>".
 // Secret: AI_KEY_SECRET; falls back to a key derived from JWT_SECRET so existing installs keep working.
 const secret = () => crypto.createHash('sha256').update('leyla-ai-key:' + (process.env.AI_KEY_SECRET || process.env.JWT_SECRET || '')).digest();
 export const isEncrypted = v => typeof v === 'string' && v.startsWith('enc:v1:');
@@ -27,7 +26,6 @@ export function decryptKey(stored) {
   return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
 }
 
-// ── SSRF guard: the server must not be steered at its own network by an owner-typed URL.
 export function isPrivateIp(ip) {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split('.').map(Number);

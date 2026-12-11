@@ -1,4 +1,3 @@
-// Web push (L-013): VAPID keys kept in app_kv, subscriptions per user, endpoint host allowlist (no SSRF via fake endpoints).
 import webpush from 'web-push';
 
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /\.notify\.windows\.com$/, /^push\.services\.mozilla\.com$/];
@@ -20,7 +19,6 @@ export async function initPush(pool, log) {
 }
 export const publicKey = () => keys?.pub;
 
-// send to every subscription of a user; drop dead ones (404/410)
 export async function pushToUser(pool, userId, payload, log) {
   if (!keys) return 0;
   const subs = (await pool.query('select * from push_subscriptions where user_id=$1', [userId])).rows;

@@ -1,22 +1,18 @@
-# Leyla with built-in SQLite (no external database container needed).
-# Runs on desktop, VPS, or Portainer. Data persists in the `leyla-data` volume at /data/leyla.sqlite.
 services:
   api:
     build: ../apps/api
     restart: unless-stopped
-    # AI key / model / DEV_SHOW_OTP come from infra/.env (env_file), never from the shell that runs compose
     env_file: .env
     environment:
       SQLITE_PATH: /data/leyla.sqlite
       ADMINER_URL: http://adminer:8080
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env}
-      # Optional self-hosted speech-to-text (enable with: docker compose --profile whisper up -d)
       STT_BASE_URL: ${STT_BASE_URL:-}
       STT_MODEL: ${STT_MODEL:-large-v3}
     volumes:
       - leyla-data:/data
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # lets the AI panel reach a local Ollama / OpenAI-compatible server
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -24,6 +20,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
   adminer:
     image: adminer:latest
     restart: unless-stopped
@@ -34,6 +31,7 @@ services:
       - leyla-data:/data
     ports:
       - "127.0.0.1:8080:8080"
+
   whisper:
     profiles: ["whisper"]
     build: ../services/whisper
@@ -44,6 +42,7 @@ services:
       - whisper-models:/models
     ports:
       - "127.0.0.1:18090:8000"
+
 volumes:
   leyla-data:
   whisper-models:

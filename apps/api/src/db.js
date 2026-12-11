@@ -1,4 +1,3 @@
-// SQLite database layer using Node's built-in node:sqlite (zero native npm deps).
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -196,7 +195,6 @@ function bindValue(v) {
   return v;
 }
 
-// Convert $1, $2... positional placeholders (which may repeat) to SQLite ? placeholders
 function compileSql(sql, params = []) {
   if (!sql.includes('$')) return { sql, args: params.map(bindValue) };
   const args = [];

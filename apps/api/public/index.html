@@ -644,7 +644,6 @@ const REP_AZ = r => !r ? '' : r.every === 'day' ? `${r.count} gün hər gün` : 
 const ICON_KW = [[/hesabat|report|rapor/i, '📊'], [/zəng|call/i, '📞'], [/anbar|ambar|depo|sayım/i, '📦'], [/iclas|toplant|meeting/i, '👥'], [/kassa|bank|pul|kiray/i, '💰'], [/təmiz|yığış/i, '🧹'], [/imtahan|sertifikat|təlim/i, '🎓'], [/vitrin|mağaza/i, '🛍️']];
 const iconOf = p => p.icon || (ICON_KW.find(([re]) => re.test(p.title || '')) || [, '✅'])[1];
 
-/* ── orb: port of Kanbo CopilotOrb (Canvas 2D particle sphere) ── */
 const Orb = (() => {
   const c = $('orb'), size = 140, ctx = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
   c.width = size * dpr; c.height = size * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -689,7 +688,6 @@ const Orb = (() => {
   return { run, set(m) { if (m === 'done' && mode !== 'done') wave = performance.now(); mode = m; run(); } };
 })();
 
-/* ── popup form ── */
 function ask({ title, note, fields, submit, cancel = true, links = [], onSubmit }) {
   const dlg = $('modal'), f = $('mForm');
   f.innerHTML = `<div class="mhead"><div class="mini-orb"></div><h2>${esc(title)}</h2></div>${note ? `<div class="hint">${note}</div>` : ''}` + fields.map(x => `<div><label>${esc(x.label)}</label>${
@@ -712,7 +710,6 @@ function ask({ title, note, fields, submit, cancel = true, links = [], onSubmit 
   setTimeout(() => f.querySelector('input[value=""], input')?.focus(), 60);
 }
 
-/* ── login ── */
 function askPhone(phone = localStorage.getItem('leyla_phone') || '') {
   ask({ title: 'Leyla-ya xoş gəldiniz', note: 'Telefon nömrənizi yazın, giriş kodu göndərəcəyik.', cancel: false, submit: 'Kod göndər',
     fields: [{ name: 'phone', label: 'Telefon', inputmode: 'tel', auto: 'tel', placeholder: '+994501234567', value: phone, required: true }],
@@ -744,7 +741,6 @@ const askMember = () => ask({ title: 'İşçi əlavə et', submit: 'Əlavə et',
            { name: 'role', label: 'Rol', options: [['employee', 'İşçi'], ['manager', 'Menecer']] }],
   onSubmit: async v => { await api('POST', `/companies/${co.id}/members`, { ...v, branch_id: v.branch_id || null }); await refresh(); } });
 
-/* ── navigation ── */
 let view = 'chat';
 const TITLES = { chat: ['Leyla AI', '✦', 'var(--lilac)'], day: ['Gün planı', '◷', 'var(--butter)'], ai: ['AI ayarları', '⚙', 'var(--sky)'], board: ['Lövhə', '▦', 'var(--peach)'], team: ['Komanda', '☺', 'var(--mint)'] };
 function moveBlob() { const b = $('tabs').querySelector(`[data-v="${view}"]`); if (!b) return; $('blob').style.left = b.offsetLeft + 10 + 'px'; $('blob').style.width = b.offsetWidth - 20 + 'px'; }
@@ -765,7 +761,6 @@ $('newTask').onclick = () => { show('chat'); setTimeout(() => $('txt').focus(), 
 $('seg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; boardFilter = b.dataset.f; for (const x of $('seg').children) x.classList.toggle('on', x === b); renderBoard(); };
 addEventListener('resize', moveBlob);
 
-/* ── data ── */
 async function refresh() {
   [members, branches, tasks] = await Promise.all([api('GET', `/companies/${co.id}/members`), api('GET', `/companies/${co.id}/branches`), api('GET', '/tasks')]);
   renderChrome();
@@ -797,7 +792,6 @@ $('sideBranches').onclick = pickBranch; $('mBranches').onclick = pickBranch;
 $('sideAddBranch').onclick = askBranch; $('bBtn').onclick = askBranch; $('mBtn').onclick = askMember;
 $('logout').onclick = () => { localStorage.removeItem('leyla_token'); location.reload(); };
 
-/* ── chat ── */
 let lastSig = '', lastMsgs = [];
 async function loadChat() {
   const msgs = await api('GET', '/messages');
@@ -874,7 +868,6 @@ function renderMsg(m, pend = {}) {
   }
   return `<div class="m ${m.kind}"><span class="ai-av"></span><div style="min-width:0;flex:1">${text ? `<div class="bubble"><span class="b">${esc(text)}</span><time>${fmt(m.created_at)}</time></div>` : ''}${draft}</div></div>`;
 }
-/* ── Replan (L-042): inbox / reschedule / delete / complete for a past unfinished task ── */
 const RP_DONE = { inbox: '📥 Tarixsizə atıldı', reschedule: '↻ Yenidən planlandı', delete: '🗑 Silindi', complete: '✓ Tamamlandı' };
 const ppBadge = n => n >= 3 ? `<span class="pill peach" title="Neçə dəfə sonraya keçirilib">${n}× təxirə salınıb</span>` : '';
 const rpActs = (id, mid = '') => `<span class="rp-acts" data-rp="${id}" data-mid="${mid}"><button class="btn-soft" data-a="inbox" title="Tarixsizə at">📥<span class="wide-only"> Tarixsiz</span></button><button class="btn-soft" data-a="reschedule" title="Növbəti günə eyni saata">↻ Sabaha</button><button class="btn-soft" data-a="pick" title="Vaxt seç">📅</button><button class="btn-soft" data-a="delete" title="Sil">🗑</button><button class="btn-dark" data-a="complete" title="Tamamla">✓</button></span>`;
@@ -894,7 +887,6 @@ async function replan(btn) {
 }
 async function afterReplan() { tasks = await api('GET', '/tasks'); renderChrome(); lastSig = ''; if (view === 'chat') await loadChat(); if (view === 'day') renderDay(); if (view === 'board') renderBoard(); }
 
-/* ── task detail: subtasks to tick, Replan when late, history ── */
 const EV_AZ = { created: 'yaradıldı', status_changed: 'status dəyişdi', due_changed: 'vaxt dəyişdi', assigned: 'təyin edildi', handed_off: 'ötürüldü', subtask_added: 'alt tapşırıq əlavə olundu', updated: 'yeniləndi', reminder_set: 'xatırlatma quruldu', unassigned: 'çıxarıldı', comment: 'şərh' };
 const ST_AZ = { todo: 'Gözləyir', in_progress: 'İcrada', review: 'Yoxlamada', done: 'Bitdi', cancelled: 'Silinib' };
 async function openTask(id) {
@@ -961,7 +953,6 @@ $('chat').onclick = async e => {
   } catch (err) { alert(err.message); btn.disabled = false; }
 };
 function setState(txt, tone) { $('aiState').className = 'pill ' + tone; $('aiState').innerHTML = `<span class="dot"></span>${txt}`; }
-/* ── photo of a paper list → tasks; edit the request and regenerate (Structured-style "Your plans") ── */
 let pickedImage = null, editBatch = null;
 $('cam').onclick = () => $('camFile').click();
 $('camFile').onchange = async () => {
@@ -1007,7 +998,6 @@ async function sendEdit() {
   catch (e) { setState('Xəta', 'rose'); Orb.set('idle'); alert(e.message); }
   finally { $('send').disabled = false; $('sweep').hidden = true; }
 }
-/* ── voice (L-010/L-011): browser speech recognition, or record → /transcribe; transcript lands in the composer for checking ── */
 const VLANGS = [['az', 'az-AZ', 'AZ'], ['tr', 'tr-TR', 'TR'], ['ru', 'ru-RU', 'RU'], ['en', 'en-US', 'EN']];
 let vlang = localStorage.getItem('leyla_vlang') || 'az', voiceUsed = false, rec = null, mediaRec = null, serverStt = false;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1056,7 +1046,6 @@ const grow = () => { const t = $('txt'); t.style.height = 'auto'; if (t.value) t
 $('send').onclick = send; $('txt').oninput = () => { grow(); lenHint(); };
 $('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
-/* ── board ── */
 const COLS = [['todo', 'Gözləyir', 'lilac', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3"><circle cx="12" cy="12" r="9"/></svg>'],
               ['in_progress', 'İcrada', 'sky', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin 6s linear infinite"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'],
               ['done', 'Bitib', 'mint', '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>']];
@@ -1086,7 +1075,6 @@ $('board').onclick = async e => {
   tasks = await api('GET', '/tasks'); renderChrome(); renderBoard();
 };
 
-/* ── day plan: Structured-style week strip + hourly timeline + inbox ── */
 const WD = ['B', 'B.e', 'Ç.a', 'Ç', 'C.a', 'C', 'Ş'];
 let dayISO = null, reminders = [];
 const dayKey = iso => baku(iso).toISOString().slice(0, 10);
@@ -1132,7 +1120,6 @@ $('v-day').onclick = async e => {
   const c = e.target.closest('[data-done]'); if (c) { await api('PATCH', `/tasks/${c.dataset.done}`, { status: c.dataset.st }); tasks = await api('GET', '/tasks'); renderChrome(); renderDay(); }
 };
 
-/* ── AI settings: 4-step flow (provider → key → endpoint → test & model) ── */
 const PRESETS = [
   { id: 'ghostcli', label: 'GhostCLI', provider: 'anthropic', base: 'https://ghostcli.cloud', prefix: /^gcli_/, keyUrl: 'https://ghostcli.cloud/dashboard/chaves', keyPh: 'gcli_…',
     note: 'API əlavəsi və bu serverin IP icazəsi lazımdır.', models: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-sonnet-5', 'claude-fable-5.2', 'z-ai/glm-5.3-flash', 'z-ai/glm-5.3', 'deepseek-ai/DeepSeek-V4.1-Flash-1017'] },
@@ -1195,7 +1182,6 @@ async function loadAI() {
   $('aiRes').hidden = true; $('aiErr').textContent = ''; setModelChips(presetOf().models); renderAI();
   loadStt();
 }
-/* ── speech-to-text settings ── */
 const STT_P = { groq: { base: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo', url: 'https://console.groq.com/keys', ph: 'gsk_…' }, openai: { base: 'https://api.openai.com/v1', model: 'whisper-1', url: 'https://platform.openai.com/api-keys', ph: 'sk-…' }, custom: { base: '', model: '', ph: 'açar' } };
 let sttPreset = 'groq';
 function renderStt() {
@@ -1259,7 +1245,6 @@ $('aiSave').onclick = async () => {
   catch (err) { $('aiErr').textContent = err.message; } finally { $('aiSave').disabled = false; }
 };
 
-/* ── team ── */
 function renderTeam() {
   const ms = members.filter(m => !branchFilter || m.branch_id === branchFilter);
   const open = tasks.filter(inBranch).filter(t => t.status !== 'done' && t.status !== 'cancelled');
@@ -1278,7 +1263,6 @@ function renderTeam() {
   }).join('') || '<p class="empty-hint">Bu filialda işçi yoxdur.</p>';
 }
 
-/* ── boot ── */
 async function boot() {
   if (!token) return askPhone();
   const r = await api('GET', '/me'); me = r.user; co = r.companies[0];
@@ -1293,7 +1277,6 @@ async function boot() {
     fields: [{ name: 'full_name', label: 'Ad Soyad', required: true }],
     onSubmit: async v => { me = await api('PATCH', '/me', { full_name: v.full_name }); $('meName').textContent = me.full_name; $('meAv').innerHTML = $('mAv').innerHTML = av(me.id, me.full_name); await refresh(); } });
 }
-/* ── PWA + web push (L-012/L-013) ── */
 const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let swReg = null;
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -1320,7 +1303,6 @@ async function enablePush() {
 $('pushOn').onclick = enablePush;
 $('pushX').onclick = () => { localStorage.setItem('leyla_push_x', '1'); $('pushBar').hidden = true; };
 setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draftcard')) loadChat().catch(() => {}); }, 30000);
-/* ── bottom-right voice trigger + centered Gemini-style morphing orb modal ── */
 (function initVoiceFab() {
   let vRec = null, vMedia = null, vDraft = null, vSelected = new Set();
   let audioCtx = null, analyser = null, animStream = null, rafId = 0, speechPulse = 0;
@@ -1351,7 +1333,6 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
   syncLang();
   $('vpopLang').onclick = () => { $('vlang').click(); syncLang(); };
 
-  // Playdough-like organic orb animation driven by real mic audio (Web Audio AnalyserNode) + speech pulse
   async function startOrbAnim(existingStream, useMicAnalyser = true) {
     stopOrbAnim();
     $('vorb').classList.add('live');
@@ -1481,7 +1462,7 @@ setInterval(() => { if (co && view === 'chat' && !document.querySelector('.draft
       };
       vRec.onend = () => { stopVRec(); if ($('vpopTxt').value.trim()) setVHint('Səsdən yazıldı. "Hazırla" düyməsinə basın.'); };
       vRec.start();
-      // On iOS Safari, opening a second getUserMedia stream kills webkitSpeechRecognition, so animate via speechPulse
+
       startOrbAnim(null, !isIOS);
       $('mic')?.classList.add('rec');
       $('vpopMic').textContent = '⏹ Dayandır';

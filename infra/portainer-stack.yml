@@ -1,5 +1,3 @@
-# Native Portainer Stack (SQLite, single-container, zero external DB).
-# In Portainer: Stacks -> Add stack -> Repository (or Web editor) -> set JWT_SECRET & AI_KEY_SECRET in Environment variables.
 services:
   leyla-api:
     build: ../apps/api
