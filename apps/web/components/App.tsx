@@ -282,7 +282,7 @@ export default function App() {
       <div className="grid min-h-screen place-items-center bg-canvas text-ink-2">
         <div className="flex items-center gap-3">
           <LogoMark size={36} />
-          <span className="font-display text-lg font-bold text-ink">Leyla yüklənir…</span>
+          <span className="font-display text-lg font-bold text-ink">JARWIS yüklənir…</span>
         </div>
       </div>
     );
@@ -296,7 +296,7 @@ export default function App() {
           <div className="mb-5 flex items-center gap-3">
             <LogoMark size={40} />
             <div>
-              <h1 className="font-display text-[22px] font-bold text-ink">Leyla</h1>
+              <h1 className="font-display text-[22px] font-bold text-ink">JARWIS</h1>
               <p className="text-[12.5px] text-ink-3">Komanda tapşırıqları və xatırlatmalar</p>
             </div>
           </div>
@@ -397,7 +397,7 @@ export default function App() {
         <div className="flex items-center gap-2.5 px-1.5">
           <LogoMark size={36} />
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="font-display text-[21px] font-bold tracking-[-0.02em]">Leyla</div>
+            <div className="font-display text-[21px] font-bold tracking-[-0.02em]">JARWIS</div>
             <div className="truncate text-[11.5px] font-medium text-ink-3">{co.name}</div>
           </div>
         </div>

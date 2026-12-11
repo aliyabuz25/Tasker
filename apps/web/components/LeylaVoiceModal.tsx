@@ -30,6 +30,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [remindAt, setRemindAt] = useState("");
+  const [durationMin, setDurationMin] = useState<number>(30);
+  const [priority, setPriority] = useState<"normal" | "high" | "urgent">("normal");
+  const [subtasksText, setSubtasksText] = useState("");
 
   const orbRef = useRef<HTMLButtonElement>(null);
   const recRef = useRef<any>(null);
@@ -167,6 +170,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       setTitle(card.proposal.title || text.trim());
       setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
       setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
+      setDurationMin(card.proposal.duration_min || 30);
+      setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
+      setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -181,11 +187,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     try {
       const remind_at = remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null;
       const due_at = draft.proposal?.due_at || remind_at;
+      const subtasks = subtasksText.split("\n").map((s) => s.trim()).filter(Boolean);
       await api("POST", `/messages/${draft.id}/confirm`, {
         title: title.trim(),
         assignee_ids: [...selected],
         due_at,
         remind_at,
+        duration_min: durationMin,
+        priority,
+        subtasks,
       });
       setDraft(null);
       setText("");
@@ -209,7 +219,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-md" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ai-border w-full max-w-[430px] rounded-[28px] bg-sheet p-6 shadow-2xl">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-[17px] font-bold text-ink">Səsli xatırlatma</h3>
+          <h3 className="font-display text-[17px] font-bold text-ink">JARWIS Structured AI</h3>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -309,12 +319,56 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
               </div>
             </div>
             <label className="block text-[12px] font-medium text-ink-3">
-              Xatırlatma vaxtı
+              Xatırlatma / Başlanğıc vaxtı
               <input
                 type="datetime-local"
                 value={remindAt}
                 onChange={(e) => setRemindAt(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+              />
+            </label>
+            <div>
+              <div className="mb-1 text-[12px] font-medium text-ink-3">Müddət (Structured)</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[15, 30, 45, 60, 120].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setDurationMin(m)}
+                    className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${
+                      durationMin === m ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink"
+                    }`}
+                  >
+                    {m >= 60 ? `${m / 60} saat` : `${m} dəq`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 text-[12px] font-medium text-ink-3">Vaciblik</div>
+              <div className="flex gap-1.5">
+                {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setPriority(v)}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${
+                      priority === v ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="block text-[12px] font-medium text-ink-3">
+              Alt addımlar (hər sətirdə bir addım)
+              <textarea
+                rows={2}
+                value={subtasksText}
+                onChange={(e) => setSubtasksText(e.target.value)}
+                placeholder="Məs: Rəfləri yoxla&#10;Hesabatı göndər"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-lilac-deep"
               />
             </label>
             {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}

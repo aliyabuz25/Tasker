@@ -120,7 +120,7 @@ export function Copilot({ onDone, members = [], meId = "" }: Props) {
             <div className="mb-2 flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-display text-[15px] font-bold text-ink">
                 <Sparkles size={15} className="text-lilac-deep" />
-                Leyla Copilot
+                JARWIS Copilot
               </span>
               {thinking && <span className="text-[12px] font-medium text-ink-3">Hazırlanır…</span>}
             </div>
