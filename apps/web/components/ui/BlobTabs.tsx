@@ -4,7 +4,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform, type T
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { BOUNCY } from "@/components/motion";
 
-type Tab<T extends string> = { id: T; icon?: ReactNode; badge?: number };
+type Tab<T extends string> = { id: T; label?: string; icon?: ReactNode; badge?: number };
 type Props<T extends string> = { tabs: Tab<T>[]; value: T; onChange: (v: T) => void; introDelay?: number };
 
 const LEAD: Transition = { type: "spring", stiffness: 640, damping: 34 }; // leading edge: snappy
@@ -131,7 +131,7 @@ export function BlobTabs<T extends string>({ tabs, value, onChange, introDelay =
               transition={{ duration: 0.45, ease: "easeOut" }}
             >
               <span className={`hidden transition-colors sm:inline ${active ? "text-ink" : "text-ink-3"}`}>{t.icon}</span>
-              {t.id}
+              {t.label ?? t.id}
               {t.badge ? (
                 <motion.span
                   key={t.badge}
