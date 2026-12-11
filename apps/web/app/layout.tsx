@@ -7,8 +7,8 @@ const body = DM_Sans({ subsets: ["latin"], variable: "--font-dm", display: "swap
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-brico", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Kanbo — Dashboard",
-  description: "Kanbo — animated dashboard template by Build Index.",
+  title: "JARWIS — Structured AI",
+  description: "JARWIS — Structured AI task assignment, voice reminders, and team planning.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
