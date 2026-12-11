@@ -423,6 +423,13 @@ html, body { max-width:100%; overflow-x:hidden; }
 .side-search:focus-within { background:#fff; border-color:var(--line2); }
 .side-search input { border:0; background:transparent; outline:none; min-width:0; flex:1; font-size:13px; color:var(--ink); }
 .side-search kbd { background:rgba(35,33,43,.06); border-radius:6px; padding:2px 6px; font:600 10.5px var(--sans); color:var(--ink3); }
+.mascot-card { margin-top:auto; margin-bottom:10px; padding:12px; border-radius:22px; background:rgba(255,255,255,.72); border:1px solid rgba(255,255,255,.9); display:flex; align-items:center; gap:10px; box-shadow:0 8px 20px -12px rgba(70,50,110,.25); }
+.mascot-wrap { position:relative; width:56px; height:60px; flex:0 0 56px; }
+.mascot-bob { position:absolute; inset:0; animation:bob 2.8s ease-in-out infinite; }
+.mascot-sh { position:absolute; bottom:0; left:50%; width:34px; height:6px; transform:translateX(-50%); border-radius:50%; background:rgba(35,33,43,.14); animation:squash 2.8s ease-in-out infinite; }
+.mascot-eyes { transform-origin:40px 43px; animation:blink 3.6s linear infinite; }
+@keyframes squash { 0%,100%{transform:translateX(-50%) scaleX(1);opacity:.9} 50%{transform:translateX(-50%) scaleX(.76);opacity:.5} }
+@keyframes blink { 0%,90%,96%,100%{transform:scaleY(1)} 93%{transform:scaleY(.1)} }
 @media (max-width:640px) { .copilot { flex-wrap:wrap; padding:14px; gap:12px; } .compose { min-width:0; width:100%; } }
 </style>
 </head>
@@ -433,7 +440,7 @@ html, body { max-width:100%; overflow-x:hidden; }
 
 <div class="app">
   <aside id="side" hidden>
-    <div class="brand"><div class="logo"><i style="height:10px;background:#cfe3ff"></i><i style="height:18px;background:#ffd6c2"></i><i style="height:13px;background:#cdefd9"></i></div>
+    <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#23212B"/><rect x="9" y="11" width="5.5" height="16" rx="2.75" fill="#FFD6C2"/><rect x="16.5" y="16" width="5.5" height="11" rx="2.75" fill="#CDEFD9"/><rect x="24" y="8" width="5.5" height="19" rx="2.75" fill="#E2D9FF"/><circle cx="26.75" cy="6.5" r="2" fill="#FFF1B8"/></svg>
       <div><b>Leyla</b><small id="sideCo"></small></div></div>
     <label class="side-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="sideSearch" placeholder="Tapşırıq axtar…"><kbd>⌘K</kbd></label>
     <div class="side-nav" id="sideNav">
@@ -445,6 +452,24 @@ html, body { max-width:100%; overflow-x:hidden; }
     </div>
     <div class="side-h">Filiallar<button id="sideAddBranch" title="Filial əlavə et">+</button></div>
     <div id="sideBranches"></div>
+    <div class="mascot-card">
+      <div class="mascot-wrap" aria-hidden="true">
+        <div class="mascot-bob">
+          <svg viewBox="0 0 80 80" width="56" height="56">
+            <path d="M16 9h38l15 15v39a9 9 0 0 1-9 9H16a9 9 0 0 1-9-9V18a9 9 0 0 1 9-9Z" fill="#FFF1B8" stroke="#23212B" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M54 9v9a6 6 0 0 0 6 6h9" fill="#FFE27F" stroke="#23212B" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M17 24h18" stroke="#23212B" stroke-opacity=".22" stroke-width="2.6" stroke-linecap="round"/>
+            <g class="mascot-eyes"><ellipse cx="30" cy="43" rx="3.4" ry="4.4" fill="#23212B"/><ellipse cx="49" cy="43" rx="3.4" ry="4.4" fill="#23212B"/><circle cx="31.2" cy="41.4" r="1.2" fill="#fff"/><circle cx="50.2" cy="41.4" r="1.2" fill="#fff"/></g>
+            <circle cx="23" cy="52" r="4.2" fill="#FFB49A" opacity=".85"/><circle cx="56" cy="52" r="4.2" fill="#FFB49A" opacity=".85"/>
+            <path d="M34.5 52.5q5 5.5 10 0" fill="none" stroke="#23212B" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="12" cy="13" r="8.5" fill="#CDEFD9" stroke="#23212B" stroke-width="2.4"/>
+            <path d="m8.4 13.2 2.6 2.6 4.8-5" fill="none" stroke="#23212B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="mascot-sh"></span>
+      </div>
+      <div style="min-width:0;line-height:1.3"><b style="font:700 13px var(--display);display:block">Səsli asistan</b><small style="color:var(--ink3);font-size:11.5px">Tapşırıq və xatırlatma üçün hazırdır</small></div>
+    </div>
     <div class="me-card"><span id="meAv"></span><div><b id="meName" style="font-size:13.5px"></b><br><small style="color:var(--ink3)" id="meRole"></small></div><button id="logout">Çıxış</button></div>
   </aside>
 
