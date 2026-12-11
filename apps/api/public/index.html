@@ -826,7 +826,7 @@ function show(v) {
   if (v === 'chat') { Orb.run(); lastSig = ''; loadChat(); } else if (v === 'board') renderBoard(); else if (v === 'day') loadDay(); else if (v === 'ai') loadAI(); else renderTeam();
 }
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
-$('sideNav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { renderDay.scrolled = false; show(b.dataset.v); } };
+$('sideNav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
 $('newTask').onclick = () => { show('chat'); setTimeout(() => $('txt').focus(), 50); };
 $('sideSearch').oninput = () => { if (view !== 'board') show('board'); else renderBoard(); };
 addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('sideSearch')?.focus(); } });
@@ -1179,7 +1179,6 @@ function renderDay() {
   $('timeline').innerHTML = html + (dayISO === todayK ? '<div class="now" id="nowLine"></div>' : '');
   if (dayISO === todayK) { const n = baku(new Date()), row = $('timeline').querySelector(`[data-h="${n.getUTCHours()}"]`);
     if (row) $('nowLine').style.top = row.offsetTop + row.offsetHeight * n.getUTCMinutes() / 60 + 'px'; else $('nowLine').remove(); }
-  const first = $('timeline').querySelector('.tl-item, .tl-rem'); if (first && !renderDay.scrolled) { renderDay.scrolled = true; first.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   const late = vis.filter(isLate).sort((a, b) => new Date(a.due_at) - new Date(b.due_at)), inbox = vis.filter(t => !t.due_at && t.status !== 'done');
   const row = t => `<div class="row">${av(t.assignees[0]?.user_id || t.id, t.assignees[0]?.name || '?')}<b class="open" data-open="${t.id}">${esc(t.title)}</b>${t.due_at ? `<small>${fmt(t.due_at)}</small>` : ''}<button class="chk-s btn-soft" style="padding:4px 8px" data-done="${t.id}" data-st="done">✓</button></div>`;
   const lateRow = t => `<div class="row">${av(t.assignees[0]?.user_id || t.id, t.assignees[0]?.name || '?')}<b class="open" data-open="${t.id}">${esc(t.title)}</b>${ppBadge(t.postponed || 0)}<small>${fmt(t.due_at)}</small>${rpActs(t.id)}</div>`;
