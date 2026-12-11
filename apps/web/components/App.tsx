@@ -50,6 +50,17 @@ const fmtDate = (iso: string | null) => {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 };
 
+const AVATAR_PACK = [
+  { id: "elif", src: "/avatars/elif-demir.svg", label: "Avatar 1" },
+  { id: "jonas", src: "/avatars/jonas-weber.svg", label: "Avatar 2" },
+  { id: "priya", src: "/avatars/priya-nair.svg", label: "Avatar 3" },
+  { id: "leo", src: "/avatars/leo-martins.svg", label: "Avatar 4" },
+  { id: "mia", src: "/avatars/mia-okafor.svg", label: "Avatar 5" },
+  { id: "noah", src: "/avatars/noah-fischer.svg", label: "Avatar 6" },
+  { id: "hana", src: "/avatars/hana-sato.svg", label: "Avatar 7" },
+  { id: "sam", src: "/avatars/sam-rivera.svg", label: "Avatar 8" },
+];
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<ApiUser | null>(null);
@@ -91,6 +102,13 @@ export default function App() {
   const [editPriority, setEditPriority] = useState<ApiTask["priority"]>("normal");
   const [editDue, setEditDue] = useState("");
 
+  // Profile edit + PFP pack modal
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profName, setProfName] = useState("");
+  const [profLang, setProfLang] = useState("az");
+  const [profPfp, setProfPfp] = useState("");
+  const [myPfp, setMyPfp] = useState("");
+
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const loadAll = useCallback(async (companyId: string) => {
@@ -114,6 +132,8 @@ export default function App() {
     try {
       const r = await api<{ user: ApiUser; companies: ApiCompany[] }>("GET", "/me");
       setMe(r.user);
+      const savedPfp = typeof window !== "undefined" ? localStorage.getItem(`jarwis_pfp_${r.user.id}`) || "" : "";
+      setMyPfp(savedPfp);
       const c = r.companies[0] || null;
       setCo(c);
       if (c) await loadAll(c.id);
@@ -478,13 +498,29 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 rounded-2xl bg-white/75 p-2.5">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lilac font-display text-[13px] font-bold text-lilac-ink">
-              {me.full_name.slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-[13px] font-semibold text-ink">{me.full_name}</div>
-              <div className="text-[11px] text-ink-3">{co.role}</div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setProfName(me.full_name);
+                setProfLang(me.language || "az");
+                setProfPfp(myPfp);
+                setProfileOpen(true);
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              title="Profili redaktə et"
+            >
+              {myPfp ? (
+                <img src={myPfp} alt={me.full_name} className="h-9 w-9 shrink-0 rounded-full border border-white object-cover shadow-xs" />
+              ) : (
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lilac font-display text-[13px] font-bold text-lilac-ink">
+                  {me.full_name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="truncate text-[13px] font-semibold text-ink">{me.full_name}</div>
+                <div className="text-[11px] text-ink-3">Profili redaktə et</div>
+              </div>
+            </button>
             <button
               type="button"
               onClick={() => { setToken(""); setMe(null); setCo(null); }}
@@ -736,6 +772,83 @@ export default function App() {
         onCreated={() => { if (co) loadAll(co.id); }}
       />
 
+      {profileOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setProfileOpen(false)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const updated = await api<ApiUser>("PATCH", "/me", {
+                full_name: profName.trim() || me.full_name,
+                language: profLang,
+              });
+              setMe(updated);
+              setMyPfp(profPfp);
+              if (profPfp) localStorage.setItem(`jarwis_pfp_${me.id}`, profPfp);
+              else localStorage.removeItem(`jarwis_pfp_${me.id}`);
+              setProfileOpen(false);
+              if (co) await loadAll(co.id);
+            }}
+            className="clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
+          >
+            <h3 className="font-display text-[19px] font-bold text-ink">Profili redaktə et</h3>
+            <div className="mt-4 flex flex-col gap-4">
+              <div>
+                <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Avatar paketi seçin</div>
+                <div className="grid grid-cols-4 gap-2.5">
+                  {AVATAR_PACK.map((av) => {
+                    const on = profPfp === av.src;
+                    return (
+                      <button
+                        key={av.id}
+                        type="button"
+                        onClick={() => setProfPfp(on ? "" : av.src)}
+                        className={`flex flex-col items-center rounded-2xl border p-2 transition ${
+                          on ? "border-lilac-deep bg-lilac/35 ring-2 ring-lilac-deep/50" : "border-line bg-white hover:bg-canvas"
+                        }`}
+                      >
+                        <img src={av.src} alt={av.label} className="h-12 w-12 rounded-full object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                Ad Soyad
+                <input
+                  required
+                  value={profName}
+                  onChange={(e) => setProfName(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                Dil
+                <select
+                  value={profLang}
+                  onChange={(e) => setProfLang(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] text-ink"
+                >
+                  <option value="az">Azərbaycan</option>
+                  <option value="tr">Türkçe</option>
+                  <option value="en">English</option>
+                  <option value="ru">Русский</option>
+                </select>
+              </label>
+
+              <div className="mt-1 flex justify-end gap-2 border-t border-line pt-3">
+                <button type="button" onClick={() => setProfileOpen(false)} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2">
+                  Bağla
+                </button>
+                <button type="submit" className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
+                  Yadda saxla
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
       {/* Quick Add Member / Branch Modal */}
       {editTask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setEditTask(null)}>
