@@ -740,18 +740,18 @@ export default function App() {
               onClick={() => setShortcutsOpen(true)}
               title={L.shortcuts}
               aria-label={L.shortcuts}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
             >
-              <Keyboard size={14} />
+              <Keyboard size={15} />
             </button>
             <button
               type="button"
               onClick={() => { setToken(""); setMe(null); setCo(null); }}
               title={L.logout}
               aria-label={L.logout}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
             >
-              <LogOut size={14} />
+              <LogOut size={15} />
             </button>
           </div>
         </div>
@@ -1253,6 +1253,25 @@ export default function App() {
           }}
           className="flex flex-col gap-4"
         >
+              <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-canvas/70 p-3.5">
+                {profPfp ? (
+                  <img src={profPfp} alt={profName || me.full_name} className="h-14 w-14 shrink-0 rounded-full border-2 border-white object-cover shadow-sm" />
+                ) : (
+                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-lilac font-display text-[20px] font-bold text-lilac-ink">
+                    {(profName || me.full_name).slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-display text-[16px] font-bold text-ink">{profName || me.full_name}</span>
+                    <span className="shrink-0 rounded-full bg-lilac px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lilac-ink">
+                      {co.role}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[12.5px] text-ink-3 tabular">{me.phone} · {co.name}</div>
+                </div>
+              </div>
+
               <div>
                 <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">{L.avatarPack}</div>
                 <div className="grid grid-cols-4 gap-2.5">
@@ -1263,11 +1282,16 @@ export default function App() {
                         key={av.id}
                         type="button"
                         onClick={() => setProfPfp(on ? "" : av.src)}
-                        className={`flex flex-col items-center rounded-2xl border p-2 transition ${
+                        className={`relative grid aspect-square place-items-center rounded-2xl border transition ${
                           on ? "border-lilac-deep bg-lilac/35 ring-2 ring-lilac-deep/50" : "border-line bg-white hover:bg-canvas"
                         }`}
                       >
-                        <img src={av.src} alt={av.label} className="h-12 w-12 rounded-full object-cover" />
+                        <img src={av.src} alt={av.label} className="h-11 w-11 rounded-full object-cover" />
+                        {on && (
+                          <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-lilac-deep text-white">
+                            <Check size={10} strokeWidth={3} />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -1293,12 +1317,20 @@ export default function App() {
                 />
               </div>
 
+              <div className="flex items-center justify-between rounded-2xl border border-line bg-canvas/60 px-3.5 py-2.5">
+                <span className="text-[12.5px] font-semibold text-ink-2">
+                  {theme === "dark" ? L.darkMode : L.lightMode}
+                </span>
+                <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={L.lightMode} darkLabel={L.darkMode} />
+              </div>
+
               <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-3">
                 <button
                   type="button"
                   onClick={() => { setProfileOpen(false); setToken(""); setMe(null); setCo(null); }}
-                  className="mr-auto rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink md:hidden"
+                  className="mr-auto inline-flex items-center gap-1.5 rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink hover:bg-rose/40"
                 >
+                  <LogOut size={14} />
                   {L.logout}
                 </button>
                 <button type="button" onClick={() => setProfileOpen(false)} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2">

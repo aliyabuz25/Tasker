@@ -57,7 +57,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
       onClick={handleClick}
       aria-label={isDark ? lightLabel : darkLabel}
       title={isDark ? lightLabel : darkLabel}
-      className={`relative flex h-[34px] w-[62px] shrink-0 items-center rounded-full border p-1 transition-colors duration-300 ${
+      className={`relative flex h-9 w-[66px] shrink-0 items-center rounded-full border p-1 transition-colors duration-200 ${
         isDark
           ? "border-white/10 bg-[#262238] shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]"
           : "border-line bg-white/90 shadow-[inset_0_2px_4px_rgba(70,50,110,0.08),0_2px_8px_rgba(70,50,110,0.1)]"
@@ -84,10 +84,10 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
       {/* Sliding GPU-composited spring orb */}
       <motion.span
         initial={false}
-        animate={{ x: isDark ? 28 : 0 }}
+        animate={{ x: isDark ? 30 : 0 }}
         transition={{ type: "spring", stiffness: 580, damping: 34, mass: 0.7 }}
         style={{ willChange: "transform" }}
-        className={`relative grid h-[24px] w-[24px] place-items-center rounded-full ${
+        className={`relative grid h-[26px] w-[26px] place-items-center rounded-full ${
           isDark
             ? "bg-gradient-to-br from-[#9e7cff] to-[#6848d6] text-white shadow-[0_0_12px_rgba(138,104,238,0.65)]"
             : "bg-gradient-to-br from-[#ffd970] to-[#f59f42] text-white shadow-[0_0_12px_rgba(245,159,66,0.55)]"

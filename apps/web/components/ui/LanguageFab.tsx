@@ -98,7 +98,7 @@ export function LanguageFab({ lang, onChange, placement = "floating" }: Props) {
       ref={ref}
       className={
         isFloating
-          ? "fixed right-[26px] bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+68px)] z-40 hidden md:block"
+          ? "fixed right-5 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+68px)] z-40 hidden md:block"
           : "relative md:hidden"
       }
     >
@@ -110,7 +110,7 @@ export function LanguageFab({ lang, onChange, placement = "floating" }: Props) {
             exit={{ opacity: 0, scale: 0.92, y: isFloating ? 8 : -4 }}
             transition={{ type: "spring", stiffness: 460, damping: 28 }}
             className={`clay absolute right-0 z-50 w-44 rounded-2xl border border-line-strong bg-sheet/95 p-1.5 backdrop-blur-xl ${
-              isFloating ? "bottom-13" : "top-11"
+              isFloating ? "bottom-16" : "top-11"
             }`}
           >
             {LANGUAGES.map((l) => {
@@ -143,10 +143,10 @@ export function LanguageFab({ lang, onChange, placement = "floating" }: Props) {
         aria-label={`Language: ${current.label}`}
         title={current.label}
         className={`clay grid place-items-center rounded-full border border-line-strong bg-sheet transition hover:-translate-y-0.5 active:scale-95 ${
-          isFloating ? "h-11 w-11 shadow-[0_8px_20px_rgba(20,16,35,0.28)]" : "h-9 w-9"
+          isFloating ? "h-14 w-14 shadow-[0_12px_28px_rgba(20,16,35,0.28)]" : "h-9 w-9"
         }`}
       >
-        <FlagCircle code={lang} size={isFloating ? 26 : 22} />
+        <FlagCircle code={lang} size={isFloating ? 30 : 22} />
       </button>
     </div>
   );
