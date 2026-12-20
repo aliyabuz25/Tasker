@@ -16,8 +16,26 @@ if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
 
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
-const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024 });
+const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024, trustProxy: true });
 const authLimiter = createRateLimiter({ windowMs: 5 * 60e3, max: 15 });
+const apiLimiter = createRateLimiter({ windowMs: 60e3, max: 180 });
+const ALLOWED_ORIGINS = new Set(
+  String(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+const isAllowedOrigin = (origin, host) => {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const u = new URL(origin);
+    if (host && u.host === host) return true;
+    return u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+};
 const io = new SocketIOServer(app.server, {
   cors: { origin: true, credentials: true },
   path: '/socket.io/',
@@ -25,7 +43,7 @@ const io = new SocketIOServer(app.server, {
 io.use((socket, next) => {
   const tok = socket.handshake.auth?.token || String(socket.handshake.headers?.authorization || '').replace(/^Bearer /, '');
   try {
-    socket.data.uid = jwt.verify(tok, JWT_SECRET).sub;
+    socket.data.uid = jwt.verify(tok, JWT_SECRET, { algorithms: ['HS256'] }).sub;
     next();
   } catch {
     next(new Error('unauthorized'));
@@ -43,11 +61,14 @@ const fail = (code, msg) => Object.assign(new Error(msg), { statusCode: code });
 
 app.addHook('onRequest', async (req, reply) => {
   const origin = req.headers.origin;
-  if (origin) {
+  if (origin && isAllowedOrigin(origin, req.headers.host)) {
     reply.header('access-control-allow-origin', origin);
+    reply.header('vary', 'Origin');
     reply.header('access-control-allow-headers', 'authorization, content-type');
     reply.header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return reply.code(204).send();
+  } else if (req.method === 'OPTIONS') {
+    return reply.code(403).send();
   }
 });
 
@@ -66,10 +87,14 @@ const CSP_HEADER = [
 
 app.addHook('onSend', async (req, reply, payload) => {
   const p = req.url.split('?')[0];
+  reply.removeHeader('x-powered-by');
   reply.header('x-content-type-options', 'nosniff');
   reply.header('referrer-policy', 'strict-origin-when-cross-origin');
   reply.header('permissions-policy', 'camera=(self), microphone=(self), geolocation=()');
   reply.header('cross-origin-opener-policy', 'same-origin');
+  if (req.headers['x-forwarded-proto'] === 'https') {
+    reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  }
   if (p !== '/phpmyadmin' && !p.startsWith('/phpmyadmin/')) {
     reply.header('x-frame-options', 'DENY');
     reply.header('content-security-policy', CSP_HEADER);
@@ -79,7 +104,17 @@ app.addHook('onSend', async (req, reply, payload) => {
 
 app.addHook('preValidation', async (req) => {
   const p = req.url.split('?')[0];
-  if (p === '/phpmyadmin' || p.startsWith('/phpmyadmin/')) return;
+  if (p === '/phpmyadmin' || p.startsWith('/phpmyadmin/')) {
+    const ip = String(req.ip || '');
+    const isLocal = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    if (!isLocal && process.env.ALLOW_PUBLIC_ADMINER !== '1') {
+      throw fail(403, 'Adminer yalnız lokal bağlantıdan əlçatandır.');
+    }
+    return;
+  }
+  if (!p.startsWith('/_next/') && !p.startsWith('/avatars/') && p !== '/' && p !== '/health') {
+    if (!apiLimiter(req.ip || 'unknown')) throw fail(429, 'Çox sayda sorğu göndərildi.');
+  }
   if (req.body && typeof req.body === 'object') {
     req.body = sanitizePayload(req.body);
   }
@@ -207,7 +242,7 @@ app.addHook('preHandler', async (req) => {
   const path = req.url.split('?')[0];
   if (path === '/' || path.startsWith('/_next/') || path.startsWith('/avatars/') || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
   const h = req.headers.authorization || '';
-  try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET).sub; } catch { throw fail(401, 'unauthorized'); }
+  try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET, { algorithms: ['HS256'] }).sub; } catch { throw fail(401, 'unauthorized'); }
 });
 
 const ADMINER_URL = (process.env.ADMINER_URL || '').replace(/\/+$/, '');
