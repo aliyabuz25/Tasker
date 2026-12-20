@@ -54,7 +54,6 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
     setAiMsg(L.saving);
     try {
       await api("PUT", `/companies/${companyId}/ai`, { provider, base_url: baseUrl, api_key: apiKey || undefined, model });
-      setApiKey("");
       setAiMsg(L.saved);
       loadAi();
     } catch (e: any) {
