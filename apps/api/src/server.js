@@ -266,6 +266,19 @@ app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c =>
   await c.query('delete from members where company_id=$1 and user_id=$2', [req.params.id, req.params.userId]);
   return { ok: true };
 }));
+app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, async c => {
+  const m = await memberOf(c, req.uid, req.params.id);
+  if (!m || m.role !== 'owner') throw fail(403, 'only owner can send test notifications');
+  const target = (await c.query('select p.id, p.full_name, p.phone from members mb join profiles p on p.id=mb.user_id where mb.company_id=$1 and mb.user_id=$2', [req.params.id, req.params.userId])).rows[0];
+  if (!target) throw fail(404, 'member not found');
+  const text = String(req.body?.text || `JARWIS Test Bildirişi · ${target.full_name}`).slice(0, 300);
+  let whatsapp_sent = false;
+  try {
+    await sendWhatsApp(target.phone, text);
+    whatsapp_sent = true;
+  } catch {}
+  return { ok: true, user: target, whatsapp_sent };
+}));
 
 app.post('/projects', async req => tx(req.uid, async c => {
   const { company_id, name, description, branch_id } = req.body || {};

@@ -1254,22 +1254,77 @@ export default function App() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
-                            {co.role === "owner" && m.id !== me.id && (
-                              <button
-                                type="button"
-                                aria-label="Sil"
-                                onClick={async () => {
-                                  try {
-                                    await api("DELETE", `/companies/${co.id}/members/${m.id}`);
-                                    await loadAll(co.id);
-                                  } catch (err) {
-                                    showErr(err);
-                                  }
-                                }}
-                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-rose/30 hover:text-rose-ink"
-                              >
-                                <Trash2 size={14} />
-                              </button>
+                            {co.role === "owner" && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  title="Test bildirişi göndər"
+                                  aria-label="Test bildirişi göndər"
+                                  onClick={async () => {
+                                    const nowIso = new Date().toISOString();
+                                    const subtitle = `Test bildirişi (${m.full_name}) | ${fmtDate(nowIso)}`;
+                                    setActiveAlarm({
+                                      task: {
+                                        id: "test-" + m.id,
+                                        project_id: "",
+                                        title: `Test · ${m.full_name}`,
+                                        description: null,
+                                        status: "todo",
+                                        priority: "normal",
+                                        due_at: nowIso,
+                                        duration_min: 30,
+                                        assignees: [{ user_id: m.id, name: m.full_name }],
+                                      } as ApiTask,
+                                      subtitle,
+                                      phase: "start",
+                                    });
+                                    try {
+                                      const AC = window.AudioContext || (window as any).webkitAudioContext;
+                                      if (AC) {
+                                        const ctx = new AC();
+                                        const t0 = ctx.currentTime;
+                                        [587.33, 880].forEach((freq, i) => {
+                                          const osc = ctx.createOscillator();
+                                          const gain = ctx.createGain();
+                                          osc.type = "sine";
+                                          osc.frequency.setValueAtTime(freq, t0 + i * 0.14);
+                                          gain.gain.setValueAtTime(0.001, t0 + i * 0.14);
+                                          gain.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.14 + 0.03);
+                                          gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.14 + 0.45);
+                                          osc.connect(gain);
+                                          gain.connect(ctx.destination);
+                                          osc.start(t0 + i * 0.14);
+                                          osc.stop(t0 + i * 0.14 + 0.46);
+                                        });
+                                      }
+                                    } catch {}
+                                    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+                                      try { new Notification(`JARWIS · ${m.full_name}`, { body: subtitle }); } catch {}
+                                    }
+                                    await api("POST", `/companies/${co.id}/members/${m.id}/notify-test`, {}).catch(() => {});
+                                  }}
+                                  className="grid h-7 w-7 place-items-center rounded-lg text-ink-3 hover:bg-lilac/40 hover:text-lilac-ink"
+                                >
+                                  <BellRing size={14} />
+                                </button>
+                                {m.id !== me.id && (
+                                  <button
+                                    type="button"
+                                    aria-label="Sil"
+                                    onClick={async () => {
+                                      try {
+                                        await api("DELETE", `/companies/${co.id}/members/${m.id}`);
+                                        await loadAll(co.id);
+                                      } catch (err) {
+                                        showErr(err);
+                                      }
+                                    }}
+                                    className="grid h-7 w-7 place-items-center rounded-lg text-ink-3 hover:bg-rose/30 hover:text-rose-ink"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                           <div className="truncate text-[12px] text-ink-3">{m.role.toUpperCase()} · {brName} · {m.phone}</div>
