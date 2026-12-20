@@ -1421,6 +1421,7 @@ export default function App() {
         onClose={() => setVoiceOpen(false)}
         members={members}
         meId={me.id}
+        lang={lang}
         onCreated={() => { if (co) loadAll(co.id); }}
       />
 

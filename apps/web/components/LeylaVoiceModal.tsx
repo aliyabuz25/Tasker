@@ -19,6 +19,7 @@ type Props = {
   onClose: () => void;
   members: ApiMember[];
   meId: string;
+  lang?: string;
   onCreated: () => void;
 };
 
@@ -40,9 +41,11 @@ function detectMobile() {
   return /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || detectIOS();
 }
 
-export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Props) {
-  const [langIdx, setLangIdx] = useState(0);
+export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = "az", onCreated }: Props) {
+  const initialLangIdx = Math.max(0, LANGS.findIndex((l) => l.code === appLang));
+  const [langIdx, setLangIdx] = useState(initialLangIdx);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("idle");
+  const [micReady, setMicReady] = useState(false);
   const [text, setText] = useState("");
   const [hint, setHint] = useState("Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
   const [err, setErr] = useState("");
@@ -114,29 +117,39 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   }, [stopAnim]);
 
   useEffect(() => {
+    const idx = LANGS.findIndex((l) => l.code === appLang);
+    if (idx >= 0) setLangIdx(idx);
+  }, [appLang]);
+
+  useEffect(() => {
     if (!open) {
       stopAllCapture();
       setErr("");
+      setMicReady(false);
       serverSttRef.current = false;
       return;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        stopAllCapture();
-        onClose();
-      }
-    };
     const onVis = () => {
       if (document.hidden) stopAllCapture();
     };
-    window.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onVis);
+    // Auto-start WebKit speech recognition immediately on desktop when opened via mic button
+    const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+    if (SR && !detectMobile() && !draft && !recRef.current) {
+      const t = window.setTimeout(() => {
+        if (!recRef.current) toggleVoice();
+      }, 30);
+      return () => {
+        window.clearTimeout(t);
+        document.removeEventListener("visibilitychange", onVis);
+        stopAllCapture();
+      };
+    }
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVis);
       stopAllCapture();
     };
-  }, [open, onClose, stopAllCapture]);
+  }, [open, stopAllCapture]);
 
   useEffect(() => {
     if (liveRef.current) liveRef.current.scrollTop = liveRef.current.scrollHeight;
@@ -321,6 +334,16 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       rec.continuous = !isMobile;
       rec.maxAlternatives = 1;
 
+      rec.onstart = () => {
+        if (recRef.current !== rec) return;
+        setMicReady(true);
+      };
+
+      rec.onaudiostart = () => {
+        if (recRef.current !== rec) return;
+        setMicReady(true);
+      };
+
       rec.onresult = (e: any) => {
         if (recRef.current !== rec) return;
         let finalPart = "";
@@ -390,15 +413,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       };
 
       recRef.current = rec;
+      setMicReady(false);
       setVoiceMode("listening");
       setHint("Dinləyirəm…");
-      startAnim(null, false);
       try {
         rec.start();
       } catch {
         recRef.current = null;
         wantListenRef.current = false;
-        stopAnim();
+        setMicReady(false);
         setVoiceMode("idle");
         setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
         return;
@@ -488,32 +511,75 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     >
       <div>
         {!draft ? (
-          <div className="flex flex-col items-center gap-5 pt-1">
-            <button
-              ref={orbRef}
-              type="button"
-              disabled={transcribing}
-              onClick={() => toggleVoice()}
-              aria-label="Səsli dinləmə"
-              className={`grid h-24 w-24 touch-manipulation select-none place-items-center rounded-full text-white transition-all duration-200 disabled:opacity-50 ${
-                listening
-                  ? "bg-lilac-deep ring-8 ring-lilac-deep/15"
-                  : "bg-ink hover:opacity-90 active:scale-95"
-              }`}
-            >
-              {listening ? <Square size={22} /> : <Mic size={26} strokeWidth={2} />}
-            </button>
+          <div className="flex flex-col gap-4">
+            {/* Clean compact voice control bar */}
+            <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-canvas/60 px-3.5 py-3">
+              <button
+                ref={orbRef}
+                type="button"
+                disabled={transcribing}
+                onClick={() => toggleVoice()}
+                aria-label="Səsli dinləmə"
+                className={`relative grid h-12 w-12 shrink-0 touch-manipulation select-none place-items-center rounded-full text-white transition-all duration-150 disabled:opacity-50 ${
+                  listening
+                    ? "bg-rose-deep ring-4 ring-rose-deep/20"
+                    : "bg-ink hover:opacity-90 active:scale-95"
+                }`}
+              >
+                {listening ? <Square size={16} fill="currentColor" /> : <Mic size={20} strokeWidth={2.2} />}
+              </button>
 
-            <div className="w-full">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-semibold text-ink">
+                    {transcribing
+                      ? "Mətnə çevrilir…"
+                      : listening
+                        ? micReady
+                          ? "Dinləyirəm…"
+                          : "Mikrofon açılır…"
+                        : "Səsli əmr"}
+                  </span>
+                  {listening && (
+                    <span className="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+                      <span className="w-[2.5px] h-2 rounded-full bg-rose-deep animate-pulse" />
+                      <span className="w-[2.5px] h-3.5 rounded-full bg-rose-deep animate-pulse [animation-delay:120ms]" />
+                      <span className="w-[2.5px] h-2.5 rounded-full bg-rose-deep animate-pulse [animation-delay:240ms]" />
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[12px] text-ink-3">
+                  {listening ? "Bitirəndə dayandırın və ya davam edin" : "Mikrofona basın və ya aşağıya yazın"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={listening || transcribing}
+                onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
+                className="shrink-0 rounded-xl border border-line-strong bg-white px-2.5 py-1.5 text-[12px] font-bold text-ink hover:bg-canvas disabled:opacity-50"
+              >
+                {LANGS[langIdx].label}
+              </button>
+            </div>
+
+            <div>
               <textarea
                 ref={liveRef}
-                rows={3}
+                rows={4}
+                autoFocus
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={listening ? "Dinləyirəm…" : "Danışın və ya tapşırığı yazın…"}
-                className="w-full resize-none rounded-2xl border border-line bg-canvas/55 px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none transition-colors focus:border-line-strong focus:bg-white placeholder:text-ink-3"
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && text.trim()) {
+                    e.preventDefault();
+                    prepare();
+                  }
+                }}
+                placeholder="Məs: Sabah saat 10:00-da Rəşada kassa yoxlamasını xatırlat…"
+                className="w-full resize-none rounded-2xl border border-line bg-white px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none transition-colors focus:border-line-strong placeholder:text-ink-3"
               />
-              {err && <p className="mt-2 text-center text-[12px] font-semibold text-rose-ink">{err}</p>}
+              {err && <p className="mt-2 text-[12.5px] font-semibold text-rose-ink">{err}</p>}
             </div>
 
             <input
@@ -526,33 +592,35 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
             />
 
             <div className="flex w-full items-center justify-between gap-2 border-t border-line pt-3.5">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={listening || transcribing}
-                  onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-                  className="rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[12px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
-                >
-                  {LANGS[langIdx].label}
-                </button>
-                <button
-                  type="button"
-                  disabled={transcribing || listening}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[12px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
-                >
-                  <Paperclip size={13} />
-                  Səs faylı
-                </button>
-              </div>
               <button
                 type="button"
-                disabled={busy || transcribing || !text.trim()}
-                onClick={prepare}
-                className="rounded-xl bg-ink px-5 py-2 text-[13.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-35"
+                disabled={transcribing || listening}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
               >
-                {busy ? "Hazırlanır…" : "Davam et"}
+                <Paperclip size={14} />
+                Səs faylı
               </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAllCapture();
+                    onClose();
+                  }}
+                  className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
+                >
+                  Ləğv et
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || transcribing || !text.trim()}
+                  onClick={prepare}
+                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-35"
+                >
+                  {busy ? "Hazırlanır…" : "Davam et"}
+                </button>
+              </div>
             </div>
           </div>
         ) : (
