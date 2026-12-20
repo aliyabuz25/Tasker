@@ -8,9 +8,9 @@ services:
     pull_policy: build
     restart: unless-stopped
     ports:
-      - "4320:4320"
+      - "4325:4325"
     environment:
-      PORT: "4320"
+      PORT: "4325"
       NODE_ENV: "production"
       SQLITE_PATH: "/app/data/tasker.sqlite"
       WEB_OUT_DIR: "/app/apps/web/out"
@@ -29,7 +29,7 @@ services:
       - 'traefik.http.routers.tasker.rule=Host(`tasker.octotech.az`)'
       - 'traefik.http.routers.tasker.entrypoints=web,websecure'
       - 'traefik.http.routers.tasker.tls=true'
-      - 'traefik.http.services.tasker.loadbalancer.server.port=4320'
+      - 'traefik.http.services.tasker.loadbalancer.server.port=4325'
 
 networks:
   edge:
