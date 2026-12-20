@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Bell, Briefcase, Calendar, ChevronRight, Clock, ListChecks, Mic, ScanLine, Square, Users } from "lucide-react";
+import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronRight, Clock, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, Users, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
@@ -50,17 +50,24 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const [hint, setHint] = useState("Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [thinkingLabel, setThinkingLabel] = useState("Tapşırıqlar hazırlanır…");
+  const [promptSnapshot, setPromptSnapshot] = useState("");
+  const [aiReply, setAiReply] = useState("");
+  const [proposals, setProposals] = useState<any[]>([]);
   const [draft, setDraft] = useState<any>(null);
   const [step, setStep] = useState<1 | 2>(1);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alerts, setAlerts] = useState<Array<"5m_before" | "at_start" | "at_end">>(["at_start"]);
+  const [alertSound, setAlertSound] = useState<"nudge" | "chime" | "silent">("nudge");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [remindAt, setRemindAt] = useState("");
   const [durationMin, setDurationMin] = useState<number>(30);
-  const [alertOffsetMin, setAlertOffsetMin] = useState<number>(0); // 0 = at time, 5, 15, 30, -1 = off
   const [priority, setPriority] = useState<"normal" | "high" | "urgent">("normal");
   const [subtasksText, setSubtasksText] = useState("");
   const [scanImg, setScanImg] = useState<{ mime: string; data: string; name: string } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const orbRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<HTMLTextAreaElement>(null);
@@ -460,38 +467,121 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     }
   }
 
+  function openEditorFor(card: any) {
+    setDraft(card);
+    setStep(1);
+    setAlertsOpen(false);
+    setTitle(card.proposal.title || text.trim());
+    setNotes(card.proposal.description || "");
+    setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
+    setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
+    setDurationMin(card.proposal.duration_min || 30);
+    setAlerts(["5m_before", "at_start"]);
+    setAlertSound("nudge");
+    setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
+    setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
+  }
+
   async function prepare() {
     if (!text.trim() && !scanImg) return setErr("Əvvəlcə planınızı yazın, danışın və ya şəkil seçin.");
     stopAllCapture();
+    const sentPrompt = text.trim() || "Bu şəkildəki planı tapşırıqlara çevir";
+    setPromptSnapshot(sentPrompt);
+    setAiReply("");
+    setProposals([]);
+    setDraft(null);
     setBusy(true);
     setErr("");
+    setThinkingLabel("Tapşırıqlar hazırlanır…");
+    const phaseTimer = window.setTimeout(() => setThinkingLabel("Vaxt blokları düzülür…"), 1400);
     try {
       const msgs = await api<any[]>("POST", "/messages", {
-        body: text.trim() || "Bu şəkildəki planı tapşırıqlara çevir",
+        body: sentPrompt,
         voice: true,
         ...(scanImg ? { image: { mime: scanImg.mime, data: scanImg.data } } : {}),
       });
-      const card = msgs.find((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
-      if (!card) {
-        setErr(msgs[msgs.length - 1]?.body || "Xatırlatma anlaşılmadı.");
+      const cards = msgs.filter((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
+      const textReply = msgs.find((m) => !m.proposal && m.sender_id === null && m.body)?.body || "";
+      setAiReply(textReply);
+      if (!cards.length) {
+        setErr(textReply || msgs[msgs.length - 1]?.body || "Xatırlatma anlaşılmadı.");
         return;
       }
-      setDraft(card);
-      setStep(1);
-      setTitle(card.proposal.title || text.trim());
-      setNotes(card.proposal.description || "");
-      setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
-      setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
-      setDurationMin(card.proposal.duration_min || 30);
-      setAlertOffsetMin(0);
-      setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
-      setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
+      setProposals(cards);
       setScanImg(null);
     } catch (e: any) {
       setErr(e?.message || "Xəta baş verdi");
     } finally {
+      window.clearTimeout(phaseTimer);
       setBusy(false);
     }
+  }
+
+  async function quickAcceptCard(card: any) {
+    setBusy(true);
+    setErr("");
+    try {
+      const p = card.proposal || {};
+      await api("POST", `/messages/${card.id}/confirm`, {
+        title: p.title || promptSnapshot,
+        description: p.description || undefined,
+        assignee_ids: p.assignee_ids?.length ? p.assignee_ids : [meId],
+        due_at: p.due_at || p.remind_at || null,
+        remind_at: p.remind_at || p.due_at || null,
+        duration_min: p.duration_min || 30,
+        priority: p.priority || "normal",
+        subtasks: Array.isArray(p.subtasks) ? p.subtasks : [],
+      });
+      const remaining = proposals.filter((c) => c.id !== card.id);
+      setProposals(remaining);
+      onCreated();
+      if (!remaining.length) {
+        setText("");
+        setPromptSnapshot("");
+        onClose();
+      }
+    } catch (e: any) {
+      setErr(e?.message || "Saxlama xətası");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptAllProposals() {
+    if (!proposals.length) return;
+    setBusy(true);
+    setErr("");
+    try {
+      for (const card of proposals) {
+        const p = card.proposal || {};
+        await api("POST", `/messages/${card.id}/confirm`, {
+          title: p.title || promptSnapshot,
+          description: p.description || undefined,
+          assignee_ids: p.assignee_ids?.length ? p.assignee_ids : [meId],
+          due_at: p.due_at || p.remind_at || null,
+          remind_at: p.remind_at || p.due_at || null,
+          duration_min: p.duration_min || 30,
+          priority: p.priority || "normal",
+          subtasks: Array.isArray(p.subtasks) ? p.subtasks : [],
+        });
+      }
+      setProposals([]);
+      setText("");
+      setPromptSnapshot("");
+      onCreated();
+      onClose();
+    } catch (e: any) {
+      setErr(e?.message || "Saxlama xətası");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discardCard(card: any) {
+    await api("POST", `/messages/${card.id}/reject`).catch(() => {});
+    const remaining = proposals.filter((c) => c.id !== card.id);
+    setProposals(remaining);
+    if (!remaining.length) setPromptSnapshot("");
   }
 
   async function confirm() {
@@ -501,9 +591,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     try {
       const dueDate = remindAt ? new Date(remindAt + ":00+04:00") : null;
       const due_at = dueDate && !isNaN(dueDate.getTime()) ? dueDate.toISOString() : null;
+      const offsetMin = alerts.includes("5m_before") ? 5 : alerts.includes("at_start") ? 0 : alerts.includes("at_end") ? -durationMin : null;
       const remind_at =
-        dueDate && !isNaN(dueDate.getTime()) && alertOffsetMin >= 0
-          ? new Date(dueDate.getTime() - alertOffsetMin * 60e3).toISOString()
+        dueDate && !isNaN(dueDate.getTime()) && alertSound !== "silent" && offsetMin !== null
+          ? new Date(dueDate.getTime() - offsetMin * 60e3).toISOString()
           : null;
       const subtasks = subtasksText.split("\n").map((s) => s.trim()).filter(Boolean);
       await api("POST", `/messages/${draft.id}/confirm`, {
@@ -516,11 +607,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         priority,
         subtasks,
       });
+      const remaining = proposals.filter((c) => c.id !== draft.id);
+      setProposals(remaining);
       setDraft(null);
-      setText("");
-      setScanImg(null);
+      setAlertsOpen(false);
       onCreated();
-      onClose();
+      if (!remaining.length) {
+        setText("");
+        setPromptSnapshot("");
+        setScanImg(null);
+        onClose();
+      }
     } catch (e: any) {
       setErr(e?.message || "Saxlama xətası");
     } finally {
@@ -529,8 +626,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   }
 
   async function cancelDraft() {
-    if (draft) await api("POST", `/messages/${draft.id}/reject`).catch(() => {});
     setDraft(null);
+    setAlertsOpen(false);
   }
 
   return (
@@ -546,7 +643,115 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       maxWidthClass="max-w-[430px]"
     >
       <div>
-        {!draft ? (
+        {!draft && (busy || proposals.length > 0) ? (
+          /* Structured AI Thinking & Multi-Card Proposal View (Screenshots 1-4) */
+          <div className="flex flex-col gap-3.5">
+            {/* Glowing Prompt Box */}
+            <div className="rounded-2xl border border-rose-deep/55 bg-canvas/80 p-3.5 shadow-[0_0_24px_-8px_rgba(224,70,110,0.35)]">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-ink-3">Sizin planınız</div>
+              <div className="mt-1 text-[14px] font-medium text-ink">{promptSnapshot}</div>
+              {busy && (
+                <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[12.5px] text-ink-2">
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 size={14} className="animate-spin text-rose-deep" />
+                    {thinkingLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      abortRef.current?.abort();
+                      setBusy(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-ink/[0.08] px-2.5 py-1 text-[11.5px] font-semibold text-ink hover:bg-ink/[0.14]"
+                  >
+                    <Square size={10} fill="currentColor" /> Dayandır
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {aiReply && !busy && (
+              <div className="rounded-2xl border border-line bg-canvas/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink-2">
+                {aiReply}
+              </div>
+            )}
+
+            {/* Structured CREATE Proposal Cards */}
+            {!busy && proposals.map((card) => {
+              const p = card.proposal || {};
+              const dur = p.duration_min || 30;
+              const iso = p.due_at || p.remind_at;
+              const startStr = iso ? (() => {
+                const b = new Date(new Date(iso).getTime() + 4 * 3600e3);
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const end = new Date(b.getTime() + dur * 60e3);
+                return `${pad(b.getUTCDate())}.${pad(b.getUTCMonth() + 1)}.${b.getUTCFullYear()}, ${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}–${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())} (${dur} dəq)`;
+              })() : `${dur} dəq`;
+              return (
+                <div key={card.id} className="rounded-2xl border border-rose-deep/40 bg-canvas/75 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-medium text-ink-3 tabular">{startStr}</div>
+                      <div className="mt-0.5 font-display text-[16px] font-bold text-ink">{p.title || promptSnapshot}</div>
+                      {p.repeat && (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-ink-3">
+                          <Repeat size={12} /> {p.repeat.every === "day" ? "Hər gün" : p.repeat.every === "week" ? "Hər həftə" : "Hər ay"} ({p.repeat.count}×)
+                        </div>
+                      )}
+                    </div>
+                    <span className="h-5 w-5 shrink-0 rounded-full border-2 border-rose-deep/70" aria-hidden="true" />
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => quickAcceptCard(card)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-deep py-2 text-[12.5px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <Plus size={14} /> Əlavə et
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openEditorFor(card)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-deep/85 py-2 text-[12.5px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <Pencil size={13} /> Redaktə
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => discardCard(card)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-deep/40 bg-rose/20 py-2 text-[12.5px] font-bold text-rose-ink transition hover:bg-rose/35"
+                    >
+                      <X size={13} /> Ləğv et
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {!busy && proposals.length > 0 && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={acceptAllProposals}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-deep/45 bg-rose/20 px-4 py-2 text-[13px] font-bold text-rose-ink transition hover:bg-rose/35"
+                >
+                  <Check size={15} /> Hamısını təsdiqlə ({proposals.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setProposals([]); setPromptSnapshot(""); }}
+                  className="text-[12.5px] font-semibold text-ink-3 hover:text-ink"
+                >
+                  Yeni əmr
+                </button>
+              </div>
+            )}
+            {err && <p className="text-[12.5px] font-semibold text-rose-ink">{err}</p>}
+          </div>
+        ) : !draft ? (
           <div className="flex flex-col gap-5">
             {/* Structured AI Greeting Header */}
             <div className="flex items-start justify-between gap-2 pt-1">
@@ -899,30 +1104,72 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           {durText} <ChevronRight size={14} />
                         </span>
                       </button>
-                      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-                        <span className="flex items-center gap-2.5 text-[13px] font-semibold text-ink">
-                          <Bell size={16} className="text-rose-deep" /> Alarm / Nudge
+                      <button
+                        type="button"
+                        onClick={() => setAlertsOpen((o) => !o)}
+                        className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
+                      >
+                        <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
+                          <Bell size={16} className="text-rose-deep" /> {alerts.length} Alert
                         </span>
-                        <div className="flex flex-wrap justify-end gap-1">
-                          {[
-                            { v: 0, l: "Vaxtında" },
-                            { v: 5, l: "5d əvvəl" },
-                            { v: 15, l: "15d əvvəl" },
-                            { v: -1, l: "Səssiz" },
-                          ].map((a) => (
-                            <button
-                              key={a.v}
-                              type="button"
-                              onClick={() => setAlertOffsetMin(a.v)}
-                              className={`rounded-full px-2 py-1 text-[11px] font-semibold transition ${
-                                alertOffsetMin === a.v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
-                              }`}
-                            >
-                              {a.l}
-                            </button>
-                          ))}
+                        <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
+                          {alertSound === "nudge" ? "Nudge" : alertSound === "chime" ? "Zəng" : "Səssiz"} <ChevronRight size={14} />
+                        </span>
+                      </button>
+                      {alertsOpen && (
+                        <div className="flex flex-col gap-2 bg-canvas/80 px-4 py-3">
+                          {([
+                            ["5m_before", "5 dəqiqə əvvəl"],
+                            ["at_start", "Tapşırıq başlayanda"],
+                            ["at_end", "Tapşırıq bitəndə"],
+                          ] as const).map(([key, label]) => {
+                            const on = alerts.includes(key);
+                            return (
+                              <div key={key} className="flex items-center justify-between text-[13px]">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAlerts((prev) => (on ? prev.filter((x) => x !== key) : [...prev, key]))
+                                  }
+                                  className={`flex items-center gap-2 font-medium ${on ? "text-ink" : "text-ink-3 line-through"}`}
+                                >
+                                  <span className={`h-2 w-2 rounded-full ${on ? "bg-rose-deep" : "bg-line-strong"}`} />
+                                  {label}
+                                </button>
+                                {on && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setAlerts((prev) => prev.filter((x) => x !== key))}
+                                    aria-label="Sil"
+                                    className="text-ink-3 hover:text-ink"
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <div className="mt-1 flex items-center justify-between border-t border-line pt-2.5 text-[12.5px]">
+                            <span className="flex items-center gap-1.5 font-semibold text-ink-2">
+                              <Volume2 size={14} className="text-rose-deep" /> Səs
+                            </span>
+                            <div className="flex gap-1">
+                              {([["nudge", "Nudge"], ["chime", "Zəng"], ["silent", "Səssiz"]] as const).map(([v, l]) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  onClick={() => setAlertSound(v)}
+                                  className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                                    alertSound === v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                                  }`}
+                                >
+                                  {l}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      )}
                       <div className="flex items-center justify-between px-4 py-2.5">
                         <span className="text-[13px] font-semibold text-ink">Vaciblik</span>
                         <div className="flex gap-1">
