@@ -63,7 +63,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
   return (
     <div className="relative h-full">
       <motion.div layoutScroll className="soft-scroll h-full overflow-y-auto overflow-x-hidden px-0 pb-4 pt-1 sm:px-1 md:px-0 lg:pb-6">
-        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} />
+        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} onOpenChat={onAddTask} />
 
         <LayoutGroup>
           <div className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-3.5 sm:overflow-visible sm:pb-0 xl:grid-cols-4">

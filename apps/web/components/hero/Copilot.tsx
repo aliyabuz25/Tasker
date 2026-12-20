@@ -16,6 +16,7 @@ type Props = {
   members?: ApiMember[];
   meId?: string;
   placeholder?: string;
+  onOpenChat?: () => void;
 };
 
 const toBakuInput = (iso?: string | null) => {
@@ -24,7 +25,7 @@ const toBakuInput = (iso?: string | null) => {
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
 };
 
-export function Copilot({ onDone, members = [], meId = "", placeholder }: Props) {
+export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenChat }: Props) {
   const reduce = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<OrbMode>("idle");
@@ -105,7 +106,13 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         className="relative overflow-hidden rounded-2xl border border-line bg-white"
       >
-        <div className="relative flex flex-row items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-3.5">
+        <div
+          onClick={onOpenChat ? () => onOpenChat() : undefined}
+          role={onOpenChat ? "button" : undefined}
+          tabIndex={onOpenChat ? 0 : undefined}
+          onKeyDown={onOpenChat ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenChat(); } } : undefined}
+          className={`relative flex flex-row items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-3.5 ${onOpenChat ? "cursor-pointer transition hover:bg-canvas/40" : ""}`}
+        >
           {thinking && (
             <div
               className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-lilac/40 to-transparent"
@@ -118,6 +125,19 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
           </div>
 
           <div className="min-w-0 flex-1">
+            {onOpenChat ? (
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink-3">
+                  {placeholder || "Kimə, nə, nə vaxt…"}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink text-white"
+                >
+                  <CornerDownLeft size={14} />
+                </span>
+              </div>
+            ) : (
             <form onSubmit={submit} className="flex items-center gap-2">
               <input
                 value={prompt}
@@ -134,6 +154,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
                 <CornerDownLeft size={14} />
               </button>
             </form>
+            )}
 
             {thinking && <p className="mt-1 text-[11.5px] font-medium text-ink-3">Hazırlanır…</p>}
             {err && !pending && <p className="mt-1.5 text-[12.5px] font-semibold text-rose-ink">{err}</p>}
