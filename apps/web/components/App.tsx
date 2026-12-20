@@ -118,6 +118,7 @@ export default function App() {
   const [members, setMembers] = useState<ApiMember[]>([]);
   const [tasks, setTasks] = useState<ApiTask[]>([]);
   const [toastErr, setToastErr] = useState("");
+  const [notifPerm, setNotifPerm] = useState<string>("granted");
   const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end" } | null>(null);
   const alertedRef = useRef<Set<string>>(new Set());
 
@@ -251,8 +252,11 @@ export default function App() {
 
   useEffect(() => {
     if (!me || typeof window === "undefined") return;
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
+    if ("Notification" in window) {
+      setNotifPerm(Notification.permission);
+      if (Notification.permission === "default") {
+        Notification.requestPermission().then(setNotifPerm).catch(() => {});
+      }
     }
     const token = getToken();
     if (!token) return;
@@ -1403,6 +1407,26 @@ export default function App() {
         </div>
       </main>
 
+      {notifPerm === "default" && (
+        <div className="fixed bottom-20 left-1/2 z-[64] flex w-[min(92vw,420px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-line-strong bg-sheet/95 px-4 py-3 shadow-xl backdrop-blur-xl md:bottom-5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BellRing size={18} className="shrink-0 text-rose-deep" />
+            <span className="truncate text-[13px] font-semibold text-ink">Canlı bildirişlər üçün icazə verin</span>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              if ("Notification" in window) {
+                const res = await Notification.requestPermission().catch(() => "denied");
+                setNotifPerm(res);
+              }
+            }}
+            className="shrink-0 rounded-xl bg-rose-deep px-3.5 py-1.5 text-[12.5px] font-bold text-white transition hover:opacity-90"
+          >
+            İcazə ver
+          </button>
+        </div>
+      )}
       {activeAlarm && (
         <div className="fixed left-1/2 top-4 z-[65] flex w-[min(94vw,430px)] -translate-x-1/2 items-center gap-3.5 rounded-[24px] border border-white/15 bg-[#1e1d26]/92 px-4 py-3.5 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
           {/* Structured Coral Check-Circle App Icon */}
