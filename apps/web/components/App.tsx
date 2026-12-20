@@ -1,7 +1,9 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarRange,
   Check,
   Download,
@@ -444,115 +446,197 @@ export default function App() {
     );
   }
 
-  // Login / First-run Admin Setup screen (AAA Quality)
+  // Cardless Full-Screen Login / First-run Admin Setup screen
   if (!me) {
     const authL = tMemory(lang);
+    const stepKey = needsSetup ? "setup" : otpSent ? "otp" : "phone";
     return (
-      <div className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas p-4">
+      <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-lilac/55 blur-3xl" />
-          <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-sky/45 blur-3xl" />
+          <div className="absolute -left-24 -top-24 h-[460px] w-[460px] rounded-full bg-lilac/55 blur-3xl" />
+          <div className="absolute -right-24 bottom-0 h-[420px] w-[420px] rounded-full bg-sky/45 blur-3xl" />
+          <div className="absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-peach/30 blur-3xl" />
         </div>
-        <div className="clay relative z-10 w-full max-w-[420px] rounded-[30px] border border-line-strong bg-sheet p-7">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <div>
-              <h1 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink">JARWIS</h1>
-              <p className="text-[12.5px] text-ink-3">
-                {needsSetup ? "İlk Admin / Sistem Kurulumu" : "Komanda tapşırıqları və xatırlatmalar"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <LanguageFab lang={lang} onChange={changeLang} placement="inline" />
-              <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={authL.lightMode} darkLabel={authL.darkMode} />
-            </div>
-          </div>
 
-          {needsSetup ? (
-            <form onSubmit={setupAdmin} className="flex flex-col gap-3.5">
-              <div className="flex items-center gap-2 rounded-2xl border border-lilac-deep/30 bg-lilac/30 px-3.5 py-2.5 text-[12.5px] font-medium text-lilac-ink">
-                <ShieldCheck size={16} className="shrink-0" />
-                <span>Birdəfəlik qeydiyyat. Admin yaradıldıqdan sonra bu ekran qalıcı olaraq bağlanır.</span>
-              </div>
-              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Şirkət adı
-                <input
-                  required
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="Məs: Valizada Group"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                {authL.fullName}
-                <input
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Ali Valizada"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Telefon
-                <input
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+994501112233"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
-              <button type="submit" className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
-                <ShieldCheck size={16} />
-                Admin kimi qeydiyyatdan keç
-              </button>
-            </form>
-          ) : !otpSent ? (
-            <form onSubmit={requestOtp} className="flex flex-col gap-3.5">
-              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Telefon nömrəsi
-                <input
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+994501112233"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
-              <button type="submit" className="mt-1 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
-                Kod göndər
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={verifyOtp} className="flex flex-col gap-3.5">
-              <button
-                type="button"
-                onClick={() => { setOtpSent(false); setOtpCode(""); setAuthErr(""); }}
-                className="inline-flex w-fit items-center gap-1.5 text-[12.5px] font-semibold text-ink-3 hover:text-ink"
-              >
-                <ArrowLeft size={14} /> Nömrəni dəyiş ({phone})
-              </button>
-              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                6 rəqəmli kod
-                <input
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="123456"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[16px] font-bold tracking-[0.2em] text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
-              <button type="submit" className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
-                <Check size={16} />
-                Daxil ol
-              </button>
-            </form>
-          )}
-        </div>
+        {/* Full-width top bar */}
+        <header className="relative z-10 flex w-full items-center justify-between px-6 py-5 sm:px-10 sm:py-7">
+          <span className="font-display text-[22px] font-bold tracking-[-0.03em] text-ink">JARWIS</span>
+          <div className="flex items-center gap-2.5">
+            <LanguageFab lang={lang} onChange={changeLang} placement="inline" alwaysVisible />
+            <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={authL.lightMode} darkLabel={authL.darkMode} />
+          </div>
+        </header>
+
+        {/* Centered cardless flow */}
+        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 pb-16 sm:px-10">
+          <div className="w-full max-w-[440px]">
+            <AnimatePresence mode="wait" initial={false}>
+              {stepKey === "setup" && (
+                <motion.form
+                  key="setup"
+                  onSubmit={setupAdmin}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -24 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-col gap-6"
+                >
+                  <div>
+                    <div className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-lilac-deep">
+                      <ShieldCheck size={14} /> Birdəfəlik quraşdırma
+                    </div>
+                    <h1 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px]">
+                      İlk Admin hesabı
+                    </h1>
+                    <p className="mt-2 text-[14.5px] text-ink-2">
+                      Sistemdə yalnız bir dəfə qurulur. Admin yaradıldıqdan sonra bu səhifə qalıcı bağlanır.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-5">
+                    <label className="block">
+                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">Şirkət adı</span>
+                      <input
+                        required
+                        autoFocus
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        placeholder="Valizada Group"
+                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">{authL.fullName}</span>
+                      <input
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Ali Valizada"
+                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">Telefon</span>
+                      <input
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+994501112233"
+                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium tabular text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                      />
+                    </label>
+                  </div>
+
+                  {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+
+                  <button
+                    type="submit"
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
+                  >
+                    <span>Admin kimi başla</span>
+                    <ArrowRight size={17} />
+                  </button>
+                </motion.form>
+              )}
+
+              {stepKey === "phone" && (
+                <motion.form
+                  key="phone"
+                  onSubmit={requestOtp}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -24 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-col gap-6"
+                >
+                  <div>
+                    <h1 className="font-display text-[36px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[46px]">
+                      Xoş gəldiniz
+                    </h1>
+                    <p className="mt-2.5 text-[15px] text-ink-2">
+                      Davam etmək üçün telefon nömrənizi daxil edin.
+                    </p>
+                  </div>
+
+                  <label className="block">
+                    <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">Telefon nömrəsi</span>
+                    <input
+                      required
+                      autoFocus
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+994501112233"
+                      className="mt-1.5 w-full border-0 border-b-2 border-line-strong bg-transparent py-3 text-[24px] font-medium tabular tracking-tight text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/45"
+                    />
+                  </label>
+
+                  {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+
+                  <button
+                    type="submit"
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
+                  >
+                    <span>Kod göndər</span>
+                    <ArrowRight size={17} />
+                  </button>
+                </motion.form>
+              )}
+
+              {stepKey === "otp" && (
+                <motion.form
+                  key="otp"
+                  onSubmit={verifyOtp}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -24 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-col gap-6"
+                >
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => { setOtpSent(false); setOtpCode(""); setAuthErr(""); }}
+                      className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-3 transition hover:text-ink"
+                    >
+                      <ArrowLeft size={15} /> Nömrəni dəyiş · {phone}
+                    </button>
+                    <h1 className="font-display text-[36px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[44px]">
+                      Təsdiq kodu
+                    </h1>
+                    <p className="mt-2 text-[15px] text-ink-2">
+                      Göndərilən 6 rəqəmli kodu daxil edin.
+                    </p>
+                  </div>
+
+                  <label className="block">
+                    <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">6 rəqəmli kod</span>
+                    <input
+                      required
+                      autoFocus
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="••••••"
+                      className="mt-1.5 w-full border-0 border-b-2 border-line-strong bg-transparent py-3 text-[32px] font-bold tabular tracking-[0.35em] text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/35"
+                    />
+                  </label>
+
+                  {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
+
+                  <button
+                    type="submit"
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
+                  >
+                    <Check size={17} />
+                    <span>Daxil ol</span>
+                  </button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </div>
+        </main>
       </div>
     );
   }

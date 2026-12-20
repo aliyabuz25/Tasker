@@ -68,9 +68,10 @@ type Props = {
   lang: LangCode;
   onChange: (code: LangCode) => void;
   placement?: "floating" | "inline";
+  alwaysVisible?: boolean;
 };
 
-export function LanguageFab({ lang, onChange, placement = "floating" }: Props) {
+export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisible = false }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -99,7 +100,9 @@ export function LanguageFab({ lang, onChange, placement = "floating" }: Props) {
       className={
         isFloating
           ? "fixed right-5 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+68px)] z-40 hidden md:block"
-          : "relative md:hidden"
+          : alwaysVisible
+            ? "relative"
+            : "relative md:hidden"
       }
     >
       <AnimatePresence>
