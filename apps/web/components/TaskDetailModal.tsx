@@ -1,0 +1,370 @@
+"use client";
+
+import { Check, History, Plus, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { SelectMenu } from "@/components/ui/SelectMenu";
+import { api, type ApiMember, type ApiTask } from "@/lib/api";
+
+type Props = {
+  task: ApiTask | null;
+  members: ApiMember[];
+  canManageAssignees: boolean;
+  onClose: () => void;
+  onChanged: () => Promise<void> | void;
+};
+
+type Subtask = { id: string; title: string; status: string; due_at: string | null };
+type TaskEvent = { id: number; type: string; data: any; created_at: string; actor: string | null };
+
+const EVENT_LABEL: Record<string, string> = {
+  created: "Yaradıldı",
+  updated: "Yeniləndi",
+  status_changed: "Status dəyişdi",
+  assigned: "Təyin edildi",
+  unassigned: "Çıxarıldı",
+  handed_off: "Ötürüldü",
+  subtask_added: "Alt addım əlavə edildi",
+  due_changed: "Vaxt dəyişdi",
+  reminder_set: "Xatırlatma quruldu",
+};
+
+const toBakuInput = (iso?: string | null) => {
+  if (!iso) return "";
+  const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
+};
+
+export function TaskDetailModal({ task, members, canManageAssignees, onClose, onChanged }: Props) {
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<ApiTask["status"]>("todo");
+  const [priority, setPriority] = useState<ApiTask["priority"]>("normal");
+  const [due, setDue] = useState("");
+  const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
+  const [subtasks, setSubtasks] = useState<Subtask[]>([]);
+  const [newSub, setNewSub] = useState("");
+  const [events, setEvents] = useState<TaskEvent[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const loadDetail = useCallback(async (id: string) => {
+    try {
+      const [detail, evs] = await Promise.all([
+        api<any>("GET", `/tasks/${id}`),
+        api<TaskEvent[]>("GET", `/tasks/${id}/events`).catch(() => []),
+      ]);
+      setSubtasks(Array.isArray(detail.subtasks) ? detail.subtasks : []);
+      const active = (detail.assignees || [])
+        .filter((a: any) => a.state === "active")
+        .map((a: any) => a.user_id);
+      setAssignedIds(new Set(active));
+      setEvents(Array.isArray(evs) ? evs : []);
+    } catch (e: any) {
+      setErr(e?.message || "Məlumat yüklənmədi");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!task) return;
+    setTitle(task.title);
+    setStatus(task.status);
+    setPriority(task.priority);
+    setDue(toBakuInput(task.due_at));
+    setAssignedIds(new Set(task.assignees.map((a) => a.user_id)));
+    setSubtasks([]);
+    setEvents([]);
+    setNewSub("");
+    setShowHistory(false);
+    setErr("");
+    loadDetail(task.id);
+  }, [task, loadDetail]);
+
+  useEffect(() => {
+    if (!task) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [task, onClose]);
+
+  if (!task) return null;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!task || !title.trim()) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await api("PATCH", `/tasks/${task.id}`, {
+        title: title.trim(),
+        status,
+        priority,
+        due_at: due ? new Date(due + ":00+04:00").toISOString() : null,
+      });
+      await onChanged();
+      onClose();
+    } catch (e: any) {
+      setErr(e?.message || "Yadda saxlamaq olmadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleAssignee(uid: string) {
+    if (!task || !canManageAssignees) return;
+    setErr("");
+    const has = assignedIds.has(uid);
+    try {
+      if (has) await api("DELETE", `/tasks/${task.id}/assign/${uid}`);
+      else await api("POST", `/tasks/${task.id}/assign`, { user_id: uid });
+      const next = new Set(assignedIds);
+      if (has) next.delete(uid);
+      else next.add(uid);
+      setAssignedIds(next);
+      await onChanged();
+      loadDetail(task.id);
+    } catch (e: any) {
+      setErr(e?.message || "Dəyişmək olmadı");
+    }
+  }
+
+  async function addSubtask() {
+    if (!task || !newSub.trim()) return;
+    setErr("");
+    try {
+      await api("POST", "/tasks", {
+        project_id: task.project_id,
+        parent_task_id: task.id,
+        title: newSub.trim(),
+        due_at: task.due_at,
+        assignees: [...assignedIds],
+      });
+      setNewSub("");
+      await loadDetail(task.id);
+      await onChanged();
+    } catch (e: any) {
+      setErr(e?.message || "Alt addım əlavə edilmədi");
+    }
+  }
+
+  async function toggleSubtask(s: Subtask) {
+    if (!task) return;
+    const nextStatus = s.status === "done" ? "todo" : "done";
+    try {
+      await api("PATCH", `/tasks/${s.id}`, { status: nextStatus });
+      setSubtasks((prev) => prev.map((x) => (x.id === s.id ? { ...x, status: nextStatus } : x)));
+      await onChanged();
+    } catch (e: any) {
+      setErr(e?.message || "Yenilənmədi");
+    }
+  }
+
+  async function deleteTask() {
+    if (!task) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await api("PATCH", `/tasks/${task.id}`, { status: "cancelled" });
+      await onChanged();
+      onClose();
+    } catch (e: any) {
+      setErr(e?.message || "Silinmədi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const subDone = subtasks.filter((s) => s.status === "done").length;
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        onSubmit={save}
+        className="modal-card-3d clay max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-[18px] font-bold text-ink">Tapşırığı redaktə et</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Bağla"
+            className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:bg-line hover:text-ink"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3.5">
+          <input
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
+          />
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <SelectMenu
+              value={status}
+              onChange={(v) => setStatus(v as ApiTask["status"])}
+              options={[
+                { value: "todo", label: "Gözləyir" },
+                { value: "in_progress", label: "İcrada" },
+                { value: "review", label: "Yoxlamada" },
+                { value: "done", label: "Bitib" },
+              ]}
+            />
+            <SelectMenu
+              value={priority}
+              onChange={(v) => setPriority(v as ApiTask["priority"])}
+              options={[
+                { value: "low", label: "Aşağı" },
+                { value: "normal", label: "Normal" },
+                { value: "high", label: "Vacib" },
+                { value: "urgent", label: "Təcili" },
+              ]}
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="datetime-local"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+            />
+            {due && (
+              <button
+                type="button"
+                onClick={() => setDue("")}
+                className="rounded-xl border border-line bg-canvas px-3 py-2 text-[12px] font-semibold text-ink-2 hover:text-ink"
+              >
+                Təmizlə
+              </button>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">İcraçılar</div>
+            <div className="flex flex-wrap gap-1.5">
+              {members.map((m) => {
+                const on = assignedIds.has(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!canManageAssignees}
+                    onClick={() => toggleAssignee(m.id)}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${
+                      on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
+                    } ${!canManageAssignees ? "cursor-default opacity-80" : ""}`}
+                  >
+                    {m.full_name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-canvas/55 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Alt addımlar</span>
+              {subtasks.length > 0 && (
+                <span className="text-[11.5px] font-semibold text-ink-2 tabular">
+                  {subDone}/{subtasks.length}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {subtasks.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => toggleSubtask(s)}
+                  className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-left text-[13px] transition hover:bg-white/80"
+                >
+                  <span
+                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
+                      s.status === "done" ? "border-mint-deep bg-mint-deep text-white" : "border-line-strong bg-white"
+                    }`}
+                  >
+                    {s.status === "done" && <Check size={11} strokeWidth={3} />}
+                  </span>
+                  <span className={s.status === "done" ? "text-ink-3 line-through" : "font-medium text-ink"}>{s.title}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={newSub}
+                onChange={(e) => setNewSub(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSubtask();
+                  }
+                }}
+                placeholder="Yeni alt addım…"
+                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-1.5 text-[13px] outline-none focus:border-lilac-deep"
+              />
+              <button
+                type="button"
+                onClick={addSubtask}
+                disabled={!newSub.trim()}
+                className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-3 py-1.5 text-[12.5px] font-semibold text-ink disabled:opacity-45"
+              >
+                <Plus size={13} /> Əlavə et
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowHistory((s) => !s)}
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-3 hover:text-ink"
+            >
+              <History size={14} /> Tarixçə ({events.length})
+            </button>
+            {showHistory && (
+              <div className="mt-2 max-h-36 overflow-auto rounded-xl border border-line bg-white p-2.5 text-[12px] text-ink-2">
+                {events.map((ev) => (
+                  <div key={ev.id} className="flex items-center justify-between gap-2 border-b border-line/60 py-1 last:border-0">
+                    <span>
+                      <b>{EVENT_LABEL[ev.type] || ev.type}</b>
+                      {ev.actor ? ` · ${ev.actor}` : ""}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-ink-3 tabular">
+                      {new Date(ev.created_at).toLocaleString("az-AZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}
+                    </span>
+                  </div>
+                ))}
+                {!events.length && <div className="text-ink-3">Hələ tarixçə yoxdur.</div>}
+              </div>
+            )}
+          </div>
+
+          {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
+
+          <div className="mt-1 flex items-center gap-2 border-t border-line pt-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={deleteTask}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose bg-rose/30 px-3.5 py-2 text-[13px] font-semibold text-rose-ink disabled:opacity-50"
+            >
+              <Trash2 size={14} /> Sil
+            </button>
+            <span className="flex-1" />
+            <button type="button" onClick={onClose} className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2">
+              Bağla
+            </button>
+            <button type="submit" disabled={busy} className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">
+              {busy ? "Saxlanır…" : "Yadda saxla"}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

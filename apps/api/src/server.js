@@ -291,6 +291,17 @@ app.post('/tasks/:id/assign', async req => tx(req.uid, async c => {
   return { ok: true };
 }));
 
+app.delete('/tasks/:id/assign/:userId', async req => tx(req.uid, async c => {
+  const co = await taskCompany(c, req.uid, req.params.id);
+  const m = await memberOf(c, req.uid, co);
+  if (!m || m.role === 'employee') throw fail(403, 'owner or manager only');
+  const r = await c.query("update task_assignees set state='removed', ended_at=$3 where task_id=$1 and user_id=$2 and state='active'", [req.params.id, req.params.userId, nowIso()]);
+  if (r.rowCount) {
+    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'unassigned',$3)", [req.params.id, req.uid, { user_id: req.params.userId }]);
+  }
+  return { ok: true };
+}));
+
 // An assignee hands the task to someone else; history keeps both
 app.post('/tasks/:id/handoff', async req => tx(req.uid, async c => {
   const co = await taskCompany(c, req.uid, req.params.id);

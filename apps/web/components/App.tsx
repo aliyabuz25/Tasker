@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
+import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark, Mascot } from "@/components/ui/Brand";
 import { SelectMenu } from "@/components/ui/SelectMenu";
@@ -116,10 +117,6 @@ export default function App() {
 
   // Edit / Delete task modal
   const [editTask, setEditTask] = useState<ApiTask | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editStatus, setEditStatus] = useState<ApiTask["status"]>("todo");
-  const [editPriority, setEditPriority] = useState<ApiTask["priority"]>("normal");
-  const [editDue, setEditDue] = useState("");
 
   // Profile edit + PFP pack modal
   const [profileOpen, setProfileOpen] = useState(false);
@@ -648,12 +645,7 @@ export default function App() {
                 onDropTask={handleKanboDrop}
                 onSelectTask={(id) => {
                   const found = tasks.find((x) => x.id === id);
-                  if (!found) return;
-                  setEditTask(found);
-                  setEditTitle(found.title);
-                  setEditStatus(found.status);
-                  setEditPriority(found.priority);
-                  setEditDue(found.due_at ? new Date(new Date(found.due_at).getTime() + 4 * 3600e3).toISOString().slice(0, 16) : "");
+                  if (found) setEditTask(found);
                 }}
                 members={members}
                 meId={me.id}
@@ -671,35 +663,50 @@ export default function App() {
               <div className="mx-auto flex max-w-[920px] flex-col gap-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div className="clay rounded-[22px] bg-ink p-4 text-white">
-                    <div className="text-[12px] text-white/65">Açıq tapşırıq</div>
+                    <div className="text-[12px] text-white/65">{L.openTasks}</div>
                     <div className="mt-1 font-display text-[28px] font-bold tabular">{openCount}</div>
                   </div>
                   <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">Tamamlandı</div>
+                    <div className="text-[12px] text-ink-3">{L.done}</div>
                     <div className="mt-1 font-display text-[28px] font-bold text-mint-ink tabular">{doneCount}</div>
                   </div>
                   <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">Gecikir</div>
+                    <div className="text-[12px] text-ink-3">{L.late}</div>
                     <div className="mt-1 font-display text-[28px] font-bold text-rose-ink tabular">{lateCount}</div>
                   </div>
                 </div>
 
                 <div className="clay rounded-[24px] bg-white p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-display text-[16px] font-bold text-ink">Planlaşdırılmış tapşırıqlar</h3>
-                    <span className="text-[12px] font-semibold text-ink-3">{filteredTasks.length} tapşırıq</span>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-[16px] font-bold text-ink">{L.day}</h3>
+                    <button
+                      type="button"
+                      onClick={() => setVoiceOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+                    >
+                      <Mic size={14} /> {L.voiceTitle}
+                    </button>
                   </div>
                   <div className="flex flex-col gap-2">
                     {filteredTasks.map((t) => {
                       const isLate = Boolean(t.due_at && t.status !== "done" && new Date(t.due_at) < new Date());
                       return (
-                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas/60 px-4 py-3">
+                        <div
+                          key={t.id}
+                          onClick={(e) => {
+                            if ((e.target as HTMLElement).closest("button")) return;
+                            setEditTask(t);
+                          }}
+                          className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas/60 px-4 py-3 transition hover:border-line-strong hover:bg-canvas"
+                        >
                           <div className="min-w-0 flex-1">
                             <div className={`font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
                               <span className={isLate ? "font-semibold text-rose-ink" : ""}>{fmtDate(t.due_at)}</span>
+                              {t.duration_min ? <span>· {t.duration_min} dəq</span> : null}
+                              {t.sub_total ? <span className="font-semibold text-lilac-ink">· {t.sub_done}/{t.sub_total}</span> : null}
                               <span>·</span>
-                              <span>{t.assignees.map((a) => a.name).join(", ") || "Təyin edilməyib"}</span>
+                              <span>{t.assignees.map((a) => a.name).join(", ") || "—"}</span>
                             </div>
                           </div>
                           <button
@@ -714,7 +721,7 @@ export default function App() {
                         </div>
                       );
                     })}
-                    {!filteredTasks.length && <div className="py-8 text-center text-[13.5px] text-ink-3">Hələ tapşırıq yoxdur.</div>}
+                    {!filteredTasks.length && <div className="py-8 text-center text-[13.5px] text-ink-3">—</div>}
                   </div>
                 </div>
               </div>
@@ -724,19 +731,19 @@ export default function App() {
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                   <div className="clay rounded-[22px] bg-ink p-4 text-white">
-                    <div className="text-[12px] text-white/65">Komanda üzvləri</div>
+                    <div className="text-[12px] text-white/65">{L.team}</div>
                     <div className="mt-1 font-display text-[30px] font-bold tabular">{members.length}</div>
                   </div>
                   <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">Filiallar</div>
+                    <div className="text-[12px] text-ink-3">{L.branches}</div>
                     <div className="mt-1 font-display text-[30px] font-bold tabular">{branches.length}</div>
                   </div>
                   <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">Açıq tapşırıq</div>
+                    <div className="text-[12px] text-ink-3">{L.openTasks}</div>
                     <div className="mt-1 font-display text-[30px] font-bold text-lilac-ink tabular">{openCount}</div>
                   </div>
                   <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">Gecikən</div>
+                    <div className="text-[12px] text-ink-3">{L.late}</div>
                     <div className="mt-1 font-display text-[30px] font-bold text-rose-ink tabular">{lateCount}</div>
                   </div>
                 </div>
@@ -747,14 +754,14 @@ export default function App() {
                     onClick={() => setAddMode("member")}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13.5px] font-semibold text-white"
                   >
-                    <UserPlus size={15} /> İşçi əlavə et
+                    <UserPlus size={15} /> {L.addMember}
                   </button>
                   <button
                     type="button"
                     onClick={() => setAddMode("branch")}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink"
                   >
-                    <Plus size={15} /> Filial əlavə et
+                    <Plus size={15} /> {L.addBranch}
                   </button>
                 </div>
 
@@ -893,82 +900,15 @@ export default function App() {
         </div>
       )}
       {/* Quick Add Member / Branch Modal */}
-      {editTask && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setEditTask(null)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api("PATCH", `/tasks/${editTask.id}`, {
-                title: editTitle.trim() || editTask.title,
-                status: editStatus,
-                priority: editPriority,
-                due_at: editDue ? new Date(editDue + ":00+04:00").toISOString() : null,
-              });
-              setEditTask(null);
-              if (co) await loadAll(co.id);
-            }}
-            className="modal-card-3d clay w-full max-w-[420px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
-          >
-            <h3 className="font-display text-[18px] font-bold text-ink">Tapşırığı redaktə et</h3>
-            <div className="mt-3.5 flex flex-col gap-3">
-              <input
-                required
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
-              />
-              <div className="grid grid-cols-2 gap-2.5">
-                <SelectMenu
-                  value={editStatus}
-                  onChange={(v) => setEditStatus(v as any)}
-                  options={[
-                    { value: "todo", label: "Gözləyir" },
-                    { value: "in_progress", label: "İcrada" },
-                    { value: "review", label: "Yoxlamada" },
-                    { value: "done", label: "Bitib" },
-                  ]}
-                />
-                <SelectMenu
-                  value={editPriority}
-                  onChange={(v) => setEditPriority(v as any)}
-                  options={[
-                    { value: "low", label: "Aşağı" },
-                    { value: "normal", label: "Normal" },
-                    { value: "high", label: "Vacib" },
-                    { value: "urgent", label: "Təcili" },
-                  ]}
-                />
-              </div>
-              <input
-                type="datetime-local"
-                value={editDue}
-                onChange={(e) => setEditDue(e.target.value)}
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[13.5px]"
-              />
-              <div className="mt-2 flex items-center gap-2 border-t border-line pt-3">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await api("PATCH", `/tasks/${editTask.id}`, { status: "cancelled" });
-                    setEditTask(null);
-                    if (co) await loadAll(co.id);
-                  }}
-                  className="rounded-xl border border-rose bg-rose/30 px-3.5 py-2 text-[13px] font-semibold text-rose-ink"
-                >
-                  Sil
-                </button>
-                <span className="flex-1" />
-                <button type="button" onClick={() => setEditTask(null)} className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2">
-                  Bağla
-                </button>
-                <button type="submit" className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
-                  Yadda saxla
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+      <TaskDetailModal
+        task={editTask}
+        members={members}
+        canManageAssignees={co.role !== "employee"}
+        onClose={() => setEditTask(null)}
+        onChanged={async () => {
+          if (co) await loadAll(co.id);
+        }}
+      />
       {addMode && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
           <form onSubmit={submitQuickAdd} className="modal-card-3d clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
