@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  BellRing,
   CalendarRange,
   Check,
   Download,
@@ -116,6 +117,8 @@ export default function App() {
   const [members, setMembers] = useState<ApiMember[]>([]);
   const [tasks, setTasks] = useState<ApiTask[]>([]);
   const [toastErr, setToastErr] = useState("");
+  const [activeAlarm, setActiveAlarm] = useState<ApiTask | null>(null);
+  const alertedRef = useRef<Set<string>>(new Set());
 
   const [view, setView] = useState<ViewId>("board");
   const [branchFilter, setBranchFilter] = useState<string | null>(null);
@@ -251,6 +254,58 @@ export default function App() {
       Notification.requestPermission().catch(() => {});
     }
   }, [me]);
+
+  // Live Alarm & Nudge Engine (chime + native Notification + Snooze banner)
+  useEffect(() => {
+    if (!me || !tasks.length) return;
+    const playChime = () => {
+      try {
+        const AC = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.46);
+        });
+      } catch {}
+    };
+    const checkAlarms = () => {
+      const now = Date.now();
+      for (const t of tasks) {
+        if (!t.due_at || t.status === "done" || t.status === "cancelled") continue;
+        const due = new Date(t.due_at).getTime();
+        const diff = due - now;
+        const key = `${t.id}:${t.due_at}`;
+        if (diff <= 30_000 && diff >= -60_000 && !alertedRef.current.has(key)) {
+          alertedRef.current.add(key);
+          setActiveAlarm(t);
+          playChime();
+          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification(`JARWIS · ${t.title}`, {
+                body: `Vaxt çatdı (${fmtDate(t.due_at)})`,
+                tag: key,
+              });
+            } catch {}
+          }
+          break;
+        }
+      }
+    };
+    checkAlarms();
+    const id = window.setInterval(checkAlarms, 15_000);
+    return () => window.clearInterval(id);
+  }, [me, tasks]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1218,6 +1273,47 @@ export default function App() {
         </div>
       </main>
 
+      {activeAlarm && (
+        <div className="clay fixed left-1/2 top-4 z-[65] flex w-[min(92vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-rose-deep/40 bg-sheet px-4 py-3 shadow-2xl">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-deep text-white animate-pulse">
+            <BellRing size={17} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13.5px] font-bold text-ink">{activeAlarm.title}</div>
+            <div className="text-[11.5px] text-ink-3">{fmtDate(activeAlarm.due_at)}</div>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              const snoozed = new Date(Date.now() + 10 * 60e3).toISOString();
+              await api("PATCH", `/tasks/${activeAlarm.id}`, { due_at: snoozed }).catch(() => {});
+              setActiveAlarm(null);
+              if (co) await loadAll(co.id);
+            }}
+            className="shrink-0 rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[11.5px] font-semibold text-ink hover:bg-line"
+          >
+            +10d
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await advanceTask(activeAlarm, "done");
+              setActiveAlarm(null);
+            }}
+            className="shrink-0 rounded-xl bg-rose-deep px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:opacity-90"
+          >
+            {L.complete}
+          </button>
+          <button
+            type="button"
+            aria-label={L.close}
+            onClick={() => setActiveAlarm(null)}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {toastErr && (
         <div className="fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-2xl border border-rose bg-rose px-4 py-2.5 text-[13px] font-semibold text-rose-ink shadow-lg">
           {toastErr}

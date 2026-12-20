@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Briefcase, Calendar, ChevronRight, Clock, Mic, Paperclip, Square, Users } from "lucide-react";
+import { ArrowUp, Bell, Briefcase, Calendar, ChevronRight, Clock, ListChecks, Mic, ScanLine, Square, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
@@ -57,12 +57,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [remindAt, setRemindAt] = useState("");
   const [durationMin, setDurationMin] = useState<number>(30);
+  const [alertOffsetMin, setAlertOffsetMin] = useState<number>(0); // 0 = at time, 5, 15, 30, -1 = off
   const [priority, setPriority] = useState<"normal" | "high" | "urgent">("normal");
   const [subtasksText, setSubtasksText] = useState("");
+  const [scanImg, setScanImg] = useState<{ mime: string; data: string; name: string } | null>(null);
 
   const orbRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<any>(null);
   const mediaRef = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; timer?: number }>({});
   const rafRef = useRef(0);
@@ -438,13 +441,36 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
   };
 
+  async function handleScanImage(file: File | undefined) {
+    if (!file) return;
+    setErr("");
+    try {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
+        fr.onerror = () => reject(new Error("Şəkil oxunmadı"));
+        fr.readAsDataURL(file);
+      });
+      setScanImg({ mime: file.type || "image/jpeg", data: b64, name: file.name || "scan.jpg" });
+      if (!text.trim()) setText("Bu şəkildəki planı tapşırıqlara çevir");
+    } catch (e: any) {
+      setErr(e?.message || "Şəkil yüklənmədi");
+    } finally {
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  }
+
   async function prepare() {
-    if (!text.trim()) return setErr("Əvvəlcə danışın və ya mətn yazın.");
+    if (!text.trim() && !scanImg) return setErr("Əvvəlcə planınızı yazın, danışın və ya şəkil seçin.");
     stopAllCapture();
     setBusy(true);
     setErr("");
     try {
-      const msgs = await api<any[]>("POST", "/messages", { body: text.trim(), voice: true });
+      const msgs = await api<any[]>("POST", "/messages", {
+        body: text.trim() || "Bu şəkildəki planı tapşırıqlara çevir",
+        voice: true,
+        ...(scanImg ? { image: { mime: scanImg.mime, data: scanImg.data } } : {}),
+      });
       const card = msgs.find((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
       if (!card) {
         setErr(msgs[msgs.length - 1]?.body || "Xatırlatma anlaşılmadı.");
@@ -457,8 +483,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
       setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
       setDurationMin(card.proposal.duration_min || 30);
+      setAlertOffsetMin(0);
       setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
       setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
+      setScanImg(null);
     } catch (e: any) {
       setErr(e?.message || "Xəta baş verdi");
     } finally {
@@ -471,8 +499,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setBusy(true);
     setErr("");
     try {
-      const remind_at = remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null;
-      const due_at = draft.proposal?.due_at || remind_at;
+      const dueDate = remindAt ? new Date(remindAt + ":00+04:00") : null;
+      const due_at = dueDate && !isNaN(dueDate.getTime()) ? dueDate.toISOString() : null;
+      const remind_at =
+        dueDate && !isNaN(dueDate.getTime()) && alertOffsetMin >= 0
+          ? new Date(dueDate.getTime() - alertOffsetMin * 60e3).toISOString()
+          : null;
       const subtasks = subtasksText.split("\n").map((s) => s.trim()).filter(Boolean);
       await api("POST", `/messages/${draft.id}/confirm`, {
         title: title.trim(),
@@ -486,6 +518,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       });
       setDraft(null);
       setText("");
+      setScanImg(null);
       onCreated();
       onClose();
     } catch (e: any) {
@@ -514,75 +547,133 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     >
       <div>
         {!draft ? (
-          <div className="flex flex-col gap-4">
-            {/* Clean compact voice control bar */}
-            <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-canvas/60 px-3.5 py-3">
-              <button
-                ref={orbRef}
-                type="button"
-                disabled={transcribing}
-                onClick={() => toggleVoice()}
-                aria-label="Səsli dinləmə"
-                className={`relative grid h-12 w-12 shrink-0 touch-manipulation select-none place-items-center rounded-full text-white transition-all duration-150 disabled:opacity-50 ${
-                  listening
-                    ? "bg-rose-deep ring-4 ring-rose-deep/20"
-                    : "bg-ink hover:opacity-90 active:scale-95"
-                }`}
-              >
-                {listening ? <Square size={16} fill="currentColor" /> : <Mic size={20} strokeWidth={2.2} />}
-              </button>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-semibold text-ink">
-                    {transcribing
-                      ? "Mətnə çevrilir…"
-                      : listening
-                        ? micReady
-                          ? "Dinləyirəm…"
-                          : "Mikrofon açılır…"
-                        : "Səsli əmr"}
-                  </span>
-                  {listening && (
-                    <span className="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
-                      <span className="w-[2.5px] h-2 rounded-full bg-rose-deep animate-pulse" />
-                      <span className="w-[2.5px] h-3.5 rounded-full bg-rose-deep animate-pulse [animation-delay:120ms]" />
-                      <span className="w-[2.5px] h-2.5 rounded-full bg-rose-deep animate-pulse [animation-delay:240ms]" />
-                    </span>
-                  )}
-                </div>
-                <p className="truncate text-[12px] text-ink-3">
-                  {listening ? "Bitirəndə dayandırın və ya davam edin" : "Mikrofona basın və ya aşağıya yazın"}
-                </p>
+          <div className="flex flex-col gap-5">
+            {/* Structured AI Greeting Header */}
+            <div className="flex items-start justify-between gap-2 pt-1">
+              <div>
+                <div className="font-display text-[20px] font-bold text-rose-deep">Salam!</div>
+                <h2 className="mt-0.5 font-display text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-ink">
+                  Nə planlaşdırmaq istəyirsiniz?
+                </h2>
               </div>
-
               <button
                 type="button"
                 disabled={listening || transcribing}
                 onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-                className="shrink-0 rounded-xl border border-line-strong bg-white px-2.5 py-1.5 text-[12px] font-bold text-ink hover:bg-canvas disabled:opacity-50"
+                className="shrink-0 rounded-full border border-line-strong bg-canvas px-3 py-1 text-[11.5px] font-bold text-ink hover:bg-line disabled:opacity-50"
               >
                 {LANGS[langIdx].label}
               </button>
             </div>
 
-            <div>
-              <textarea
-                ref={liveRef}
-                rows={4}
-                autoFocus
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && text.trim()) {
-                    e.preventDefault();
-                    prepare();
-                  }
-                }}
-                placeholder="Məs: Sabah saat 10:00-da Rəşada kassa yoxlamasını xatırlat…"
-                className="w-full resize-none rounded-2xl border border-line bg-white px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none transition-colors focus:border-line-strong placeholder:text-ink-3"
-              />
-              {err && <p className="mt-2 text-[12.5px] font-semibold text-rose-ink">{err}</p>}
+            {/* Structured Horizontal Suggestion Cards */}
+            <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+              {[
+                {
+                  icon: <ListChecks size={15} className="text-rose-deep" />,
+                  title: "Siyahını addımlara böl",
+                  sub: "Dağınıq fikirləri addım-addım tapşırığa çevir…",
+                  action: () => setText("Bu işləri addım-addım planla: "),
+                },
+                {
+                  icon: <ScanLine size={15} className="text-sky-deep" />,
+                  title: "Cədvəli skan et",
+                  sub: "Foto və ya kağız planı cədvələ köçür…",
+                  action: () => imageInputRef.current?.click(),
+                },
+                {
+                  icon: <Calendar size={15} className="text-peach-deep" />,
+                  title: "Günü planlaşdır",
+                  sub: "Sabah 09:00-dan axşama qədər saatlıq bloklar…",
+                  action: () => setText("Sabah saat 09:00-da 1 saat planlama, 11:00-da 2 saat iş, 14:00-da görüş"),
+                },
+                {
+                  icon: <Bell size={15} className="text-lilac-deep" />,
+                  title: "Alarm & Xatırlatma",
+                  sub: "Dəqiq saatda səsli bildiriş və WhatsApp…",
+                  action: () => setText("Bu gün saat 18:00-da təcili hesabatı xatırlat"),
+                },
+              ].map((s) => (
+                <button
+                  key={s.title}
+                  type="button"
+                  onClick={s.action}
+                  className="flex w-[205px] shrink-0 flex-col items-start rounded-2xl border border-line bg-canvas/70 px-3.5 py-3 text-left transition hover:border-line-strong hover:bg-canvas"
+                >
+                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                    {s.icon}
+                    <span className="truncate">{s.title}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-1 text-[11.5px] text-ink-3">{s.sub}</p>
+                </button>
+              ))}
+            </div>
+
+            {/* Scan image preview pill if attached */}
+            {scanImg && (
+              <div className="flex items-center justify-between rounded-xl border border-lilac-deep/40 bg-lilac/25 px-3 py-2 text-[12px] font-semibold text-lilac-ink">
+                <span className="flex items-center gap-2 truncate">
+                  <ScanLine size={14} /> {scanImg.name}
+                </span>
+                <button type="button" onClick={() => setScanImg(null)} className="text-[11px] underline">
+                  Sil
+                </button>
+              </div>
+            )}
+
+            {/* Structured Bottom Pill Prompt Bar (Text + Mic + Scan + Send) */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-end gap-2 rounded-[22px] border border-line-strong bg-white px-3.5 py-2.5 focus-within:border-rose-deep">
+                <textarea
+                  ref={liveRef}
+                  rows={2}
+                  autoFocus
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && (text.trim() || scanImg)) {
+                      e.preventDefault();
+                      prepare();
+                    }
+                  }}
+                  placeholder={listening ? (micReady ? "Dinləyirəm…" : "Mikrofon açılır…") : "Planlarınızı yazın və ya danışın…"}
+                  className="min-w-0 flex-1 resize-none border-0 bg-transparent py-1 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
+                />
+                <div className="flex shrink-0 items-center gap-1 pb-0.5">
+                  <button
+                    ref={orbRef}
+                    type="button"
+                    disabled={transcribing}
+                    onClick={() => toggleVoice()}
+                    aria-label="Səsli dinləmə"
+                    className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${
+                      listening ? "bg-rose-deep text-white ring-4 ring-rose-deep/20" : "text-ink-2 hover:bg-canvas hover:text-ink"
+                    }`}
+                  >
+                    {listening ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={transcribing || listening}
+                    onClick={() => imageInputRef.current?.click()}
+                    aria-label="Planı skan et"
+                    title="Planı skan et (şəkil)"
+                    className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition hover:bg-canvas hover:text-ink disabled:opacity-45"
+                  >
+                    <ScanLine size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || transcribing || (!text.trim() && !scanImg)}
+                    onClick={prepare}
+                    aria-label="Davam et"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-rose-deep text-white transition hover:opacity-90 disabled:opacity-35"
+                  >
+                    <ArrowUp size={17} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+              {err && <p className="px-1 text-[12px] font-semibold text-rose-ink">{err}</p>}
             </div>
 
             <input
@@ -593,38 +684,14 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
               hidden
               onChange={(e) => handleAudioFile(e.target.files?.[0])}
             />
-
-            <div className="flex w-full items-center justify-between gap-2 border-t border-line pt-3.5">
-              <button
-                type="button"
-                disabled={transcribing || listening}
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
-              >
-                <Paperclip size={14} />
-                Səs faylı
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopAllCapture();
-                    onClose();
-                  }}
-                  className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
-                >
-                  Ləğv et
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || transcribing || !text.trim()}
-                  onClick={prepare}
-                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-35"
-                >
-                  {busy ? "Hazırlanır…" : "Davam et"}
-                </button>
-              </div>
-            </div>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={(e) => handleScanImage(e.target.files?.[0])}
+            />
           </div>
         ) : (
           (() => {
@@ -832,10 +899,32 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           {durText} <ChevronRight size={14} />
                         </span>
                       </button>
-                      <div className="flex items-center justify-between px-4 py-2.5">
+                      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
                         <span className="flex items-center gap-2.5 text-[13px] font-semibold text-ink">
-                          <Bell size={16} className="text-rose-deep" /> Vaciblik
+                          <Bell size={16} className="text-rose-deep" /> Alarm / Nudge
                         </span>
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {[
+                            { v: 0, l: "Vaxtında" },
+                            { v: 5, l: "5d əvvəl" },
+                            { v: 15, l: "15d əvvəl" },
+                            { v: -1, l: "Səssiz" },
+                          ].map((a) => (
+                            <button
+                              key={a.v}
+                              type="button"
+                              onClick={() => setAlertOffsetMin(a.v)}
+                              className={`rounded-full px-2 py-1 text-[11px] font-semibold transition ${
+                                alertOffsetMin === a.v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                              }`}
+                            >
+                              {a.l}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between px-4 py-2.5">
+                        <span className="text-[13px] font-semibold text-ink">Vaciblik</span>
                         <div className="flex gap-1">
                           {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
                             <button
