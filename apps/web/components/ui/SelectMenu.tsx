@@ -23,13 +23,18 @@ export function SelectMenu({ value, onChange, options, placeholder = "Seçin", c
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        setOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 
@@ -49,7 +54,7 @@ export function SelectMenu({ value, onChange, options, placeholder = "Seçin", c
       </button>
 
       {open && (
-        <div className="clay absolute left-0 right-0 z-50 mt-1.5 max-h-56 overflow-auto rounded-2xl border border-line bg-white p-1.5 shadow-xl">
+        <div data-select-menu-open="true" className="clay absolute left-0 right-0 z-50 mt-1.5 max-h-56 overflow-auto rounded-2xl border border-line bg-white p-1.5 shadow-xl">
           {options.map((opt) => {
             const on = opt.value === value;
             return (

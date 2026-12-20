@@ -20,6 +20,7 @@ import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark } from "@/components/ui/Brand";
+import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
@@ -114,8 +115,14 @@ export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const cur = document.documentElement.dataset.theme;
-    if (cur === "dark" || cur === "light") setTheme(cur);
+    try {
+      const saved = localStorage.getItem("jarwis_theme");
+      const next = saved === "dark" || saved === "light"
+        ? saved
+        : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      setTheme(next);
+    } catch {}
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -199,10 +206,6 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
-      }
-      if (e.key === "Escape") {
-        setAddMode(null);
-        setProfileOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -650,7 +653,7 @@ export default function App() {
             </div>
 
             {/* BlobTabs (07-kanbo) */}
-            <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-2 lg:flex-nowrap">
               <div className="no-scrollbar max-w-full overflow-x-auto">
                 <BlobTabs
                   tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
@@ -878,26 +881,28 @@ export default function App() {
         onCreated={() => { if (co) loadAll(co.id); }}
       />
 
-      {profileOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setProfileOpen(false)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const updated = await api<ApiUser>("PATCH", "/me", {
-                full_name: profName.trim() || me.full_name,
-                language: profLang,
-              });
-              setMe(updated);
-              setMyPfp(profPfp);
-              if (profPfp) localStorage.setItem(`jarwis_pfp_${me.id}`, profPfp);
-              else localStorage.removeItem(`jarwis_pfp_${me.id}`);
-              setProfileOpen(false);
-              if (co) await loadAll(co.id);
-            }}
-            className="modal-card-3d clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
-          >
-            <h3 className="font-display text-[19px] font-bold text-ink">{L.editProfile}</h3>
-            <div className="mt-4 flex flex-col gap-4">
+      <Modal
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        title={L.editProfile}
+        maxWidthClass="max-w-[440px]"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const updated = await api<ApiUser>("PATCH", "/me", {
+              full_name: profName.trim() || me.full_name,
+              language: profLang,
+            });
+            setMe(updated);
+            setMyPfp(profPfp);
+            if (profPfp) localStorage.setItem(`jarwis_pfp_${me.id}`, profPfp);
+            else localStorage.removeItem(`jarwis_pfp_${me.id}`);
+            setProfileOpen(false);
+            if (co) await loadAll(co.id);
+          }}
+          className="flex flex-col gap-4"
+        >
               <div>
                 <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">{L.avatarPack}</div>
                 <div className="grid grid-cols-4 gap-2.5">
@@ -958,10 +963,8 @@ export default function App() {
                   {L.save}
                 </button>
               </div>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </Modal>
       {/* Quick Add Member / Branch Modal */}
       <TaskDetailModal
         task={editTask}
@@ -972,11 +975,13 @@ export default function App() {
           if (co) await loadAll(co.id);
         }}
       />
-      {addMode && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
-          <form onSubmit={submitQuickAdd} className="modal-card-3d clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
-            <h3 className="font-display text-[17px] font-bold text-ink">{addMode === "branch" ? "Yeni filial" : "Yeni işçi"}</h3>
-            <div className="mt-3 flex flex-col gap-3">
+      <Modal
+        open={Boolean(addMode)}
+        onOpenChange={(o) => { if (!o) setAddMode(null); }}
+        title={addMode === "branch" ? "Yeni filial" : "Yeni işçi"}
+        maxWidthClass="max-w-[400px]"
+      >
+        <form onSubmit={submitQuickAdd} className="flex flex-col gap-3">
               <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
                 {addMode === "branch" ? "Filial adı" : L.fullName}
                 <input
@@ -1017,10 +1022,8 @@ export default function App() {
                   Əlavə et
                 </button>
               </div>
-            </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </Modal>
     </div>
   );
 }

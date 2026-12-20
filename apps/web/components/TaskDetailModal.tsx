@@ -2,6 +2,7 @@
 
 import { Check, History, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
 
@@ -82,15 +83,6 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     setErr("");
     loadDetail(task.id);
   }, [task, loadDetail]);
-
-  useEffect(() => {
-    if (!task) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [task, onClose]);
 
   if (!task) return null;
 
@@ -200,24 +192,13 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
   const subDone = subtasks.filter((s) => s.status === "done").length;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form
-        onSubmit={save}
-        className="modal-card-3d clay max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-[18px] font-bold text-ink">Tapşırığı redaktə et</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Bağla"
-            className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:bg-line hover:text-ink"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3.5">
+    <Modal
+      open={Boolean(task)}
+      onOpenChange={(o) => { if (!o) onClose(); }}
+      title="Tapşırığı redaktə et"
+      maxWidthClass="max-w-[490px]"
+    >
+      <form onSubmit={save} className="flex flex-col gap-3.5">
           <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
             Tapşırıq başlığı
             <input
@@ -437,8 +418,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
               {busy ? "Saxlanır…" : "Yadda saxla"}
             </button>
           </div>
-        </div>
       </form>
-    </div>
+    </Modal>
   );
 }

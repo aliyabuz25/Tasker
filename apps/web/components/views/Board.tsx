@@ -107,7 +107,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
         <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} />
 
         <LayoutGroup>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {COLUMNS.map((col, ci) => {
               const items = visible.filter((t) => t.column === col.id);
               const t = TONE[col.tone];
@@ -128,7 +128,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
                     const id = e.dataTransfer.getData("text/plain");
                     if (id && onDropTask) onDropTask(id, col.id);
                   }}
-                  className={`relative flex flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.75),inset_0_0_0_1px_rgba(255,255,255,.35)] transition ${t.col} ${dragCol === col.id ? "ring-2 ring-lilac-deep/70" : ""}`}
+                  className={`relative flex flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.55),inset_0_0_0_1px_rgba(255,255,255,.22)] transition ${t.col} ${dragCol === col.id ? "ring-2 ring-lilac-deep/60" : ""}`}
                 >
                   {/* copilot scan beam over the backlog */}
                   {col.id === "backlog" && scan > 0 && !reduce ? (

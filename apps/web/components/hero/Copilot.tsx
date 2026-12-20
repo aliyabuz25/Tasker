@@ -1,10 +1,11 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, CornerDownLeft, Sparkles, X } from "lucide-react";
+import { Check, CornerDownLeft, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { CopilotOrb, type OrbMode } from "@/components/hero/CopilotOrb";
 import { JELLY } from "@/components/motion";
+import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
 
 type Props = {
@@ -150,29 +151,15 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
         </div>
       </motion.section>
 
-      {/* Kanbo Confirmation Modal */}
-      {pending && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-sm"
-          onClick={(e) => e.target === e.currentTarget && rejectPending()}
-        >
-          <div className="modal-card-3d clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display text-[19px] font-bold text-ink">Tapşırığı təsdiqləyin</h3>
-                <p className="text-[12.5px] text-ink-3">Məlumatları yoxlayın, icraçıları seçin və təsdiqləyin.</p>
-              </div>
-              <button
-                type="button"
-                onClick={rejectPending}
-                aria-label="Bağla"
-                className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:bg-line hover:text-ink"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-3.5">
+      {/* Radix Dialog Confirmation Modal */}
+      <Modal
+        open={Boolean(pending)}
+        onOpenChange={(o) => { if (!o) rejectPending(); }}
+        title="Tapşırığı təsdiqləyin"
+        description="Məlumatları yoxlayın, icraçıları seçin və təsdiqləyin."
+        maxWidthClass="max-w-[450px]"
+      >
+        <div className="flex flex-col gap-3.5">
               <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
                 Tapşırıq
                 <input
@@ -245,9 +232,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </>
   );
 }
