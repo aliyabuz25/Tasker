@@ -653,31 +653,38 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                 className="fixed inset-0 z-50 bg-ink/55 backdrop-blur-md"
               />
             </Dialog.Overlay>
-            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
+            <div className="pointer-events-none fixed inset-0 z-50 flex justify-end">
               <Dialog.Content asChild forceMount>
                 <motion.div
-                  initial={{ opacity: 0, y: 28, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 20, scale: 0.98 }}
-                  transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                  className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-2xl outline-none sm:h-[90dvh] sm:max-w-[760px] sm:rounded-[32px] sm:border sm:border-line-strong"
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  transition={{ type: "spring", stiffness: 340, damping: 34, mass: 0.9 }}
+                  style={{ willChange: "transform" }}
+                  className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-[-24px_0_64px_rgba(0,0,0,0.28)] outline-none sm:max-w-[560px] sm:border-l sm:border-line-strong"
                 >
-                  {/* Top Bar */}
-                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">
+                  {/* Top Bar (iOS View Controller style) */}
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
                     <div className="flex items-center gap-2.5">
-                      {(draft || proposals.length > 0) ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (draft) { setDraft(null); setAlertsOpen(false); }
-                            else { setProposals([]); setPromptSnapshot(""); }
-                          }}
-                          aria-label="Geri"
-                          className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink hover:bg-line"
-                        >
-                          <ChevronLeft size={18} />
-                        </button>
-                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (draft) {
+                            setDraft(null);
+                            setAlertsOpen(false);
+                          } else if (proposals.length > 0) {
+                            setProposals([]);
+                            setPromptSnapshot("");
+                          } else {
+                            stopAllCapture();
+                            onClose();
+                          }
+                        }}
+                        aria-label="Geri"
+                        className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink transition hover:bg-line"
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
                       <Dialog.Title className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
                         {draft ? "Tapşırığı planlaşdır" : "JARWIS AI"}
                       </Dialog.Title>
@@ -705,7 +712,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   </div>
 
                   {/* Spacious Full-Height Canvas */}
-                  <div className="soft-scroll mx-auto flex w-full max-w-[600px] flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8">
+                  <div className="soft-scroll flex w-full flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-7">
         {!draft && (busy || proposals.length > 0) ? (
           /* Structured AI Thinking & Multi-Card Proposal View (Screenshots 1-4) */
           <div className="flex flex-col gap-3.5">
@@ -826,8 +833,14 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
             {/* Bottom-anchored Suggestions + Pill Composer */}
             <div className="mt-auto flex flex-col gap-4">
-            {/* Structured Horizontal Suggestion Cards */}
-            <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+            {/* Structured Horizontal Suggestion Cards with soft edge fade */}
+            <div
+              className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 pb-1 sm:-mx-7 sm:px-7"
+              style={{
+                maskImage: "linear-gradient(to right, transparent 0, black 20px, black calc(100% - 28px), transparent 100%)",
+                WebkitMaskImage: "linear-gradient(to right, transparent 0, black 20px, black calc(100% - 28px), transparent 100%)",
+              }}
+            >
               {[
                 {
                   icon: <ListChecks size={15} className="text-rose-deep" />,
