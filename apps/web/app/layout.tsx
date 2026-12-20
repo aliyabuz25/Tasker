@@ -8,8 +8,8 @@ const body = DM_Sans({ subsets: ["latin"], variable: "--font-dm", display: "swap
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-brico", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Tasker — Structured AI",
-  description: "Tasker — Structured AI task assignment, voice reminders, and team planning.",
+  title: "Tasker",
+  description: "Tasker — task assignment, voice reminders, and team planning.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
