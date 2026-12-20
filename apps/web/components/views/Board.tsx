@@ -1,15 +1,57 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion, useMotionValue, useReducedMotion, useSpring, type TargetAndTransition, type Transition } from "framer-motion";
-import { ArrowRight, ArrowUp, Calendar, Check, ChevronDown, CircleDashed, Eye, Flame, ListChecks, Loader, MessageCircle, MoreHorizontal, Paperclip, Plus, Rocket } from "lucide-react";
+import { ArrowRight, ArrowUp, Calendar, Check, ChevronDown, CircleDashed, Eye, Flame, ListChecks, Loader, Paperclip, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Copilot } from "@/components/hero/Copilot";
-import { BOUNCY, Burst, CountUp, JELLY, SOFT, WOBBLE } from "@/components/motion";
+import { BOUNCY, Burst, JELLY, SOFT, WOBBLE } from "@/components/motion";
 import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import { TypingDots } from "@/components/ui/Brand";
 import { TagChip } from "@/components/ui/Controls";
-import { COLUMNS, ME, PEOPLE, TONE, type BoardFilter, type ColumnId, type Task } from "@/lib/data";
+import { COLUMNS, PEOPLE, TONE, type BoardFilter, type ColumnId, type Task } from "@/lib/data";
 import type { ApiMember } from "@/lib/api";
+
+const BOARD_I18N: Record<string, {
+  cols: Record<ColumnId, string>;
+  addTask: string;
+  fanOut: string;
+  stack: string;
+  overdue: string;
+  copilotPlaceholder: string;
+}> = {
+  az: {
+    cols: { backlog: "Gözləyir", progress: "İcrada", review: "Yoxlamada", done: "Bitib" },
+    addTask: "Tapşırıq",
+    fanOut: "Aç",
+    stack: "Yığ",
+    overdue: "Gecikir",
+    copilotPlaceholder: "Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)",
+  },
+  tr: {
+    cols: { backlog: "Bekliyor", progress: "Devam ediyor", review: "İncelemede", done: "Bitti" },
+    addTask: "Görev",
+    fanOut: "Aç",
+    stack: "Topla",
+    overdue: "Gecikmiş",
+    copilotPlaceholder: "Kime, ne, ne zaman… (örn: Ali'ye yarın saat 15:00'te stok sayımını hatırlat)",
+  },
+  en: {
+    cols: { backlog: "Backlog", progress: "In progress", review: "Review", done: "Done" },
+    addTask: "Add task",
+    fanOut: "Fan out",
+    stack: "Stack",
+    overdue: "Overdue",
+    copilotPlaceholder: "Who, what, when… (e.g. Remind Ali tomorrow at 15:00 to check inventory)",
+  },
+  ru: {
+    cols: { backlog: "Ожидает", progress: "В работе", review: "На проверке", done: "Готово" },
+    addTask: "Задача",
+    fanOut: "Раскрыть",
+    stack: "Свернуть",
+    overdue: "Просрочено",
+    copilotPlaceholder: "Кому, что, когда… (напр.: Напомнить Али завтра в 15:00 о проверке склада)",
+  },
+};
 
 type Props = {
   tasks: Task[];
@@ -17,6 +59,7 @@ type Props = {
   hops: Record<string, number>;
   estimates: boolean;
   scan: number;
+  lang?: string;
   onAdvance: (id: string) => void;
   onDropTask?: (id: string, col: ColumnId) => void;
   onSelectTask?: (id: string) => void;
@@ -44,11 +87,12 @@ const HOP: TargetAndTransition = {
 };
 const HOP_LAYOUT: Transition = { duration: 0.62, delay: 0.13, ease: [0.45, 0, 0.3, 1] };
 
-export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, onSelectTask, onAddTask, members, meId, plan }: Props) {
+export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdvance, onDropTask, onSelectTask, onAddTask, members, meId, plan }: Props) {
   const reduce = useReducedMotion();
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const [dragCol, setDragCol] = useState<ColumnId | null>(null);
+  const L = BOARD_I18N[lang] || BOARD_I18N.az;
 
   useEffect(() => {
     mountedAt.current = performance.now();
@@ -60,7 +104,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
   return (
     <div className="relative h-full">
       <motion.div layoutScroll className="soft-scroll h-full overflow-y-auto overflow-x-hidden px-4 pb-8 pt-4 sm:px-7 lg:pb-6">
-        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} />
+        <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} />
 
         <LayoutGroup>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -102,7 +146,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]" style={{ color: t.deep }}>
                       {col.id === "progress" ? <span className="grid animate-spin-slow">{COLUMN_ICON[col.id]}</span> : COLUMN_ICON[col.id]}
                     </span>
-                    <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.01em]">{col.title}</h3>
+                    <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.01em]">{L.cols[col.id]}</h3>
                     <motion.span
                       key={items.length}
                       initial={reduce ? false : { scale: 1.6, rotate: -12 }}
@@ -121,7 +165,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                           aria-expanded={doneOpen}
                           className="flex h-7 items-center gap-1 rounded-full bg-white/70 px-2 text-[11.5px] font-semibold text-ink-2 hover:bg-white hover:text-ink"
                         >
-                          {doneOpen ? "Stack" : "Fan out"}
+                          {doneOpen ? L.stack : L.fanOut}
                           <motion.span animate={{ rotate: doneOpen ? 180 : 0 }} transition={BOUNCY} className="grid">
                             <ChevronDown size={13} strokeWidth={2.6} />
                           </motion.span>
@@ -153,6 +197,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                         estimate={estimates && task.column !== "done" ? task.points : undefined}
                         estimateOrder={openOrder.indexOf(task.id)}
                         stack={pile ? ri : -1}
+                        overdueLabel={L.overdue}
                         onAdvance={col.id === "done" ? undefined : () => onAdvance(task.id)}
                         onSelect={onSelectTask ? () => onSelectTask(task.id) : undefined}
                       />
@@ -173,7 +218,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                       className="mt-2.5 flex h-10 items-center justify-center gap-1.5 rounded-[16px] border-2 border-dashed border-ink/10 text-[12.5px] font-semibold text-ink-3 transition-colors hover:border-ink/20 hover:bg-white/50 hover:text-ink-2"
                     >
                       <Plus size={14} strokeWidth={2.6} />
-                      +
+                      <span>{L.addTask}</span>
                     </motion.button>
                   )}
                 </motion.section>
@@ -197,6 +242,7 @@ function TaskCard({
   estimate,
   estimateOrder,
   stack,
+  overdueLabel,
   onAdvance,
   onSelect,
 }: {
@@ -207,6 +253,7 @@ function TaskCard({
   estimate?: number;
   estimateOrder: number;
   stack: number; // ≥0 → index in the 3D pile, -1 → normal list
+  overdueLabel: string;
   onAdvance?: () => void;
   onSelect?: () => void;
 }) {
@@ -235,7 +282,7 @@ function TaskCard({
     : hopping
       ? { initial: false as const, animate: HOP }
       : {
-          initial: { opacity: 0, y: -26, scaleX: 0.9, scaleY: 1.08 },
+          initial: { opacity: 0, y: 12, scaleX: 0.96, scaleY: 0.96 },
           animate: { opacity: 1, y: 0, scaleX: 1, scaleY: 1, transition: { ...BOUNCY, delay, opacity: { duration: 0.2, delay } } },
         };
 
@@ -284,7 +331,7 @@ function TaskCard({
           >
             {task.editing ? <EditingBadge who={task.editing} /> : null}
 
-            {done ? <DoneBody task={task} /> : <OpenBody task={task} />}
+            {done ? <DoneBody task={task} /> : <OpenBody task={task} overdueLabel={overdueLabel} />}
 
             {onAdvance ? (
               <motion.button
@@ -327,7 +374,7 @@ function EstimateSticker({ value, delay }: { value: number; delay: number }) {
   );
 }
 
-function OpenBody({ task }: { task: Task }) {
+function OpenBody({ task, overdueLabel }: { task: Task; overdueLabel: string }) {
   const [doneN, total] = task.checklist;
   const complete = doneN === total;
   return (
@@ -370,11 +417,7 @@ function OpenBody({ task }: { task: Task }) {
 
       {/* footer */}
       <div className="mt-3 flex items-center gap-2.5 text-[11.5px] font-semibold text-ink-3">
-        <DueChip task={task} />
-        <span className="flex items-center gap-1 tabular">
-          <MessageCircle size={13} />
-          {task.comments}
-        </span>
+        <DueChip task={task} overdueLabel={overdueLabel} />
         {task.files ? (
           <span className="flex items-center gap-1 tabular">
             <Paperclip size={13} />
@@ -409,47 +452,7 @@ function DoneBody({ task }: { task: Task }) {
   );
 }
 
-/** Under the Done pile: a chunky clay mini-chart of tasks shipped this sprint. */
-function ShippedCard({ count, onFan, hidden }: { count: number; onFan: () => void; hidden: boolean }) {
-  const reduce = useReducedMotion();
-  const bars = [2, 3, 1, 4, 3, 5, 2, 4];
-  return (
-    <motion.div layout transition={SOFT} className={`mt-3 rounded-[20px] bg-white/60 p-3.5 shadow-[inset_0_1px_0_#fff] ${hidden ? "hidden" : ""}`}>
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-[10px] bg-mint-deep text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.15)]">
-          <Rocket size={14} strokeWidth={2.4} />
-        </span>
-        <div className="leading-tight">
-          <div className="text-[11.5px] font-semibold text-ink-3">Shipped in sprint 14</div>
-          <div className="font-display text-[20px] font-bold tracking-[-0.02em] tabular">
-            <CountUp value={count} delay={0.9} duration={1.2} /> <span className="text-[12px] font-semibold text-mint-ink">+6 vs S13</span>
-          </div>
-        </div>
-      </div>
-      <div className="mt-3 flex h-14 items-end gap-1.5">
-        {bars.map((b, i) => (
-          <motion.span
-            key={i}
-            className={`flex-1 rounded-[7px] shadow-[inset_0_2px_0_rgba(255,255,255,.45),inset_0_-2px_0_rgba(0,0,0,.08)] ${i === bars.length - 1 ? "bg-mint-deep" : "bg-mint-deep/45"}`}
-            style={{ height: `${(b / 5) * 100}%`, originY: 1 }}
-            initial={reduce ? false : { scaleY: 0 }}
-            animate={{ scaleY: 1 }}
-            transition={{ ...BOUNCY, delay: 1 + i * 0.05 }}
-          />
-        ))}
-      </div>
-      <div className="mt-1.5 flex justify-between text-[10px] font-semibold text-ink-3">
-        <span>Oct 19</span>
-        <button type="button" onClick={onFan} className="font-semibold text-mint-ink hover:underline">
-          See all
-        </button>
-        <span>Today</span>
-      </div>
-    </motion.div>
-  );
-}
-
-function DueChip({ task }: { task: Task }) {
+function DueChip({ task, overdueLabel }: { task: Task; overdueLabel: string }) {
   const cls =
     task.dueTone === "soon"
       ? "bg-peach text-peach-ink"
@@ -461,7 +464,7 @@ function DueChip({ task }: { task: Task }) {
   return (
     <span className={`inline-flex h-[22px] items-center gap-1 rounded-full px-2 ${cls}`}>
       <Calendar size={12} strokeWidth={2.4} />
-      {task.dueTone === "late" ? `Overdue · ${task.due}` : task.due}
+      {task.dueTone === "late" ? `${overdueLabel} · ${task.due}` : task.due}
     </span>
   );
 }

@@ -1,19 +1,68 @@
 "use client";
 
-import { MessageCircle, Mic, Sparkles } from "lucide-react";
+import { Eye, EyeOff, MessageCircle, Mic, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
-type Props = { companyId: string; myPhone?: string };
+type Props = { companyId: string; myPhone?: string; lang?: string };
 
-export function LeylaSettings({ companyId, myPhone }: Props) {
+const SET_I18N: Record<string, {
+  tabAi: string; tabStt: string; tabWa: string;
+  aiTitle: string; aiRules: string; aiActive: string;
+  apiKey: string; baseUrl: string; model: string;
+  test: string; save: string; saving: string; saved: string; checking: string;
+  sttTitle: string; sttDesc: string;
+  waTitle: string; status: string; connected: string; waitingQr: string; disconnected: string;
+  qrHint: string; connect: string; disconnect: string; testPhone: string; sendTest: string;
+}> = {
+  az: {
+    tabAi: "Süni intellekt", tabStt: "Səs → mətn", tabWa: "WhatsApp",
+    aiTitle: "Süni intellekt bağlantısı", aiRules: "Qaydalarla işləyir (istəsəniz API açarı əlavə edin)", aiActive: "Aktivdir",
+    apiKey: "API Açarı", baseUrl: "API Ünvanı", model: "Model adı",
+    test: "Yoxla", save: "Yadda saxla", saving: "Saxlanır…", saved: "Yadda saxlanıldı.", checking: "Yoxlanır…",
+    sttTitle: "Səs → mətn", sttDesc: "Brauzer səsi (iPhone Safari & Desktop Chrome) aktivdir. Sağ altdakı mikrofon düyməsindən birbaşa səsli xatırlatma yarada bilərsiniz.",
+    waTitle: "WhatsApp Bildirişləri", status: "Status", connected: "Qoşulub", waitingQr: "QR gözləyir", disconnected: "Bağlıdır",
+    qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.", connect: "WhatsApp qoş", disconnect: "Ayır", testPhone: "Test nömrəsi", sendTest: "Test göndər",
+  },
+  tr: {
+    tabAi: "Yapay zeka", tabStt: "Ses → metin", tabWa: "WhatsApp",
+    aiTitle: "Yapay zeka bağlantısı", aiRules: "Kurallarla çalışıyor (isterseniz API anahtarı ekleyin)", aiActive: "Aktif",
+    apiKey: "API Anahtarı", baseUrl: "API Adresi", model: "Model adı",
+    test: "Test et", save: "Kaydet", saving: "Kaydediliyor…", saved: "Kaydedildi.", checking: "Kontrol ediliyor…",
+    sttTitle: "Ses → metin", sttDesc: "Tarayıcı sesi (iPhone Safari & Desktop Chrome) aktiftir. Sağ alttaki mikrofon düğmesinden doğrudan sesli hatırlatma oluşturabilirsiniz.",
+    waTitle: "WhatsApp Bildirimleri", status: "Durum", connected: "Bağlı", waitingQr: "QR bekleniyor", disconnected: "Bağlı değil",
+    qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ile QR kodu okutun.", connect: "WhatsApp bağla", disconnect: "Ayır", testPhone: "Test numarası", sendTest: "Test gönder",
+  },
+  en: {
+    tabAi: "AI Assistant", tabStt: "Voice → text", tabWa: "WhatsApp",
+    aiTitle: "AI Connection", aiRules: "Running on rules (add an API key if desired)", aiActive: "Active",
+    apiKey: "API Key", baseUrl: "API Base URL", model: "Model name",
+    test: "Test", save: "Save", saving: "Saving…", saved: "Saved.", checking: "Testing…",
+    sttTitle: "Voice → text", sttDesc: "Browser speech recognition (iPhone Safari & Desktop Chrome) is active. Use the microphone button in the bottom-right to create voice reminders.",
+    waTitle: "WhatsApp Notifications", status: "Status", connected: "Connected", waitingQr: "Waiting for QR", disconnected: "Disconnected",
+    qrHint: "Scan with WhatsApp → Linked Devices → Link a Device.", connect: "Connect WhatsApp", disconnect: "Disconnect", testPhone: "Test phone number", sendTest: "Send test",
+  },
+  ru: {
+    tabAi: "ИИ", tabStt: "Голос → текст", tabWa: "WhatsApp",
+    aiTitle: "Подключение ИИ", aiRules: "Работает по правилам (можно добавить API-ключ)", aiActive: "Активно",
+    apiKey: "API-ключ", baseUrl: "URL API", model: "Модель",
+    test: "Проверить", save: "Сохранить", saving: "Сохранение…", saved: "Сохранено.", checking: "Проверка…",
+    sttTitle: "Голос → текст", sttDesc: "Распознавание речи (iPhone Safari и Desktop Chrome) активно. Нажмите кнопку микрофона справа внизу для создания голосовой задачи.",
+    waTitle: "Уведомления WhatsApp", status: "Статус", connected: "Подключено", waitingQr: "Ожидание QR", disconnected: "Отключено",
+    qrHint: "WhatsApp → Связанные устройства → Привязка устройства.", connect: "Подключить", disconnect: "Отключить", testPhone: "Номер для теста", sendTest: "Отправить тест",
+  },
+};
+
+export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
+  const L = SET_I18N[lang] || SET_I18N.az;
   const [tab, setTab] = useState<"llm" | "stt" | "wa">("llm");
 
   // AI settings
   const [provider, setProvider] = useState("anthropic");
   const [baseUrl, setBaseUrl] = useState("https://api.anthropic.com");
   const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("claude-haiku-5-5");
+  const [showKey, setShowKey] = useState(false);
+  const [model, setModel] = useState("claude-3-5-haiku-latest");
   const [aiInfo, setAiInfo] = useState<any>(null);
   const [aiMsg, setAiMsg] = useState("");
 
@@ -28,7 +77,7 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
     setAiInfo(r);
     setProvider(r.provider || "anthropic");
     setBaseUrl(r.base_url || "https://api.anthropic.com");
-    setModel(r.model || "claude-haiku-5-5");
+    setModel(r.model || "claude-3-5-haiku-latest");
   }
 
   async function loadWa() {
@@ -48,11 +97,11 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
   }, [tab, wa?.status]);
 
   async function saveAi() {
-    setAiMsg("Saxlanır…");
+    setAiMsg(L.saving);
     try {
       await api("PUT", `/companies/${companyId}/ai`, { provider, base_url: baseUrl, api_key: apiKey || undefined, model });
       setApiKey("");
-      setAiMsg("Yadda saxlanıldı.");
+      setAiMsg(L.saved);
       loadAi();
     } catch (e: any) {
       setAiMsg(e.message);
@@ -60,7 +109,7 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
   }
 
   async function testAi() {
-    setAiMsg("Yoxlanır…");
+    setAiMsg(L.checking);
     try {
       const r = await api<any>("POST", `/companies/${companyId}/ai/test`, { provider, base_url: baseUrl, api_key: apiKey || undefined, model });
       setAiMsg(r.ok ? `İşləyir (${r.ms} ms)` : r.error || "Xəta");
@@ -73,9 +122,9 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
     <div className="max-w-[740px]">
       <div className="mb-4 flex flex-wrap gap-2">
         {[
-          { id: "llm" as const, label: "Süni intellekt", icon: <Sparkles size={15} /> },
-          { id: "stt" as const, label: "Səs → mətn", icon: <Mic size={15} /> },
-          { id: "wa" as const, label: "WhatsApp", icon: <MessageCircle size={15} /> },
+          { id: "llm" as const, label: L.tabAi, icon: <Sparkles size={15} /> },
+          { id: "stt" as const, label: L.tabStt, icon: <Mic size={15} /> },
+          { id: "wa" as const, label: L.tabWa, icon: <MessageCircle size={15} /> },
         ].map((t) => (
           <button
             key={t.id}
@@ -93,14 +142,14 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
 
       {tab === "llm" && (
         <div className="clay rounded-[24px] bg-white p-5">
-          <h3 className="font-display text-[17px] font-bold text-ink">Süni intellekt bağlantısı</h3>
+          <h3 className="font-display text-[17px] font-bold text-ink">{L.aiTitle}</h3>
           <p className="mt-1 text-[13px] text-ink-3">
-            {aiInfo?.active === "company" ? `Aktivdir · ${aiInfo.model || ""}` : "Qaydalarla işləyir (istəsəniz API açarı əlavə edin)"}
+            {aiInfo?.active === "company" ? `${L.aiActive} · ${aiInfo.model || ""}` : L.aiRules}
           </p>
-          <div className="mt-4 grid gap-3">
+          <div className="mt-4 grid gap-3.5">
             <div className="flex flex-wrap gap-2">
               {[
-                { p: "anthropic", u: "https://api.anthropic.com", m: "claude-haiku-5-5", l: "Anthropic" },
+                { p: "anthropic", u: "https://api.anthropic.com", m: "claude-3-5-haiku-latest", l: "Anthropic" },
                 { p: "openai", u: "https://api.openai.com/v1", m: "gpt-4o-mini", l: "OpenAI" },
                 { p: "openai", u: "https://api.groq.com/openai/v1", m: "llama-3.3-70b-versatile", l: "Groq" },
                 { p: "openai", u: "https://openrouter.ai/api/v1", m: "anthropic/claude-3.5-haiku", l: "OpenRouter" },
@@ -115,34 +164,53 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
                 </button>
               ))}
             </div>
-            <input
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={aiInfo?.has_key ? `Saxlanıb (${aiInfo.key_masked})` : "API açarını yapışdırın"}
-              className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep focus:bg-white"
-            />
-            <div className="grid gap-2 sm:grid-cols-2">
-              <input
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://api.anthropic.com"
-                className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep focus:bg-white"
-              />
-              <input
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder="Model adı"
-                className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep focus:bg-white"
-              />
+            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+              {L.apiKey}
+              <div className="relative mt-1.5">
+                <input
+                  type={showKey ? "text" : "password"}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={aiInfo?.has_key ? `(${aiInfo.key_masked})` : "sk-…"}
+                  className="w-full rounded-xl border border-line bg-canvas py-2 pl-3 pr-10 text-[13.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((s) => !s)}
+                  aria-label={showKey ? "Hide API key" : "Show API key"}
+                  className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-ink-3 hover:bg-line hover:text-ink"
+                >
+                  {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                {L.baseUrl}
+                <input
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                  placeholder="https://api.anthropic.com"
+                  className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                />
+              </label>
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                {L.model}
+                <input
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="claude-3-5-haiku-latest"
+                  className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                />
+              </label>
             </div>
             <div className="flex items-center justify-end gap-2">
               <span className="mr-auto text-[12.5px] font-medium text-ink-2">{aiMsg}</span>
               <button type="button" onClick={testAi} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2">
-                Yoxla
+                {L.test}
               </button>
               <button type="button" onClick={saveAi} className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
-                Yadda saxla
+                {L.save}
               </button>
             </div>
           </div>
@@ -151,23 +219,21 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
 
       {tab === "stt" && (
         <div className="clay rounded-[24px] bg-white p-5">
-          <h3 className="font-display text-[17px] font-bold text-ink">Səs → mətn</h3>
-          <p className="mt-1 text-[13.5px] text-ink-2">
-            Brauzer səsi (iPhone Safari & Desktop Chrome) aktivdir. Sağ alttakı mikrofon düyməsindən birbaşa səsli xatırlatma yarada bilərsiniz.
-          </p>
+          <h3 className="font-display text-[17px] font-bold text-ink">{L.sttTitle}</h3>
+          <p className="mt-1 text-[13.5px] text-ink-2">{L.sttDesc}</p>
         </div>
       )}
 
       {tab === "wa" && (
         <div className="clay rounded-[24px] bg-white p-5">
-          <h3 className="font-display text-[17px] font-bold text-ink">WhatsApp Bildirişləri</h3>
+          <h3 className="font-display text-[17px] font-bold text-ink">{L.waTitle}</h3>
           <p className="mt-1 text-[13px] text-ink-2">
-            Status: <b>{wa?.status === "connected" ? `Qoşulub (${wa.phone || ""})` : wa?.status === "qr" ? "QR gözləyir" : "Bağlıdır"}</b>
+            {L.status}: <b>{wa?.status === "connected" ? `${L.connected} (${wa.phone || ""})` : wa?.status === "qr" ? L.waitingQr : L.disconnected}</b>
           </p>
           {wa?.status === "qr" && wa.qr_data_url && (
             <div className="my-4 flex flex-col items-center rounded-2xl bg-canvas p-4">
               <img src={wa.qr_data_url} alt="WhatsApp QR" className="h-52 w-52 rounded-xl border border-line bg-white p-2" />
-              <p className="mt-2 text-[12px] text-ink-3">WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.</p>
+              <p className="mt-2 text-[12px] text-ink-3">{L.qrHint}</p>
             </div>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -175,44 +241,47 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
               <button
                 type="button"
                 onClick={async () => {
-                  setWaMsg("QR hazırlanır…");
+                  setWaMsg("QR…");
                   try { await api("POST", "/whatsapp/connect"); setTimeout(loadWa, 1000); }
                   catch (e: any) { setWaMsg(e.message || "Xəta baş verdi"); }
                 }}
                 className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white"
               >
-                WhatsApp qoş
+                {L.connect}
               </button>
             )}
             {wa?.status !== "disconnected" && (
               <button
                 type="button"
-                onClick={async () => { await api("POST", "/whatsapp/disconnect"); setWaMsg("Ayrıldı."); loadWa(); }}
+                onClick={async () => { await api("POST", "/whatsapp/disconnect"); setWaMsg(L.disconnected); loadWa(); }}
                 className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2"
               >
-                Ayır
+                {L.disconnect}
               </button>
             )}
           </div>
           {wa?.status === "connected" && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <input
-                value={waPhone}
-                onChange={(e) => setWaPhone(e.target.value)}
-                placeholder="+994501234567"
-                className="min-w-[160px] flex-1 rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px]"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  setWaMsg("Göndərilir…");
-                  try { await api("POST", "/whatsapp/test", { phone: waPhone }); setWaMsg("Test mesajı göndərildi."); }
-                  catch (e: any) { setWaMsg(e.message); }
-                }}
-                className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink"
-              >
-                Test göndər
-              </button>
+            <div className="mt-4">
+              <label className="mb-1.5 block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">{L.testPhone}</label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  value={waPhone}
+                  onChange={(e) => setWaPhone(e.target.value)}
+                  placeholder="+994501234567"
+                  className="min-w-[160px] flex-1 rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px]"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setWaMsg("…");
+                    try { await api("POST", "/whatsapp/test", { phone: waPhone }); setWaMsg(L.saved); }
+                    catch (e: any) { setWaMsg(e.message); }
+                  }}
+                  className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink"
+                >
+                  {L.sendTest}
+                </button>
+              </div>
             </div>
           )}
           {waMsg && <p className="mt-2 text-[12.5px] font-medium text-ink-2">{waMsg}</p>}

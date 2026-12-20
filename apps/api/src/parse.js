@@ -189,7 +189,7 @@ export function ruleParse(text, members, senderId, now = new Date()) {
 
   // ── title: text minus the spans, then minus filler words
   const mask = [...text].map((c, i) => spans.some(([s0, s1]) => i >= s0 && i < s1) ? ' ' : c).join('');
-  const filler = /^(ve|de|da|ki|ise|isə|at|to|qeder|kimi|dek|teciliyir|tecilidir|tecili|acil|vacibdir|vacib|onemli|mene|lazimdir|yarat|qur|olustur|create|set|please|urgent|asap|and|by|пожалуйста|срочно|и|до)$/;
+  const filler = /^(ve|de|da|ki|ise|isə|at|to|qeder|kimi|dek|teciliyir|tecilidir|tecili|acil|vacibdir|vacib|onemli|mene|lazimdir|yarat|qur|olustur|create|set|please|urgent|asap|and|by|пожалуйста|срочно|и|до|tapsirigi|tapsirigini|tapsiriq|tapsir|gorev|gorevi|gorevini)$/;
   let core = mask.split(/\s+/).filter(w => w && !filler.test(norm(w).replace(/[^a-zа-яё]/g, '')) && !/^[,;.\-]+$/.test(w)).join(' ').replace(/^[,;.\s-]+|[,;\s-]+$/g, '');
   let title = core.length >= 4 ? core : wantsRemind ? 'Xatırlatma' : text.trim();
   title = (title[0] || '').toLocaleUpperCase('tr') + title.slice(1);

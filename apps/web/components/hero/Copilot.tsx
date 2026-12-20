@@ -14,6 +14,7 @@ type Props = {
   onReplay: () => void;
   members?: ApiMember[];
   meId?: string;
+  placeholder?: string;
 };
 
 const toBakuInput = (iso?: string | null) => {
@@ -22,7 +23,7 @@ const toBakuInput = (iso?: string | null) => {
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
 };
 
-export function Copilot({ onDone, members = [], meId = "" }: Props) {
+export function Copilot({ onDone, members = [], meId = "", placeholder }: Props) {
   const reduce = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<OrbMode>("idle");
@@ -97,7 +98,7 @@ export function Copilot({ onDone, members = [], meId = "" }: Props) {
   return (
     <>
       <motion.section
-        aria-label="Leyla AI copilot"
+        aria-label="JARWIS Copilot"
         initial={reduce ? false : { opacity: 0, y: 20, scaleY: 0.9 }}
         animate={{ opacity: 1, y: 0, scaleY: 1 }}
         transition={{ ...JELLY, delay: 0.12, opacity: { duration: 0.25, delay: 0.12 } }}
@@ -112,7 +113,7 @@ export function Copilot({ onDone, members = [], meId = "" }: Props) {
             />
           )}
 
-          <div className="shrink-0">
+          <div className="shrink-0 overflow-hidden rounded-full">
             <CopilotOrb mode={mode} size={74} />
           </div>
 
@@ -129,7 +130,7 @@ export function Copilot({ onDone, members = [], meId = "" }: Props) {
               <input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
+                placeholder={placeholder || "Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"}
                 style={{ outline: "none", boxShadow: "none" }}
                 className="min-w-0 flex-1 rounded-none border-0 bg-transparent text-[14px] text-ink outline-none focus:outline-none focus-visible:outline-none placeholder:text-ink-3"
               />

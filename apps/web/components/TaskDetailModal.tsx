@@ -218,20 +218,26 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
         </div>
 
         <div className="mt-4 flex flex-col gap-3.5">
-          <input
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
-          />
+          <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+            Tapşırıq başlığı
+            <input
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+            />
+          </label>
 
-          <textarea
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Qeyd / açıqlama…"
-            className="w-full rounded-xl border border-line bg-white px-3.5 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
-          />
+          <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+            Qeyd / açıqlama
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Əlavə qeydlər…"
+              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-[13.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+            />
+          </label>
 
           <div className="grid grid-cols-2 gap-2.5">
             <SelectMenu
@@ -257,6 +263,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
           </div>
 
           <div className="flex flex-col gap-1.5">
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Son tarix</span>
             <div className="flex items-center gap-2">
               <input
                 type="datetime-local"

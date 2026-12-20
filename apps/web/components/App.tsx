@@ -10,13 +10,14 @@ import {
   Settings,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
-import { LogoMark, Mascot } from "@/components/ui/Brand";
+import { LogoMark } from "@/components/ui/Brand";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
@@ -454,13 +455,10 @@ export default function App() {
       </div>
 
       {/* Desktop Sidebar (07-kanbo) */}
-      <aside className="relative z-10 hidden h-screen w-[248px] shrink-0 flex-col overflow-y-auto px-4 pb-4 pt-5 lg:sticky lg:top-0 lg:flex">
-        <div className="flex items-center gap-2.5 px-1.5">
-          <LogoMark size={36} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="font-display text-[21px] font-bold tracking-[-0.02em]">JARWIS</div>
-            <div className="truncate text-[11.5px] font-medium text-ink-3">{co.name}</div>
-          </div>
+      <aside className="relative z-10 hidden h-screen w-[240px] shrink-0 flex-col overflow-y-auto px-4 pb-4 pt-5 md:sticky md:top-0 md:flex">
+        <div className="px-1.5">
+          <div className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">JARWIS</div>
+          <div className="truncate text-[12px] font-medium text-ink-3">{co.name}</div>
         </div>
 
         <label className="mt-5 flex h-10 items-center gap-2 rounded-2xl border border-white/70 bg-white/60 px-3 text-[13px] text-ink-3 focus-within:bg-white">
@@ -475,7 +473,18 @@ export default function App() {
             placeholder={L.search}
             className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
           />
-          <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label={L.close}
+              className="grid h-5 w-5 place-items-center rounded-md text-ink-3 hover:bg-ink/[0.08] hover:text-ink"
+            >
+              <X size={13} />
+            </button>
+          ) : (
+            <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
+          )}
         </label>
 
         <nav className="mt-3 flex flex-col gap-0.5">
@@ -531,14 +540,6 @@ export default function App() {
         </div>
 
         <div className="mt-auto pt-4">
-          <div className="mb-2.5 flex items-center gap-2.5 rounded-[22px] border border-white/90 bg-white/75 p-3 shadow-xs">
-            <Mascot size={52} />
-            <div className="min-w-0 leading-tight">
-              <div className="font-display text-[13px] font-bold text-ink">{L.voiceTitle}</div>
-              <div className="text-[11.5px] text-ink-3">{L.voiceReady}</div>
-            </div>
-          </div>
-
           <div className="flex items-center gap-2.5 rounded-2xl bg-white/75 p-2.5">
             <button
               type="button"
@@ -576,8 +577,8 @@ export default function App() {
       </aside>
 
       {/* Main Floating Sheet (07-kanbo) */}
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col lg:p-3 lg:pl-0">
-        <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet lg:min-h-[calc(100vh-24px)] lg:rounded-[32px] lg:border lg:border-white/80">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col md:p-3 md:pl-0">
+        <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:min-h-[calc(100vh-24px)] md:rounded-[32px] md:border md:border-white/80">
           {/* Header */}
           <header className="border-b border-line px-5 pt-5 pb-3 lg:px-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -600,7 +601,7 @@ export default function App() {
                     setProfileOpen(true);
                   }}
                   title={L.editProfile}
-                  className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-white bg-lilac font-display text-[14px] font-bold text-lilac-ink shadow-xs lg:hidden"
+                  className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-white bg-lilac font-display text-[14px] font-bold text-lilac-ink shadow-xs md:hidden"
                 >
                   {myPfp ? <img src={myPfp} alt={me.full_name} className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
                 </button>
@@ -662,6 +663,7 @@ export default function App() {
                 hops={hops}
                 estimates={false}
                 scan={0}
+                lang={me.language || "az"}
                 onAdvance={handleKanboAdvance}
                 onDropTask={handleKanboDrop}
                 onSelectTask={(id) => {
@@ -816,7 +818,7 @@ export default function App() {
               </div>
             )}
 
-            {view === "ai" && <LeylaSettings companyId={co.id} myPhone={me.phone} />}
+            {view === "ai" && <LeylaSettings companyId={co.id} myPhone={me.phone} lang={me.language || "az"} />}
           </div>
         </div>
       </main>
@@ -913,7 +915,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => { setProfileOpen(false); setToken(""); setMe(null); setCo(null); }}
-                  className="mr-auto rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink lg:hidden"
+                  className="mr-auto rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink md:hidden"
                 >
                   {L.logout}
                 </button>
@@ -942,28 +944,37 @@ export default function App() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-xs" onClick={(e) => e.target === e.currentTarget && setAddMode(null)}>
           <form onSubmit={submitQuickAdd} className="modal-card-3d clay w-full max-w-[380px] rounded-[24px] bg-sheet p-5">
             <h3 className="font-display text-[17px] font-bold text-ink">{addMode === "branch" ? "Yeni filial" : "Yeni işçi"}</h3>
-            <div className="mt-3 flex flex-col gap-2.5">
-              <input
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder={addMode === "branch" ? "Filial adı" : "Ad Soyad"}
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
-              />
+            <div className="mt-3 flex flex-col gap-3">
+              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                {addMode === "branch" ? "Filial adı" : L.fullName}
+                <input
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder={addMode === "branch" ? "Mərkəz filial" : "Rəşad Əliyev"}
+                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
               {addMode === "member" && (
                 <>
-                  <input
-                    required
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                    placeholder="+994501234567"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px]"
-                  />
-                  <SelectMenu
-                    value={newBranchId}
-                    onChange={setNewBranchId}
-                    options={[{ value: "", label: "Filialsız" }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
-                  />
+                  <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                    Telefon
+                    <input
+                      required
+                      value={newPhone}
+                      onChange={(e) => setNewPhone(e.target.value)}
+                      placeholder="+994501234567"
+                      className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                    />
+                  </label>
+                  <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                    <div className="mb-1.5">Filial</div>
+                    <SelectMenu
+                      value={newBranchId}
+                      onChange={setNewBranchId}
+                      options={[{ value: "", label: "Filialsız" }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
+                    />
+                  </div>
                 </>
               )}
               <div className="mt-2 flex justify-end gap-2">
