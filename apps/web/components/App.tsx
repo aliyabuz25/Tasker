@@ -728,7 +728,7 @@ export default function App() {
       </div>
 
       {/* Desktop Sidebar (07-kanbo) */}
-      <aside className="relative z-10 hidden h-screen w-[240px] shrink-0 flex-col overflow-y-auto px-4 pb-4 pt-5 md:sticky md:top-0 md:flex">
+      <aside className="relative z-10 hidden h-screen w-[240px] shrink-0 flex-col overflow-hidden px-4 pb-4 pt-5 md:sticky md:top-0 md:flex">
         <div className="px-1.5">
           <div className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">JARWIS</div>
           <div className="truncate text-[12px] font-medium text-ink-3">{co.name}</div>
@@ -790,7 +790,7 @@ export default function App() {
             <Plus size={14} />
           </button>
         </div>
-        <div className="mt-2 flex flex-col gap-1">
+        <div className="no-scrollbar mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           <button
             type="button"
             onClick={() => setBranchFilter(null)}
@@ -812,7 +812,7 @@ export default function App() {
           ))}
         </div>
 
-        <div className="mt-auto pt-4">
+        <div className="mt-3 shrink-0 pt-2">
           <div className="flex items-center gap-1.5 rounded-2xl bg-white/75 p-2">
             <button
               type="button"
