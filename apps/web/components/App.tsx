@@ -1099,54 +1099,136 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="clay rounded-[24px] bg-white p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-[16px] font-bold text-ink">{L.day}</h3>
-                    <button
-                      type="button"
-                      onClick={() => setVoiceOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
-                    >
-                      <Mic size={14} /> {L.voiceTitle}
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {filteredTasks.map((t) => {
-                      const isLate = Boolean(t.due_at && t.status !== "done" && new Date(t.due_at) < new Date());
-                      return (
-                        <div
-                          key={t.id}
-                          onClick={(e) => {
-                            if ((e.target as HTMLElement).closest("button")) return;
-                            setEditTask(t);
-                          }}
-                          className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas/60 px-4 py-3 transition hover:border-line-strong hover:bg-canvas"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className={`font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
-                              <span className={isLate ? "font-semibold text-rose-ink" : ""}>{fmtDate(t.due_at)}</span>
-                              {t.duration_min ? <span>· {t.duration_min} dəq</span> : null}
-                              {t.sub_total ? <span className="font-semibold text-lilac-ink">· {t.sub_done}/{t.sub_total}</span> : null}
-                              <span>·</span>
-                              <span>{t.assignees.map((a) => a.name).join(", ") || "—"}</span>
-                            </div>
+                {(() => {
+                  const pad = (n: number) => String(n).padStart(2, "0");
+                  const fmtTime = (iso: string) => {
+                    const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
+                    return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+                  };
+                  const fmtEnd = (iso: string, dur?: number | null) => {
+                    if (!dur) return null;
+                    const d = new Date(new Date(iso).getTime() + dur * 60e3 + 4 * 3600e3);
+                    return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+                  };
+                  const scheduled = filteredTasks
+                    .filter((t) => Boolean(t.due_at))
+                    .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime());
+                  const inbox = filteredTasks.filter((t) => !t.due_at);
+                  const overdueTasks = scheduled.filter((t) => t.status !== "done" && new Date(t.due_at!) < new Date());
+                  const replanOverdue = async () => {
+                    const tomorrow = new Date(Date.now() + 864e5);
+                    for (const t of overdueTasks) {
+                      const orig = new Date(t.due_at!);
+                      const next = new Date(tomorrow);
+                      next.setUTCHours(orig.getUTCHours(), orig.getUTCMinutes(), 0, 0);
+                      await api("PATCH", `/tasks/${t.id}`, { due_at: next.toISOString() }).catch(() => {});
+                    }
+                    if (co) await loadAll(co.id);
+                  };
+                  return (
+                    <div className="flex flex-col gap-4">
+                      {/* Hourly Timeline (Time Blocking) */}
+                      <div className="rounded-2xl border border-line bg-white/75 p-4 sm:p-5">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-display text-[16px] font-bold text-ink">Timeline</h3>
+                            <p className="text-[12px] text-ink-3">{scheduled.length} planlaşdırılmış tapşırıq</p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => advanceTask(t, t.status === "done" ? "todo" : "done")}
-                            className={`shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${
-                              t.status === "done" ? "border border-line bg-white text-ink-2" : "bg-ink text-white hover:opacity-90"
-                            }`}
-                          >
-                            {t.status === "done" ? L.undo : L.complete}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            {overdueTasks.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={replanOverdue}
+                                className="rounded-xl border border-rose bg-rose/35 px-3 py-1.5 text-[12px] font-semibold text-rose-ink hover:bg-rose/50"
+                              >
+                                Yenidən planla ({overdueTasks.length})
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setVoiceOpen(true)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+                            >
+                              <Mic size={14} /> {L.voiceTitle}
+                            </button>
+                          </div>
                         </div>
-                      );
-                    })}
-                    {!filteredTasks.length && <div className="py-8 text-center text-[13.5px] text-ink-3">—</div>}
-                  </div>
-                </div>
+
+                        <div className="relative flex flex-col gap-2.5">
+                          {scheduled.map((t) => {
+                            const start = fmtTime(t.due_at!);
+                            const end = fmtEnd(t.due_at!, t.duration_min);
+                            const isLate = t.status !== "done" && new Date(t.due_at!) < new Date();
+                            const accent =
+                              t.priority === "urgent"
+                                ? "bg-rose-deep"
+                                : t.priority === "high"
+                                  ? "bg-peach-deep"
+                                  : t.status === "done"
+                                    ? "bg-mint-deep"
+                                    : "bg-lilac-deep";
+                            return (
+                              <div
+                                key={t.id}
+                                onClick={(e) => {
+                                  if ((e.target as HTMLElement).closest("button")) return;
+                                  setEditTask(t);
+                                }}
+                                className="group flex cursor-pointer items-stretch gap-3 rounded-2xl border border-line bg-canvas/55 px-3.5 py-3 transition hover:border-line-strong hover:bg-canvas"
+                              >
+                                <div className="flex w-[64px] shrink-0 flex-col justify-center text-right tabular">
+                                  <span className={`font-display text-[13.5px] font-bold ${isLate ? "text-rose-ink" : "text-ink"}`}>{start}</span>
+                                  {end && <span className="text-[11px] text-ink-3">{end}</span>}
+                                </div>
+                                <span className={`w-1 shrink-0 rounded-full ${accent}`} />
+                                <div className="min-w-0 flex-1">
+                                  <div className={`truncate font-semibold text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ink-3">
+                                    <span>{fmtDate(t.due_at)}</span>
+                                    {t.duration_min ? <span className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 font-semibold text-ink-2">{t.duration_min} dəq</span> : null}
+                                    {t.sub_total ? <span className="font-semibold text-lilac-ink">{t.sub_done}/{t.sub_total}</span> : null}
+                                    <span>· {t.assignees.map((a) => a.name).join(", ") || "—"}</span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => advanceTask(t, t.status === "done" ? "todo" : "done")}
+                                  className={`shrink-0 self-center rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${
+                                    t.status === "done" ? "border border-line bg-white text-ink-2" : "bg-ink text-white hover:opacity-90"
+                                  }`}
+                                >
+                                  {t.status === "done" ? L.undo : L.complete}
+                                </button>
+                              </div>
+                            );
+                          })}
+                          {!scheduled.length && <div className="py-8 text-center text-[13.5px] text-ink-3">—</div>}
+                        </div>
+                      </div>
+
+                      {/* Inbox (Unscheduled tasks) */}
+                      <div className="rounded-2xl border border-line bg-white/75 p-4 sm:p-5">
+                        <div className="mb-3 flex items-center justify-between">
+                          <h3 className="font-display text-[15px] font-bold text-ink">Inbox</h3>
+                          <span className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink-3 tabular">{inbox.length}</span>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          {inbox.map((t) => (
+                            <div
+                              key={t.id}
+                              onClick={() => setEditTask(t)}
+                              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-canvas/50 px-3.5 py-2.5 transition hover:border-line-strong hover:bg-canvas"
+                            >
+                              <span className={`truncate text-[13.5px] font-medium text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</span>
+                              <span className="shrink-0 text-[11.5px] text-ink-3">{t.assignees.map((a) => a.name).join(", ") || "—"}</span>
+                            </div>
+                          ))}
+                          {!inbox.length && <div className="py-4 text-center text-[12.5px] text-ink-3">Zamanı təyin edilməmiş tapşırıq yoxdur</div>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
