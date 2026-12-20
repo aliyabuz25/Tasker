@@ -29,7 +29,6 @@ import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
-import { LogoMark } from "@/components/ui/Brand";
 import { LanguageFab } from "@/components/ui/LanguageFab";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
@@ -435,16 +434,7 @@ export default function App() {
   const lateCount = filteredTasks.filter((t) => t.due_at && t.status !== "done" && new Date(t.due_at) < new Date()).length;
   const pct = filteredTasks.length ? Math.round((doneCount / filteredTasks.length) * 100) : 0;
 
-  if (!ready) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-canvas text-ink-2">
-        <div className="flex items-center gap-3">
-          <LogoMark size={36} />
-          <span className="font-display text-lg font-bold text-ink">JARWIS yüklənir…</span>
-        </div>
-      </div>
-    );
-  }
+  if (!ready) return null;
 
   // Cardless Full-Screen Login / First-run Admin Setup screen
   if (!me) {
@@ -675,8 +665,7 @@ export default function App() {
     return (
       <div className="grid min-h-screen place-items-center bg-canvas p-4">
         <div className="clay w-full max-w-[400px] rounded-[28px] bg-sheet p-7">
-          <div className="mb-4 flex items-center gap-3">
-            <LogoMark size={38} />
+          <div className="mb-4">
             <h1 className="font-display text-[20px] font-bold text-ink">Şirkətinizi yaradın</h1>
           </div>
           <form onSubmit={createCompany} className="flex flex-col gap-3">
