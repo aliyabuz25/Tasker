@@ -475,64 +475,96 @@ export default function App() {
                 <motion.form
                   key="setup"
                   onSubmit={setupAdmin}
-                  initial={{ opacity: 0, x: 24 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -24 }}
-                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex flex-col gap-6"
+                  initial="hidden"
+                  animate="show"
+                  exit={{ opacity: 0, x: -20, transition: { duration: 0.18 } }}
+                  variants={{
+                    hidden: { opacity: 0 },
+                    show: { opacity: 1, transition: { staggerChildren: 0.065, delayChildren: 0.04 } },
+                  }}
+                  className="flex flex-col gap-7"
                 >
-                  <div>
-                    <h1 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px]">
+                  <motion.div
+                    variants={{
+                      hidden: { opacity: 0, y: 18 },
+                      show: { opacity: 1, y: 0, transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } },
+                    }}
+                  >
+                    <h1 className="font-display text-[36px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[44px]">
                       İlk Admin hesabı
                     </h1>
-                    <p className="mt-2 text-[14.5px] text-ink-2">
+                    <p className="mt-2.5 text-[15px] leading-relaxed text-ink-2">
                       Sistemdə yalnız bir dəfə qurulur. Admin yaradıldıqdan sonra bu səhifə qalıcı bağlanır.
                     </p>
-                  </div>
+                  </motion.div>
 
-                  <div className="flex flex-col gap-5">
-                    <label className="block">
-                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">Şirkət adı</span>
+                  <div className="flex flex-col gap-6">
+                    <motion.label
+                      variants={{
+                        hidden: { opacity: 0, y: 14 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                      }}
+                      className="block"
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">Şirkət adı</span>
                       <input
                         required
                         autoFocus
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
                         placeholder="Valizada Group"
-                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                        className="mt-1 w-full border-0 border-b border-line-strong bg-transparent py-2.5 text-[21px] font-medium tracking-[-0.01em] text-ink transition-colors duration-200 focus:border-ink placeholder:text-ink-3/45"
                       />
-                    </label>
-                    <label className="block">
-                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">{authL.fullName}</span>
+                    </motion.label>
+                    <motion.label
+                      variants={{
+                        hidden: { opacity: 0, y: 14 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                      }}
+                      className="block"
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">{authL.fullName}</span>
                       <input
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Ali Valizada"
-                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                        className="mt-1 w-full border-0 border-b border-line-strong bg-transparent py-2.5 text-[21px] font-medium tracking-[-0.01em] text-ink transition-colors duration-200 focus:border-ink placeholder:text-ink-3/45"
                       />
-                    </label>
-                    <label className="block">
-                      <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-ink-3">Telefon</span>
+                    </motion.label>
+                    <motion.label
+                      variants={{
+                        hidden: { opacity: 0, y: 14 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                      }}
+                      className="block"
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">Telefon</span>
                       <input
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+994501112233"
-                        className="mt-1 w-full border-0 border-b-2 border-line-strong bg-transparent py-2.5 text-[20px] font-medium tabular text-ink outline-none transition-colors focus:border-lilac-deep placeholder:text-ink-3/50"
+                        className="mt-1 w-full border-0 border-b border-line-strong bg-transparent py-2.5 text-[21px] font-medium tabular tracking-[-0.01em] text-ink transition-colors duration-200 focus:border-ink placeholder:text-ink-3/45"
                       />
-                    </label>
+                    </motion.label>
                   </div>
 
                   {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
 
-                  <button
+                  <motion.button
                     type="submit"
-                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
+                    variants={{
+                      hidden: { opacity: 0, y: 14, scale: 0.98 },
+                      show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                    }}
+                    whileHover={{ scale: 1.015 }}
+                    whileTap={{ scale: 0.985 }}
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(35,33,43,0.45)] transition-opacity hover:opacity-92"
                   >
                     <span>Admin kimi başla</span>
                     <ArrowRight size={17} />
-                  </button>
+                  </motion.button>
                 </motion.form>
               )}
 
