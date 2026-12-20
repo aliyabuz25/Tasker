@@ -112,6 +112,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     if (!open) {
       stopAllCapture();
       setErr("");
+      serverSttRef.current = false;
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -296,7 +297,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     const isIOS = detectIOS();
     const isMobile = detectMobile();
     const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
-    if (!SR || serverSttRef.current) {
+    if (!SR || (isMobile && serverSttRef.current)) {
       startRecorderFallback();
       return;
     }
@@ -327,11 +328,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       stopAnim();
       setVoiceMode("idle");
       if (e.error === "aborted") return;
-      if (e.error === "language-not-supported" && isIOS && lang === "az-AZ") {
-        setHint("iPhone-da TR səs tanıma ilə davam edilir…");
+      if (e.error === "language-not-supported" && lang === "az-AZ") {
+        setHint("WebKit səs tanıma TR dili ilə davam edilir…");
         return toggleVoice("tr-TR");
       }
-      if (["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
+      if (isMobile && ["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
         serverSttRef.current = true;
         return startRecorderFallback();
       }
@@ -340,7 +341,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
           ? "Mikrofona icazə verilməyib."
           : e.error === "no-speech"
             ? "Səs eşidilmədi, yenidən cəhd edin."
-            : "Səs tanıma xətası: " + e.error
+            : e.error === "network"
+              ? "WebKit səs tanıma üçün internet bağlantısını yoxlayın (Chrome/Edge/Safari)."
+              : "Səs tanıma xətası: " + e.error
       );
     };
 
