@@ -389,6 +389,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       };
 
       recRef.current = rec;
+      setVoiceMode("listening");
+      setHint("Dinləyirəm…");
+      startAnim(null, false);
       try {
         rec.start();
       } catch {
@@ -399,10 +402,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
         setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
         return;
       }
-      setVoiceMode("listening");
-      setHint("Dinləyirəm… bitirəndə dairəyə basın");
-      // Avoid opening a second competing getUserMedia stream alongside WebKit SpeechRecognition
-      startAnim(null, false);
     };
 
     startSession(lang);
@@ -513,38 +512,39 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
         </div>
 
         {!draft ? (
-          <div className="mt-4 flex flex-col items-center gap-3">
+          <div className="mt-5 flex flex-col items-center gap-4">
             <button
               ref={orbRef}
               type="button"
               disabled={transcribing}
               onClick={() => toggleVoice()}
               aria-label="Səsli dinləmə"
-              className={`grid h-32 w-32 touch-manipulation select-none place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_18px_42px_-10px_rgba(138,104,238,0.52)] transition-[border-radius,transform,opacity] duration-100 disabled:opacity-60 ${
-                listening ? "ring-8 ring-lilac-deep/20" : ""
+              className={`grid h-28 w-28 touch-manipulation select-none place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_14px_34px_-10px_rgba(138,104,238,0.5)] transition-[transform,opacity] duration-150 disabled:opacity-60 ${
+                listening ? "ring-8 ring-lilac-deep/20" : "hover:scale-[1.03] active:scale-95"
               }`}
               style={{
                 background: "radial-gradient(circle at 32% 28%, #ffd6c2 0%, #8a68ee 42%, #4f8fea 76%, #2f9a63 100%)",
               }}
             >
-              {listening ? <Square size={28} /> : <Mic size={32} />}
+              {listening ? <Square size={24} /> : <Mic size={28} />}
             </button>
 
             <div
               ref={liveRef}
-              className="max-h-24 w-full overflow-auto rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-center text-[14px] font-medium text-ink"
+              className="max-h-20 min-h-[44px] w-full overflow-auto rounded-2xl border border-line bg-canvas/70 px-3.5 py-2.5 text-center text-[14px] font-medium text-ink"
             >
-              {text.trim() || <span className="font-normal text-ink-3">Dairəyə basıb danışın… sözləriniz burada canlı görünəcək</span>}
+              {text.trim() || <span className="font-normal text-ink-3">Danışmaq üçün dairəyə toxunun</span>}
             </div>
 
             <textarea
               rows={2}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Və ya bura yazın (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)"
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
+              placeholder="Və ya bura yazın…"
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
             />
-            <div className="text-center text-[12px] text-ink-3">{err ? <span className="font-semibold text-rose-ink">{err}</span> : hint}</div>
+            {err && <div className="text-center text-[12px] font-semibold text-rose-ink">{err}</div>}
+            {!err && listening && <div className="text-center text-[12px] font-medium text-lilac-ink">{hint}</div>}
 
             <input
               ref={fileInputRef}
@@ -554,28 +554,20 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
               hidden
               onChange={(e) => handleAudioFile(e.target.files?.[0])}
             />
-            <div className="mt-1 flex w-full flex-wrap items-center justify-end gap-2">
+            <div className="mt-1 flex w-full items-center justify-between gap-2">
               <button
                 type="button"
                 disabled={transcribing || listening}
                 onClick={() => fileInputRef.current?.click()}
-                className="mr-auto rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+                className="rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
               >
                 Səs faylı
               </button>
               <button
                 type="button"
-                disabled={transcribing}
-                onClick={() => toggleVoice()}
-                className="rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
-              >
-                {transcribing ? "Çevrilir…" : listening ? "Dayandır" : "Danış"}
-              </button>
-              <button
-                type="button"
-                disabled={busy || transcribing}
+                disabled={busy || transcribing || !text.trim()}
                 onClick={prepare}
-                className="rounded-xl bg-ink px-4 py-2 text-[13.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                className="rounded-xl bg-ink px-5 py-2 text-[13.5px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
               >
                 {busy ? "Hazırlanır…" : "Hazırla"}
               </button>
