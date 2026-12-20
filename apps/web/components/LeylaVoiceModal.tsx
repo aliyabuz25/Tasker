@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Paperclip, Square } from "lucide-react";
+import { Bell, Briefcase, Calendar, ChevronRight, Clock, Mic, Paperclip, Square, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
@@ -51,8 +51,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<any>(null);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [remindAt, setRemindAt] = useState("");
   const [durationMin, setDurationMin] = useState<number>(30);
@@ -452,6 +453,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       setDraft(card);
       setStep(1);
       setTitle(card.proposal.title || text.trim());
+      setNotes(card.proposal.description || "");
       setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
       setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
       setDurationMin(card.proposal.duration_min || 30);
@@ -474,6 +476,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       const subtasks = subtasksText.split("\n").map((s) => s.trim()).filter(Boolean);
       await api("POST", `/messages/${draft.id}/confirm`, {
         title: title.trim(),
+        description: notes.trim() || undefined,
         assignee_ids: [...selected],
         due_at,
         remind_at,
@@ -624,193 +627,303 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
             </div>
           </div>
         ) : (
-          <div className="mt-4 flex flex-col gap-4">
-            {/* Step progress bar (Structured-style 3-step flow) */}
-            <div className="flex items-center gap-2">
-              {([1, 2, 3] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStep(s)}
-                  className={`h-1.5 flex-1 rounded-full transition-all ${
-                    s <= step ? "bg-lilac-deep" : "bg-line-strong"
-                  }`}
-                  aria-label={`Addım ${s}`}
-                />
-              ))}
-              <span className="ml-1 shrink-0 text-[11px] font-bold text-ink-3 tabular">{step}/3</span>
-            </div>
+          (() => {
+            const pad = (n: number) => String(n).padStart(2, "0");
+            const baseDate = remindAt ? remindAt.slice(0, 10) : (() => {
+              const b = new Date(Date.now() + 4 * 3600e3);
+              return `${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}`;
+            })();
+            const [hh, mm] = (remindAt ? remindAt.slice(11, 16) : "10:00").split(":").map(Number);
+            const curMin = (Number.isFinite(hh) ? hh : 10) * 60 + (Number.isFinite(mm) ? mm : 0);
+            const fmtM = (m: number) => {
+              const w = ((m % 1440) + 1440) % 1440;
+              return `${pad(Math.floor(w / 60))}:${pad(w % 60)}`;
+            };
+            const setMinutes = (m: number) => {
+              const w = ((m % 1440) + 1440) % 1440;
+              setRemindAt(`${baseDate}T${fmtM(w)}`);
+            };
+            const rangeText = `${fmtM(curMin)}–${fmtM(curMin + durationMin)}`;
+            const durText =
+              durationMin < 60
+                ? `${durationMin} dəq`
+                : durationMin % 60
+                  ? `${Math.floor(durationMin / 60)} saat, ${durationMin % 60} dəq`
+                  : `${durationMin / 60} saat`;
 
-            {step === 1 && (
-              <div className="flex flex-col gap-3.5">
-                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                  Tapşırıq
-                  <input
-                    type="text"
-                    autoFocus
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] font-semibold normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                  />
-                </label>
-                <div>
-                  <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Kimə əlavə olunsun</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {members.map((m) => {
-                      const on = selected.has(m.id);
-                      return (
+            const todayKey = (() => {
+              const b = new Date(Date.now() + 4 * 3600e3);
+              return `${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}`;
+            })();
+            const tomorrowKey = (() => {
+              const b = new Date(Date.now() + 4 * 3600e3 + 864e5);
+              return `${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}`;
+            })();
+            const dateBadge = baseDate === todayKey ? "Bu gün" : baseDate === tomorrowKey ? "Sabah" : baseDate;
+
+            return (
+              <div className="flex flex-col gap-4">
+                {/* Structured Colored Header Preview Card */}
+                <div className="flex items-center gap-3.5 rounded-[22px] bg-[#527da6] p-4 text-white shadow-sm">
+                  <div className="grid h-13 w-13 shrink-0 place-items-center rounded-full border-2 border-white/85 bg-[#2d2f36] text-[#7fb2e6]">
+                    <Briefcase size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11.5px] font-medium text-white/80 tabular">
+                      {rangeText} ({durText})
+                    </div>
+                    <input
+                      type="text"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="Tapşırıq adı…"
+                      className="mt-0.5 w-full border-0 border-b border-white/45 bg-transparent pb-1 font-display text-[18px] font-bold text-white outline-none focus:border-white placeholder:text-white/55"
+                    />
+                  </div>
+                  <span className="h-5 w-5 shrink-0 rounded-full border-2 border-white/85" aria-hidden="true" />
+                </div>
+
+                {step === 1 ? (
+                  <>
+                    {/* Date Row */}
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-canvas/65 px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <Calendar size={16} className="text-rose-deep" />
+                        <input
+                          type="date"
+                          value={baseDate}
+                          onChange={(e) => setRemindAt(`${e.target.value}T${fmtM(curMin)}`)}
+                          className="bg-transparent text-[13.5px] font-semibold text-ink outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
                         <button
-                          key={m.id}
                           type="button"
-                          onClick={() => {
-                            const next = new Set(selected);
-                            if (on) next.delete(m.id);
-                            else next.add(m.id);
-                            setSelected(next);
-                          }}
-                          className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
-                            on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink hover:bg-line"
+                          onClick={() => setRemindAt(`${todayKey}T${fmtM(curMin)}`)}
+                          className={`rounded-lg px-2 py-1 text-[11.5px] font-semibold ${
+                            baseDate === todayKey ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
                           }`}
                         >
-                          {m.full_name}
+                          Bu gün
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
+                        <button
+                          type="button"
+                          onClick={() => setRemindAt(`${tomorrowKey}T${fmtM(curMin)}`)}
+                          className={`rounded-lg px-2 py-1 text-[11.5px] font-semibold ${
+                            baseDate === tomorrowKey ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                          }`}
+                        >
+                          Sabah
+                        </button>
+                      </div>
+                    </div>
 
-            {step === 2 && (
-              <div className="flex flex-col gap-3.5">
-                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                  Başlanğıc vaxtı
-                  <input
-                    type="datetime-local"
-                    value={remindAt}
-                    onChange={(e) => setRemindAt(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] font-medium normal-case tracking-normal text-ink"
-                  />
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { label: "Bu gün 18:00", d: 0, h: 18 },
-                    { label: "Sabah 09:00", d: 1, h: 9 },
-                    { label: "Sabah 10:00", d: 1, h: 10 },
-                    { label: "Sabah 14:00", d: 1, h: 14 },
-                  ].map((q) => (
+                    {/* Structured 15-min Time Wheel */}
+                    <div>
+                      <div className="mb-2 flex items-center justify-between px-1">
+                        <span className="font-display text-[15px] font-bold text-ink">Vaxt</span>
+                        <span className="text-[11.5px] text-ink-3">15 dəq addımlarla seçin</span>
+                      </div>
+                      <div
+                        onWheel={(e) => {
+                          e.preventDefault();
+                          setMinutes(curMin + (e.deltaY > 0 ? 15 : -15));
+                        }}
+                        className="flex flex-col items-center gap-1 rounded-[22px] border border-line bg-canvas/65 py-3 select-none"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setMinutes(curMin - 30)}
+                          className="text-[12px] font-medium text-ink-3/50 tabular hover:text-ink-2"
+                        >
+                          {fmtM(curMin - 30)}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMinutes(curMin - 15)}
+                          className="text-[13.5px] font-semibold text-ink-3 tabular hover:text-ink"
+                        >
+                          {fmtM(curMin - 15)}
+                        </button>
+                        <div className="my-1 flex items-center gap-3 rounded-full bg-rose-deep px-6 py-2 font-display text-[15px] font-bold text-white shadow-sm tabular">
+                          <button type="button" onClick={() => setMinutes(curMin - 15)} aria-label="-15m" className="opacity-75 hover:opacity-100">−</button>
+                          <span>{rangeText}</span>
+                          <button type="button" onClick={() => setMinutes(curMin + 15)} aria-label="+15m" className="opacity-75 hover:opacity-100">+</button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMinutes(curMin + 15)}
+                          className="text-[13.5px] font-semibold text-ink-3 tabular hover:text-ink"
+                        >
+                          {fmtM(curMin + 15)}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMinutes(curMin + 30)}
+                          className="text-[12px] font-medium text-ink-3/50 tabular hover:text-ink-2"
+                        >
+                          {fmtM(curMin + 30)}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Structured Duration Segmented Bar */}
+                    <div>
+                      <div className="mb-2 px-1 font-display text-[15px] font-bold text-ink">Müddət</div>
+                      <div className="grid grid-cols-6 gap-1 rounded-full border border-line bg-canvas/75 p-1">
+                        {[
+                          { m: 15, l: "15" },
+                          { m: 30, l: "30" },
+                          { m: 45, l: "45" },
+                          { m: 60, l: "1s" },
+                          { m: 90, l: "1.5s" },
+                          { m: 120, l: "2s" },
+                        ].map((d) => (
+                          <button
+                            key={d.m}
+                            type="button"
+                            onClick={() => setDurationMin(d.m)}
+                            className={`rounded-full py-2 text-[12.5px] font-bold tabular transition ${
+                              durationMin === d.m
+                                ? "bg-rose-deep text-white shadow-xs"
+                                : "text-ink-2 hover:text-ink"
+                            }`}
+                          >
+                            {d.l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <button
-                      key={q.label}
                       type="button"
-                      onClick={() => {
-                        const b = new Date(Date.now() + 4 * 3600e3 + q.d * 864e5);
-                        const pad = (n: number) => String(n).padStart(2, "0");
-                        setRemindAt(`${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}T${pad(q.h)}:00`);
-                      }}
-                      className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink"
+                      disabled={!title.trim()}
+                      onClick={() => setStep(2)}
+                      className="mt-1 h-12 w-full rounded-full bg-rose-deep font-display text-[15px] font-bold text-white shadow-sm transition hover:opacity-92 disabled:opacity-40"
                     >
-                      {q.label}
+                      Davam et
                     </button>
-                  ))}
-                </div>
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Müddət (Time Block)</span>
-                    {remindAt && (
-                      <span className="text-[11.5px] font-semibold text-lilac-ink tabular">
-                        {remindAt.slice(11, 16)} → {(() => {
-                          const end = new Date(new Date(remindAt + ":00+04:00").getTime() + durationMin * 60e3 + 4 * 3600e3);
-                          return isNaN(end.getTime()) ? "" : `${String(end.getUTCHours()).padStart(2, "0")}:${String(end.getUTCMinutes()).padStart(2, "0")}`;
-                        })()}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[15, 30, 45, 60, 120].map((m) => (
+                  </>
+                ) : (
+                  <>
+                    {/* Step 2: Grouped Structured Summary Card */}
+                    <div className="divide-y divide-line rounded-2xl border border-line bg-canvas/65">
                       <button
-                        key={m}
                         type="button"
-                        onClick={() => setDurationMin(m)}
-                        className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
-                          durationMin === m ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink"
-                        }`}
+                        onClick={() => setStep(1)}
+                        className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
-                        {m >= 60 ? `${m / 60} saat` : `${m} dəq`}
+                        <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
+                          <Calendar size={16} className="text-rose-deep" /> {baseDate}
+                        </span>
+                        <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
+                          {dateBadge} <ChevronRight size={14} />
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="flex flex-col gap-3.5">
-                <div>
-                  <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Vaciblik</div>
-                  <div className="flex gap-1.5">
-                    {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
                       <button
-                        key={v}
                         type="button"
-                        onClick={() => setPriority(v)}
-                        className={`flex-1 rounded-xl border py-2 text-[12.5px] font-semibold transition ${
-                          priority === v ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink"
-                        }`}
+                        onClick={() => setStep(1)}
+                        className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
-                        {l}
+                        <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink tabular">
+                          <Clock size={16} className="text-rose-deep" /> {rangeText}
+                        </span>
+                        <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
+                          {durText} <ChevronRight size={14} />
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                </div>
-                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                  Alt addımlar (hər sətirdə bir addım)
-                  <textarea
-                    rows={3}
-                    value={subtasksText}
-                    onChange={(e) => setSubtasksText(e.target.value)}
-                    placeholder={"Məs: Rəfləri yoxla\nHesabatı göndər"}
-                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
-                  />
-                </label>
-                <div className="rounded-xl border border-line bg-canvas/60 px-3.5 py-2.5 text-[12.5px] text-ink-2">
-                  <div className="font-semibold text-ink">{title}</div>
-                  <div className="mt-0.5 tabular">
-                    {remindAt ? remindAt.replace("T", ", ") : "Tarixsiz"} · {durationMin >= 60 ? `${durationMin / 60} saat` : `${durationMin} dəq`} · {selected.size} icraçı
-                  </div>
-                </div>
-              </div>
-            )}
+                      <div className="flex items-center justify-between px-4 py-2.5">
+                        <span className="flex items-center gap-2.5 text-[13px] font-semibold text-ink">
+                          <Bell size={16} className="text-rose-deep" /> Vaciblik
+                        </span>
+                        <div className="flex gap-1">
+                          {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
+                            <button
+                              key={v}
+                              type="button"
+                              onClick={() => setPriority(v)}
+                              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                                priority === v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                              }`}
+                            >
+                              {l}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
 
-            {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
-            <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-3">
-              <button
-                type="button"
-                onClick={step === 1 ? cancelDraft : () => setStep((s) => (s === 3 ? 2 : 1))}
-                className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
-              >
-                {step === 1 ? "Ləğv et" : "Geri"}
-              </button>
-              {step < 3 ? (
-                <button
-                  type="button"
-                  disabled={step === 1 && (!title.trim() || !selected.size)}
-                  onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
-                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-45"
-                >
-                  İrəli
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={confirm}
-                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                >
-                  {busy ? "Saxlanır…" : "Təsdiqlə"}
-                </button>
-              )}
-            </div>
-          </div>
+                    {/* Participants */}
+                    <div className="rounded-2xl border border-line bg-canvas/65 p-3.5">
+                      <div className="mb-2 flex items-center gap-2 text-[12px] font-bold text-ink-2">
+                        <Users size={14} className="text-ink-3" /> İcraçılar
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {members.map((m) => {
+                          const on = selected.has(m.id);
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                const next = new Set(selected);
+                                if (on) next.delete(m.id);
+                                else next.add(m.id);
+                                setSelected(next);
+                              }}
+                              className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${
+                                on ? "border-rose-deep bg-rose-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
+                              }`}
+                            >
+                              {m.full_name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Subtasks + Notes */}
+                    <div className="divide-y divide-line rounded-2xl border border-line bg-canvas/65">
+                      <textarea
+                        rows={2}
+                        value={subtasksText}
+                        onChange={(e) => setSubtasksText(e.target.value)}
+                        placeholder="Alt addımlar (hər sətirdə bir addım)…"
+                        className="w-full resize-none bg-transparent px-4 py-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3"
+                      />
+                      <textarea
+                        rows={2}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Qeydlər, görüş linki və ya əlavə məlumat…"
+                        className="w-full resize-none bg-transparent px-4 py-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3"
+                      />
+                    </div>
+
+                    {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={cancelDraft}
+                        className="h-12 rounded-full border border-line bg-white px-5 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
+                      >
+                        Ləğv et
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || !title.trim() || !selected.size}
+                        onClick={confirm}
+                        className="h-12 flex-1 rounded-full bg-rose-deep font-display text-[15px] font-bold text-white shadow-sm transition hover:opacity-92 disabled:opacity-45"
+                      >
+                        {busy ? "Yaradılır…" : "Tapşırığı yarat"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })()
         )}
       </div>
     </Modal>
