@@ -445,7 +445,7 @@ export default function App() {
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute -left-24 -top-24 h-[460px] w-[460px] rounded-full bg-lilac/55 blur-3xl" />
           <div className="absolute -right-24 bottom-0 h-[420px] w-[420px] rounded-full bg-sky/45 blur-3xl" />
-          <div className="absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-peach/30 blur-3xl" />
+          <div className="animate-drift-glow absolute left-1/2 top-1/2 h-[380px] w-[380px] rounded-full bg-peach/45 blur-3xl" />
         </div>
 
         {/* Full-width top bar */}
