@@ -44,6 +44,123 @@ function detectMobile() {
   return /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || detectIOS();
 }
 
+function normPhonetic(s: string) {
+  return s
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ə/g, "e")
+    .replace(/ş/g, "s")
+    .replace(/ç/g, "c")
+    .replace(/ğ/g, "g")
+    .replace(/ö/g, "o")
+    .replace(/ü/g, "u")
+    .replace(/ı/g, "i")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function editDist(a: string, b: string) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  const dp = new Array(n + 1);
+  for (let j = 0; j <= n; j++) dp[j] = j;
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+const SUFFIX_RE = /(['’]?(?:dan|dən|nin|nın|nun|nün|ya|yə|la|lə|da|də|in|ın|un|ün|a|ə|e))$/i;
+
+function correctMemberNames(raw: string, members: ApiMember[]) {
+  if (!raw || !members.length) return raw;
+  const entries = members
+    .map((m) => {
+      const full = String(m.full_name || "").trim();
+      const parts = full.split(/\s+/).filter(Boolean);
+      return {
+        full,
+        fullNorm: normPhonetic(full),
+        first: parts[0] || "",
+        firstNorm: normPhonetic(parts[0] || ""),
+        last: parts.slice(1).join(" "),
+        lastNorm: normPhonetic(parts.slice(1).join(" ")),
+      };
+    })
+    .filter((e) => e.first.length >= 2);
+
+  if (!entries.length) return raw;
+
+  const tokens = raw.split(/(\s+)/);
+  // 1. Match 2-word full names (e.g. "Ali Yavuz" -> "Ali Yabuz")
+  for (let i = 0; i < tokens.length - 2; i += 2) {
+    const w1 = tokens[i];
+    const w2 = tokens[i + 2];
+    if (!w1 || !w2) continue;
+    const sufMatch = w2.match(SUFFIX_RE);
+    const suf = sufMatch ? sufMatch[1] : "";
+    const w2Stem = suf ? w2.slice(0, -suf.length) : w2;
+    const pairNorm = normPhonetic(w1 + w2Stem);
+    if (pairNorm.length < 5) continue;
+    for (const e of entries) {
+      if (!e.last) continue;
+      const d = editDist(pairNorm, e.fullNorm);
+      const maxD = e.fullNorm.length >= 7 ? 2 : 1;
+      if (d <= maxD) {
+        tokens[i] = e.first;
+        tokens[i + 2] = e.last + suf;
+        break;
+      }
+    }
+  }
+
+  // 2. Match single-word first or last names (preserving AZ/TR suffixes)
+  for (let i = 0; i < tokens.length; i += 2) {
+    const tok = tokens[i];
+    if (!tok || tok.length < 3) continue;
+    const punctMatch = tok.match(/^([^a-zA-ZəƏöÖüÜğĞşŞçÇıİ]*)(.*?)([^a-zA-ZəƏöÖüÜğĞşŞçÇıİ]*)$/);
+    if (!punctMatch) continue;
+    const [, lead, core, trail] = punctMatch;
+    if (core.length < 3) continue;
+
+    const candidates: Array<{ stem: string; suf: string }> = [{ stem: core, suf: "" }];
+    const sm = core.match(SUFFIX_RE);
+    if (sm && core.length - sm[1].length >= 3) {
+      candidates.push({ stem: core.slice(0, -sm[1].length), suf: sm[1] });
+    }
+
+    let best: { replacement: string; dist: number } | null = null;
+    for (const { stem, suf } of candidates) {
+      const sNorm = normPhonetic(stem);
+      if (sNorm.length < 3) continue;
+      for (const e of entries) {
+        const targets = [
+          { name: e.first, norm: e.firstNorm },
+          ...(e.lastNorm.length >= 4 ? [{ name: e.last, norm: e.lastNorm }] : []),
+        ];
+        for (const t of targets) {
+          if (!t.norm) continue;
+          const d = editDist(sNorm, t.norm);
+          const allowed = d === 0 || (d === 1 && t.norm.length >= 4 && sNorm[0] === t.norm[0]) || (d === 2 && t.norm.length >= 7 && sNorm[0] === t.norm[0]);
+          if (allowed && (!best || d < best.dist)) {
+            best = { replacement: lead + t.name + suf + trail, dist: d };
+          }
+        }
+      }
+    }
+    if (best) tokens[i] = best.replacement;
+  }
+
+  return tokens.join("");
+}
+
 export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = "az", onCreated }: Props) {
   const initialLangIdx = Math.max(0, LANGS.findIndex((l) => l.code === appLang));
   const [langIdx, setLangIdx] = useState(initialLangIdx);
@@ -162,8 +279,14 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   }, [messages.length, busy, open]);
 
   useEffect(() => {
-    if (liveRef.current) liveRef.current.scrollTop = liveRef.current.scrollHeight;
-  }, [text]);
+    const el = liveRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextH = Math.min(el.scrollHeight, 140);
+    el.style.height = `${nextH}px`;
+    el.style.overflowY = el.scrollHeight > 140 ? "auto" : "hidden";
+    if (el.scrollHeight > 140) el.scrollTop = el.scrollHeight;
+  }, [text, open]);
 
   async function startAnim(existingStream: MediaStream | null, useAnalyser: boolean) {
     stopAnim();
@@ -260,7 +383,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
           fr.readAsDataURL(blob);
         });
         const r = await api<{ text: string }>("POST", "/transcribe", { audio: b64, mime, lang: LANGS[langIdx].code });
-        const next = (text.trim() ? text.trim() + " " : "") + (r.text || "").trim();
+        const corrected = correctMemberNames((r.text || "").trim(), members);
+        const next = (text.trim() ? text.trim() + " " : "") + corrected;
         setText(next.trim());
         setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
       } catch (e: any) {
@@ -299,7 +423,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         mime: file.type || (detectIOS() ? "audio/mp4" : "audio/webm"),
         lang: LANGS[langIdx].code,
       });
-      const next = (text.trim() ? text.trim() + " " : "") + (r.text || "").trim();
+      const corrected = correctMemberNames((r.text || "").trim(), members);
+      const next = (text.trim() ? text.trim() + " " : "") + corrected;
       setText(next.trim());
       setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
     } catch (e: any) {
@@ -342,7 +467,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       rec.lang = sessionLang;
       rec.interimResults = true;
       rec.continuous = !isMobile;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = 3;
 
       rec.onstart = () => {
         if (recRef.current !== rec) return;
@@ -360,9 +485,18 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         let interimPart = "";
         for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
-          const chunk = String(r[0]?.transcript || "").trim();
+          let chunk = String(r[0]?.transcript || "").trim();
+          if (r.isFinal && r.length > 1 && members.length) {
+            for (let k = 0; k < r.length; k++) {
+              const alt = String(r[k]?.transcript || "").trim();
+              if (alt && correctMemberNames(alt, members) !== alt) {
+                chunk = alt;
+                break;
+              }
+            }
+          }
           if (!chunk) continue;
-          if (r.isFinal) finalPart += (finalPart ? " " : "") + chunk;
+          if (r.isFinal) finalPart += (finalPart ? " " : "") + correctMemberNames(chunk, members);
           else interimPart += (interimPart ? " " : "") + chunk;
         }
         sessionFinal = finalPart;
@@ -869,7 +1003,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       }
                     }}
                     placeholder={listening ? (micReady ? "Dinləyirəm…" : "Mikrofon açılır…") : "Söhbət edin və ya planınızı yazın…"}
-                    className="max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
+                    className="min-h-[34px] min-w-0 flex-1 resize-none overflow-hidden border-0 bg-transparent py-1.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
                   />
                   <div className="flex shrink-0 items-center gap-1 pb-0.5">
                     <button
