@@ -11,6 +11,8 @@ const LANGS = [
   { code: "tr", bcp: "tr-TR", label: "TR" },
   { code: "ru", bcp: "ru-RU", label: "RU" },
   { code: "en", bcp: "en-US", label: "EN" },
+  { code: "de", bcp: "de-DE", label: "DE" },
+  { code: "fr", bcp: "fr-FR", label: "FR" },
 ];
 
 type VoiceMode = "idle" | "listening" | "transcribing";
@@ -656,34 +658,24 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           }
                         }}
                         aria-label="Geri"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink transition hover:bg-line"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink"
                       >
-                        <ChevronLeft size={18} />
+                        <ChevronLeft size={20} />
                       </button>
                       <Dialog.Title className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
                         {draft ? "Tapşırığı planlaşdır" : "JARWIS AI"}
                       </Dialog.Title>
                       <Dialog.Description className="sr-only">JARWIS AI Planner</Dialog.Description>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <Dialog.Close asChild>
                       <button
                         type="button"
-                        disabled={listening || transcribing}
-                        onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-                        className="rounded-full border border-line-strong bg-canvas px-3 py-1.5 text-[12px] font-bold text-ink hover:bg-line disabled:opacity-50"
+                        aria-label="Bağla"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink"
                       >
-                        {LANGS[langIdx].label}
+                        <X size={19} />
                       </button>
-                      <Dialog.Close asChild>
-                        <button
-                          type="button"
-                          aria-label="Bağla"
-                          className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink-2 transition hover:border-line-strong hover:text-ink"
-                        >
-                          <X size={17} />
-                        </button>
-                      </Dialog.Close>
-                    </div>
+                    </Dialog.Close>
                   </div>
 
                   {/* Spacious Full-Height Canvas */}
@@ -737,30 +729,30 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           )}
                         </div>
                         {m.proposal_state === "pending" && (
-                          <div className="mt-3 grid grid-cols-3 gap-1.5">
+                          <div className="mt-3 flex items-center gap-3 border-t border-line pt-2.5">
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => quickAcceptCard(m)}
-                              className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-deep py-1.5 text-[12px] font-bold text-white transition hover:opacity-90"
+                              className="inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-bold text-rose-deep transition hover:opacity-75"
                             >
-                              <Plus size={13} /> Əlavə et
+                              <Plus size={14} /> Əlavə et
                             </button>
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => openEditorFor(m)}
-                              className="inline-flex items-center justify-center gap-1 rounded-xl bg-rose-deep/85 py-1.5 text-[12px] font-bold text-white transition hover:opacity-90"
+                              className="inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-semibold text-ink-2 transition hover:text-ink"
                             >
-                              <Pencil size={12} /> Redaktə
+                              <Pencil size={13} /> Redaktə
                             </button>
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => discardCard(m)}
-                              className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-deep/35 bg-rose/20 py-1.5 text-[12px] font-bold text-rose-ink transition hover:bg-rose/35"
+                              className="ml-auto inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-semibold text-ink-3 transition hover:text-rose-ink"
                             >
-                              <X size={12} /> Ləğv
+                              <X size={13} /> Ləğv
                             </button>
                           </div>
                         )}
@@ -888,11 +880,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       disabled={transcribing}
                       onClick={() => toggleVoice()}
                       aria-label="Səsli dinləmə"
-                      className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${
-                        listening ? "bg-rose-deep text-white ring-4 ring-rose-deep/20" : "text-ink-2 hover:bg-canvas hover:text-ink"
+                      className={`grid h-9 w-9 place-items-center rounded-full bg-transparent transition active:scale-95 ${
+                        listening ? "text-rose-deep" : "text-ink-2 hover:text-ink"
                       }`}
                     >
-                      {listening ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
+                      {listening ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
                     </button>
                     <button
                       type="button"
@@ -900,18 +892,18 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       onClick={() => imageInputRef.current?.click()}
                       aria-label="Planı skan et"
                       title="Planı skan et (şəkil)"
-                      className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition hover:bg-canvas hover:text-ink disabled:opacity-45"
+                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:text-ink disabled:opacity-45"
                     >
-                      <ScanLine size={18} />
+                      <ScanLine size={19} />
                     </button>
                     <button
                       type="button"
                       disabled={busy || transcribing || (!text.trim() && !scanImg)}
                       onClick={prepare}
                       aria-label="Göndər"
-                      className="grid h-9 w-9 place-items-center rounded-full bg-rose-deep text-white transition hover:opacity-90 disabled:opacity-35"
+                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-rose-deep transition hover:opacity-80 disabled:opacity-30"
                     >
-                      <ArrowUp size={17} strokeWidth={2.5} />
+                      <ArrowUp size={19} strokeWidth={2.5} />
                     </button>
                   </div>
                 </div>
