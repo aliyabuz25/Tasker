@@ -12,7 +12,6 @@ import {
   KanbanSquare,
   Keyboard,
   LogOut,
-  Mic,
   Pause,
   Play,
   Plus,
@@ -20,6 +19,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Timer,
   Trash2,
   UserPlus,
@@ -1491,14 +1491,14 @@ export default function App() {
       {/* Floating Circular-Flag Language Switcher above Desktop Mic FAB */}
       <LanguageFab lang={lang} onChange={changeLang} placement="floating" />
 
-      {/* Desktop Bottom-right AI Voice Assistant FAB */}
+      {/* Desktop Bottom-right AI Assistant FAB */}
       <button
         type="button"
         onClick={() => setVoiceOpen(true)}
-        aria-label="Səsli xatırlatma"
-        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 hidden h-14 w-14 touch-manipulation select-none place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5 active:scale-95 md:grid"
+        aria-label="JARWIS AI"
+        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 hidden h-14 w-14 touch-manipulation select-none place-items-center rounded-full border border-line-strong bg-[#ffffff] text-[#23212b] shadow-[0_12px_28px_rgba(35,33,43,0.18)] transition hover:-translate-y-0.5 active:scale-95 md:grid"
       >
-        <Mic size={24} />
+        <Sparkles size={23} />
       </button>
 
       {/* Native Mobile Bottom Tab Bar */}
@@ -1534,10 +1534,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => setVoiceOpen(true)}
-            aria-label="Səsli xatırlatma"
-            className="mx-auto -mt-5 grid h-13 w-13 touch-manipulation select-none place-items-center rounded-full bg-gradient-to-br from-[#9c7bff] to-[#6f4de0] text-white shadow-[0_10px_24px_rgba(138,104,238,0.48)] ring-4 ring-sheet transition active:scale-95"
+            aria-label="JARWIS AI"
+            className="mx-auto -mt-5 grid h-13 w-13 touch-manipulation select-none place-items-center rounded-full border border-line-strong bg-[#ffffff] text-[#23212b] shadow-[0_10px_24px_rgba(35,33,43,0.2)] ring-4 ring-sheet transition active:scale-95"
           >
-            <Mic size={22} />
+            <Sparkles size={21} />
           </button>
           {(["team", "ai"] as ViewId[]).map((vid) => {
             const n = NAV.find((x) => x.id === vid)!;
