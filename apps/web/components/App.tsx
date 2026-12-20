@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  ArrowLeft,
   CalendarRange,
+  Check,
   Download,
   KanbanSquare,
   Keyboard,
@@ -13,7 +15,9 @@ import {
   RotateCcw,
   Search,
   Settings,
+  ShieldCheck,
   Timer,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -166,7 +170,8 @@ export default function App() {
     });
   }, []);
 
-  // Auth / Company states
+  // Auth / Setup / Company states
+  const [needsSetup, setNeedsSetup] = useState(false);
   const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
@@ -178,6 +183,7 @@ export default function App() {
   const [addMode, setAddMode] = useState<null | "member" | "branch">(null);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [newRole, setNewRole] = useState<"employee" | "manager" | "owner">("employee");
   const [newBranchId, setNewBranchId] = useState("");
 
   // Edit / Delete task modal
@@ -210,6 +216,10 @@ export default function App() {
   }, []);
 
   const boot = useCallback(async () => {
+    try {
+      const st = await api<{ needs_setup: boolean }>("GET", "/auth/setup-status").catch(() => ({ needs_setup: false }));
+      setNeedsSetup(Boolean(st.needs_setup));
+    } catch {}
     if (!getToken()) {
       setReady(true);
       return;
@@ -258,6 +268,25 @@ export default function App() {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     window.scrollTo(0, 0);
   };
+
+  async function setupAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthErr("");
+    try {
+      const r = await api<{ token: string; user: ApiUser; company: ApiCompany }>("POST", "/auth/setup-admin", {
+        company_name: companyName.trim(),
+        full_name: fullName.trim(),
+        phone,
+      });
+      setToken(r.token);
+      setNeedsSetup(false);
+      setMe(r.user);
+      setCo(r.company);
+      await boot();
+    } catch (err: any) {
+      setAuthErr(err.message);
+    }
+  }
 
   async function requestOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -318,12 +347,14 @@ export default function App() {
         await api("POST", `/companies/${co.id}/members`, {
           full_name: newName,
           phone: newPhone,
+          role: newRole,
           branch_id: newBranchId || null,
         });
       }
       setAddMode(null);
       setNewName("");
       setNewPhone("");
+      setNewRole("employee");
       await loadAll(co.id);
     } catch (err) {
       showErr(err);
@@ -413,58 +444,110 @@ export default function App() {
     );
   }
 
-  // Login screen
+  // Login / First-run Admin Setup screen (AAA Quality)
   if (!me) {
+    const authL = tMemory(lang);
     return (
-      <div className="grid min-h-screen place-items-center bg-canvas p-4">
-        <div className="clay w-full max-w-[400px] rounded-[28px] bg-sheet p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <LogoMark size={40} />
+      <div className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas p-4">
+        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-lilac/55 blur-3xl" />
+          <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-sky/45 blur-3xl" />
+        </div>
+        <div className="clay relative z-10 w-full max-w-[420px] rounded-[30px] border border-line-strong bg-sheet p-7">
+          <div className="mb-6 flex items-center justify-between gap-3">
             <div>
-              <h1 className="font-display text-[22px] font-bold text-ink">JARWIS</h1>
-              <p className="text-[12.5px] text-ink-3">Komanda tapşırıqları və xatırlatmalar</p>
+              <h1 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink">JARWIS</h1>
+              <p className="text-[12.5px] text-ink-3">
+                {needsSetup ? "İlk Admin / Sistem Kurulumu" : "Komanda tapşırıqları və xatırlatmalar"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <LanguageFab lang={lang} onChange={changeLang} placement="inline" />
+              <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={authL.lightMode} darkLabel={authL.darkMode} />
             </div>
           </div>
-          {!otpSent ? (
-            <form onSubmit={requestOtp} className="flex flex-col gap-3">
-              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+
+          {needsSetup ? (
+            <form onSubmit={setupAdmin} className="flex flex-col gap-3.5">
+              <div className="flex items-center gap-2 rounded-2xl border border-lilac-deep/30 bg-lilac/30 px-3.5 py-2.5 text-[12.5px] font-medium text-lilac-ink">
+                <ShieldCheck size={16} className="shrink-0" />
+                <span>Birdəfəlik qeydiyyat. Admin yaradıldıqdan sonra bu ekran qalıcı olaraq bağlanır.</span>
+              </div>
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                Şirkət adı
+                <input
+                  required
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="Məs: Valizada Group"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                {authL.fullName}
+                <input
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Ali Valizada"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                Telefon
+                <input
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+994501112233"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                />
+              </label>
+              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
+              <button type="submit" className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
+                <ShieldCheck size={16} />
+                Admin kimi qeydiyyatdan keç
+              </button>
+            </form>
+          ) : !otpSent ? (
+            <form onSubmit={requestOtp} className="flex flex-col gap-3.5">
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
                 Telefon nömrəsi
                 <input
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+994501112233"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
                 />
               </label>
-              {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
-              <button type="submit" className="mt-1 rounded-2xl bg-ink py-2.5 text-[14px] font-semibold text-white">
+              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
+              <button type="submit" className="mt-1 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
                 Kod göndər
               </button>
             </form>
           ) : (
-            <form onSubmit={verifyOtp} className="flex flex-col gap-3">
-              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
+            <form onSubmit={verifyOtp} className="flex flex-col gap-3.5">
+              <button
+                type="button"
+                onClick={() => { setOtpSent(false); setOtpCode(""); setAuthErr(""); }}
+                className="inline-flex w-fit items-center gap-1.5 text-[12.5px] font-semibold text-ink-3 hover:text-ink"
+              >
+                <ArrowLeft size={14} /> Nömrəni dəyiş ({phone})
+              </button>
+              <label className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
                 6 rəqəmli kod
                 <input
                   required
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
                   placeholder="123456"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[16px] font-bold tracking-[0.2em] text-ink outline-none focus:border-lilac-deep"
                 />
               </label>
-              <label className="text-[12px] font-semibold uppercase tracking-wider text-ink-3">
-                Ad Soyad (istəyə bağlı)
-                <input
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Əli"
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
-              {authErr && <p className="text-[13px] font-semibold text-rose-ink">{authErr}</p>}
-              <button type="submit" className="mt-1 rounded-2xl bg-ink py-2.5 text-[14px] font-semibold text-white">
+              {authErr && <p className="rounded-xl bg-rose/35 px-3 py-2 text-[12.5px] font-semibold text-rose-ink">{authErr}</p>}
+              <button type="submit" className="mt-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-[14px] font-semibold text-white transition hover:opacity-90">
+                <Check size={16} />
                 Daxil ol
               </button>
             </form>
@@ -628,17 +711,17 @@ export default function App() {
         </div>
 
         <div className="mt-auto pt-4">
-          <div className="flex items-center gap-2.5 rounded-2xl bg-white/75 p-2.5">
+          <div className="flex items-center gap-1.5 rounded-2xl bg-white/75 p-2">
             <button
               type="button"
               onClick={() => {
                 setProfName(me.full_name);
-                setProfLang(me.language || "az");
+                setProfLang(lang);
                 setProfPfp(myPfp);
                 setProfileOpen(true);
               }}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-              title="Profili redaktə et"
+              className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left"
+              title={L.editProfile}
             >
               {myPfp ? (
                 <img src={myPfp} alt={me.full_name} className="h-9 w-9 shrink-0 rounded-full border border-white object-cover shadow-xs" />
@@ -649,7 +732,7 @@ export default function App() {
               )}
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-[13px] font-semibold text-ink">{me.full_name}</div>
-                <div className="text-[11px] text-ink-3">{L.editProfile}</div>
+                <div className="truncate text-[11px] text-ink-3">{L.editProfile}</div>
               </div>
             </button>
             <button
@@ -657,17 +740,18 @@ export default function App() {
               onClick={() => setShortcutsOpen(true)}
               title={L.shortcuts}
               aria-label={L.shortcuts}
-              className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
             >
-              <Keyboard size={15} />
+              <Keyboard size={14} />
             </button>
             <button
               type="button"
               onClick={() => { setToken(""); setMe(null); setCo(null); }}
               title={L.logout}
-              className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
+              aria-label={L.logout}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
             >
-              <LogOut size={15} />
+              <LogOut size={14} />
             </button>
           </div>
         </div>
@@ -1011,14 +1095,33 @@ export default function App() {
                           {m.full_name.slice(0, 1).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
-                          <div className="truncate text-[12px] text-ink-3">{({ owner: "Sahib", manager: "Menecer", employee: "İşçi" } as Record<string, string>)[m.role] || m.role} · {brName} · {m.phone}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
+                            {co.role === "owner" && m.id !== me.id && (
+                              <button
+                                type="button"
+                                aria-label="Sil"
+                                onClick={async () => {
+                                  try {
+                                    await api("DELETE", `/companies/${co.id}/members/${m.id}`);
+                                    await loadAll(co.id);
+                                  } catch (err) {
+                                    showErr(err);
+                                  }
+                                }}
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-rose/30 hover:text-rose-ink"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                          <div className="truncate text-[12px] text-ink-3">{m.role.toUpperCase()} · {brName} · {m.phone}</div>
                           <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink/[0.07]">
                             <div className="bg-lilac-deep" style={{ width: `${((mOpen.length - mLate) / maxLoad) * 100}%` }} />
                             <div className="bg-rose-deep" style={{ width: `${(mLate / maxLoad) * 100}%` }} />
                           </div>
-                          <div className="mt-1 text-[12px] text-ink-3">
-                            {mOpen.length} açıq{mLate ? <span className="font-semibold text-rose-ink"> · {mLate} gecikir</span> : null}
+                          <div className="mt-1 text-[12px] text-ink-3 tabular">
+                            {mOpen.length} {L.openTasks.toLowerCase()}{mLate ? <span className="font-semibold text-rose-ink"> · {mLate} {L.late.toLowerCase()}</span> : null}
                           </div>
                         </div>
                       </div>
@@ -1268,11 +1371,27 @@ export default function App() {
                     />
                   </label>
                   <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                    <div className="mb-1.5">Rol</div>
+                    <SelectMenu
+                      value={newRole}
+                      onChange={(v) => setNewRole(v as "employee" | "manager" | "owner")}
+                      options={[
+                        { value: "employee", label: "İşçi" },
+                        ...(co.role === "owner"
+                          ? [
+                              { value: "manager", label: "Menecer" },
+                              { value: "owner", label: "Admin / Sahib" },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  </div>
+                  <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
                     <div className="mb-1.5">Filial</div>
                     <SelectMenu
                       value={newBranchId}
                       onChange={setNewBranchId}
-                      options={[{ value: "", label: "Filialsız" }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
+                      options={[{ value: "", label: "—" }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
                     />
                   </div>
                 </>

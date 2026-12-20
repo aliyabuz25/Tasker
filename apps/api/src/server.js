@@ -64,9 +64,44 @@ for (const [path, type] of Object.entries(STATIC))
   app.get(path, async (req, reply) => reply.type(type).header('cache-control', path === '/sw.js' ? 'no-cache' : 'public, max-age=86400')
     .send(fs.readFileSync(new URL('../public' + path, import.meta.url))));
 
+app.get('/auth/setup-status', async () => {
+  const row = (await pool.query("select count(*) as n from members where role='owner'")).rows[0];
+  return { needs_setup: Number(row?.n || 0) === 0 };
+});
+
+app.post('/auth/setup-admin', async (req) => {
+  const companyName = String(req.body?.company_name || '').trim();
+  const fullName = String(req.body?.full_name || '').trim();
+  const phone = normPhone(req.body?.phone);
+  if (companyName.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
+  if (fullName.length < 2) throw fail(400, 'Ad Soyad düzgün deyil');
+  if (phone.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+
+  const result = await tx(null, async (c) => {
+    const owners = (await c.query("select count(*) as n from members where role='owner'")).rows[0];
+    if (Number(owners?.n || 0) > 0) {
+      throw fail(403, 'Sistem artıq qurulub. İlk admin qeydiyyatı birdəfəlikdir və bağlanıb.');
+    }
+    const uid = uuid();
+    const cid = uuid();
+    const user = (await c.query('insert into profiles(id, full_name, phone) values ($1, $2, $3) returning *', [uid, fullName, phone])).rows[0];
+    const company = (await c.query('insert into companies(id, name, owner_id) values ($1, $2, $3) returning *', [cid, companyName, uid])).rows[0];
+    await c.query('insert into members(company_id, user_id, role) values ($1, $2, $3)', [cid, uid, 'owner']);
+    await c.query('insert into projects(id, company_id, name, created_by) values ($1, $2, $3, $4)', [uuid(), cid, 'Ümumi', uid]);
+    return { user, company };
+  });
+
+  return { token: jwt.sign({ sub: result.user.id }, JWT_SECRET, { expiresIn: '30d' }), ...result };
+});
+
 app.post('/auth/request', async (req) => {
   const phone = normPhone(req.body?.phone);
   if (phone.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const owners = Number((await pool.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
+  if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
+    const ex = (await pool.query('select id from profiles where phone=$1', [phone])).rows[0];
+    if (!ex) throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
+  }
   const code = otpCode();
   await pool.query(`insert into otp_codes(phone,code,expires_at) values ($1,$2,$3)
                     on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, code, nowIso(10 * 60e3)]);
@@ -82,6 +117,10 @@ app.post('/auth/verify', async (req) => {
   const user = await tx(null, async c => {
     const ex = await c.query('select * from profiles where phone=$1', [phone]);
     if (ex.rows[0]) return ex.rows[0];
+    const owners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
+    if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
+      throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
+    }
     const name = req.body?.full_name || phone;
     return (await c.query('insert into profiles(id, full_name, phone) values ($1, $2, $3) returning *', [uuid(), name, phone])).rows[0];
   });
@@ -211,6 +250,13 @@ app.post('/companies/:id/members', async req => tx(req.uid, async c => {
 app.get('/companies/:id/members', async req => tx(req.uid, async c => {
   if (!(await memberOf(c, req.uid, req.params.id))) throw fail(404, 'not found');
   return (await c.query(`select p.id, p.full_name, p.phone, m.role, m.branch_id from members m join profiles p on p.id=m.user_id where m.company_id=$1 order by p.full_name`, [req.params.id])).rows;
+}));
+app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c => {
+  const m = await memberOf(c, req.uid, req.params.id);
+  if (!m || m.role !== 'owner') throw fail(403, 'only owner can remove members');
+  if (req.params.userId === req.uid) throw fail(400, 'owner cannot remove themselves');
+  await c.query('delete from members where company_id=$1 and user_id=$2', [req.params.id, req.params.userId]);
+  return { ok: true };
 }));
 
 app.post('/projects', async req => tx(req.uid, async c => {
