@@ -25,7 +25,7 @@ const BOARD_I18N: Record<string, {
     fanOut: "Aç",
     stack: "Yığ",
     overdue: "Gecikir",
-    copilotPlaceholder: "Kimə, nə, nə vaxt… (məs: Rəşada sabah saat 15:00-da depo sayımını xatırlat)",
+    copilotPlaceholder: "Kimə, nə, nə vaxt…",
   },
   tr: {
     cols: { backlog: "Bekliyor", progress: "Devam ediyor", review: "İncelemede", done: "Bitti" },
@@ -33,7 +33,7 @@ const BOARD_I18N: Record<string, {
     fanOut: "Aç",
     stack: "Topla",
     overdue: "Gecikmiş",
-    copilotPlaceholder: "Kime, ne, ne zaman… (örn: Ali'ye yarın saat 15:00'te stok sayımını hatırlat)",
+    copilotPlaceholder: "Kime, ne, ne zaman…",
   },
   en: {
     cols: { backlog: "Backlog", progress: "In progress", review: "Review", done: "Done" },
@@ -41,7 +41,7 @@ const BOARD_I18N: Record<string, {
     fanOut: "Fan out",
     stack: "Stack",
     overdue: "Overdue",
-    copilotPlaceholder: "Who, what, when… (e.g. Remind Ali tomorrow at 15:00 to check inventory)",
+    copilotPlaceholder: "Who, what, when…",
   },
   ru: {
     cols: { backlog: "Ожидает", progress: "В работе", review: "На проверке", done: "Готово" },
@@ -49,7 +49,7 @@ const BOARD_I18N: Record<string, {
     fanOut: "Раскрыть",
     stack: "Свернуть",
     overdue: "Просрочено",
-    copilotPlaceholder: "Кому, что, когда… (напр.: Напомнить Али завтра в 15:00 о проверке склада)",
+    copilotPlaceholder: "Кому, что, когда…",
   },
 };
 
@@ -107,7 +107,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
         <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} />
 
         <LayoutGroup>
-          <div className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-3.5 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
+          <div className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-3.5 sm:overflow-visible sm:pb-0 xl:grid-cols-4">
             {COLUMNS.map((col, ci) => {
               const items = visible.filter((t) => t.column === col.id);
               const t = TONE[col.tone];

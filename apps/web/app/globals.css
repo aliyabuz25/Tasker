@@ -199,7 +199,6 @@ html,
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
-  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* ───────────────────────── Dark theme tokens ───────────────────────── */

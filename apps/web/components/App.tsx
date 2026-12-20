@@ -715,8 +715,8 @@ export default function App() {
               )}
             </div>
 
-            {/* Desktop BlobTabs (07-kanbo) + Board filter */}
-            <div className="mt-3 flex items-center justify-between gap-2 md:mt-4 md:items-end lg:flex-nowrap">
+            {/* Desktop BlobTabs (07-kanbo) + Board filter row beneath */}
+            <div className="mt-3 flex flex-col gap-2.5 md:mt-4">
               <div className="no-scrollbar hidden max-w-full overflow-x-auto md:block">
                 <BlobTabs
                   tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
@@ -732,15 +732,15 @@ export default function App() {
               </div>
 
               {view === "board" && (
-                <div className="flex w-full items-center gap-2 md:mb-2 md:w-auto">
-                  <div className="flex w-full rounded-xl bg-ink/[0.05] p-1 md:w-auto">
+                <div className="flex w-full items-center md:w-auto">
+                  <div className="inline-flex w-full rounded-xl bg-ink/[0.05] p-1 md:w-auto">
                     {(["All", "Mine", "Urgent"] as BoardFilter[]).map((f) => (
                       <button
                         key={f}
                         type="button"
                         onClick={() => setBoardFilter(f)}
-                        className={`flex-1 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold md:flex-none ${
-                          boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3"
+                        className={`flex-1 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors md:flex-none ${
+                          boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3 hover:text-ink-2"
                         }`}
                       >
                         {f === "All" ? L.all : f === "Mine" ? L.mine : L.urgent}

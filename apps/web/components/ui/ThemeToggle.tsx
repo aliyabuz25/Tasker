@@ -81,14 +81,16 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
         }`}
       />
 
-      {/* Sliding spring orb */}
+      {/* Sliding GPU-composited spring orb */}
       <motion.span
-        layout
-        transition={{ type: "spring", stiffness: 520, damping: 32 }}
+        initial={false}
+        animate={{ x: isDark ? 28 : 0 }}
+        transition={{ type: "spring", stiffness: 580, damping: 34, mass: 0.7 }}
+        style={{ willChange: "transform" }}
         className={`relative grid h-[24px] w-[24px] place-items-center rounded-full ${
           isDark
-            ? "ml-auto bg-gradient-to-br from-[#9e7cff] to-[#6848d6] text-white shadow-[0_0_12px_rgba(138,104,238,0.65)]"
-            : "mr-auto bg-gradient-to-br from-[#ffd970] to-[#f59f42] text-white shadow-[0_0_12px_rgba(245,159,66,0.55)]"
+            ? "bg-gradient-to-br from-[#9e7cff] to-[#6848d6] text-white shadow-[0_0_12px_rgba(138,104,238,0.65)]"
+            : "bg-gradient-to-br from-[#ffd970] to-[#f59f42] text-white shadow-[0_0_12px_rgba(245,159,66,0.55)]"
         }`}
       >
         <AnimatePresence mode="wait" initial={false}>
