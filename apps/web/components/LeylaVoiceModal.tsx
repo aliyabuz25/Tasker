@@ -133,13 +133,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     if (idx >= 0) setLangIdx(idx);
   }, [appLang]);
 
-  const loadMessages = useCallback(async () => {
-    try {
-      const list = await api<any[]>("GET", "/messages");
-      if (Array.isArray(list)) setMessages(list.slice(-40));
-    } catch {}
-  }, []);
-
   useEffect(() => {
     if (!open) {
       stopAllCapture();
@@ -148,7 +141,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       serverSttRef.current = false;
       return;
     }
-    loadMessages();
+    setMessages([]);
+    setDraft(null);
+    setAlertsOpen(false);
+    setText("");
+    setScanImg(null);
+    setErr("");
     const onVis = () => {
       if (document.hidden) stopAllCapture();
     };
@@ -157,7 +155,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       document.removeEventListener("visibilitychange", onVis);
       stopAllCapture();
     };
-  }, [open, stopAllCapture, loadMessages]);
+  }, [open, stopAllCapture]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -681,9 +679,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   {/* Spacious Full-Height Canvas */}
                   <div className="soft-scroll flex w-full flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-7">
         {!draft ? (
-          <div className="flex flex-1 flex-col justify-between gap-4 min-h-0">
-            {/* Scrollable AAA Chat Thread */}
-            <div className="soft-scroll flex-1 overflow-y-auto pr-1 flex flex-col gap-3">
+          <div className="jarwis-chat cs-chat-container flex flex-1 flex-col justify-between gap-4 min-h-0">
+            {/* Scrollable Chatscope CDN Message List */}
+            <div className="cs-message-list soft-scroll flex-1 overflow-y-auto pr-1">
+              <div className="cs-message-list__scroll-wrapper flex flex-col gap-2">
               {messages.length === 0 ? (
                 <div className="pt-4 sm:pt-8">
                   <div className="font-display text-[24px] font-bold text-rose-deep sm:text-[28px]">Salam!</div>
@@ -760,24 +759,28 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     );
                   }
                   return (
-                    <div
+                    <section
                       key={m.id}
-                      className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[14px] leading-relaxed ${
-                        isMine
-                          ? "self-end rounded-br-md bg-ink text-white"
-                          : "self-start rounded-bl-md border border-line bg-canvas/75 text-ink"
-                      }`}
+                      className={`cs-message ${isMine ? "cs-message--outgoing" : "cs-message--incoming"}`}
                     >
-                      {m.body}
-                    </div>
+                      <div className="cs-message__content-wrapper">
+                        <div className="cs-message__content">
+                          <div className="cs-message__text">{m.body}</div>
+                        </div>
+                      </div>
+                    </section>
                   );
                 })
               )}
 
               {busy && (
-                <div className="self-start inline-flex items-center gap-2 rounded-2xl border border-rose-deep/35 bg-canvas/80 px-4 py-2.5 text-[13px] font-medium text-ink-2">
-                  <Loader2 size={14} className="animate-spin text-rose-deep" />
-                  {thinkingLabel}
+                <div className="cs-typing-indicator mt-1">
+                  <div className="cs-typing-indicator__indicator">
+                    <div className="cs-typing-indicator__dot" />
+                    <div className="cs-typing-indicator__dot" />
+                    <div className="cs-typing-indicator__dot" />
+                  </div>
+                  <div className="cs-typing-indicator__text">{thinkingLabel}</div>
                 </div>
               )}
 
@@ -791,6 +794,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                 </button>
               )}
               <div ref={chatEndRef} />
+              </div>
             </div>
 
             {/* Bottom-anchored Suggestions + Pill Composer */}

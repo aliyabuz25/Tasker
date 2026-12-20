@@ -355,6 +355,58 @@ html[data-theme="dark"],
 }
 .tabular { font-variant-numeric: tabular-nums; }
 
+/* Chatscope CDN UI Kit theme integration */
+.jarwis-chat.cs-chat-container {
+  background: transparent;
+  border: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+.jarwis-chat .cs-message-list {
+  background: transparent;
+  padding: 0;
+}
+.jarwis-chat .cs-message-list__scroll-wrapper {
+  padding: 0;
+  background: transparent;
+}
+.jarwis-chat .cs-message {
+  margin-top: 0.55rem;
+}
+.jarwis-chat .cs-message--outgoing .cs-message__content {
+  background-color: var(--color-ink);
+  color: #ffffff;
+  border-radius: 18px 18px 4px 18px;
+  padding: 0.65rem 0.95rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.jarwis-chat .cs-message--incoming .cs-message__content {
+  background-color: color-mix(in srgb, var(--color-canvas) 82%, transparent);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-radius: 18px 18px 18px 4px;
+  padding: 0.65rem 0.95rem;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[data-theme="dark"] .jarwis-chat .cs-message--outgoing .cs-message__content {
+  background-color: #8a68ee;
+  color: #ffffff;
+}
+.jarwis-chat .cs-typing-indicator {
+  position: relative;
+  background: transparent;
+  padding: 0.35rem 0;
+}
+.jarwis-chat .cs-typing-indicator__dot {
+  background-color: var(--color-rose-deep);
+}
+.jarwis-chat .cs-typing-indicator__text {
+  color: var(--color-ink-2);
+  font-size: 13px;
+}
+
 /* hatched fill used for over-capacity segments and weekends */
 .hatch {
   background-image: repeating-linear-gradient(135deg, rgba(224, 70, 110, 0.55) 0 3px, transparent 3px 7px);
