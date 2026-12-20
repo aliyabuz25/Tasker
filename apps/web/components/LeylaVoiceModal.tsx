@@ -661,9 +661,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         <ChevronLeft size={20} />
                       </button>
                       <Dialog.Title className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
-                        {draft ? "Tapşırığı planlaşdır" : "JARWIS AI"}
+                        {draft ? "Tapşırığı planlaşdır" : "Tasker AI"}
                       </Dialog.Title>
-                      <Dialog.Description className="sr-only">JARWIS AI Planner</Dialog.Description>
+                      <Dialog.Description className="sr-only">Tasker AI Planner</Dialog.Description>
                     </div>
                     <Dialog.Close asChild>
                       <button
@@ -690,7 +690,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     Nə planlaşdırmaq istəyirsiniz?
                   </h2>
                   <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink-3">
-                    Söhbət edin, gününüzü planlaşdırın və ya şəkil skan edin — JARWIS tapşırıqları dərhal cədvələ hazırlar.
+                    Söhbət edin, gününüzü planlaşdırın və ya şəkil skan edin — Tasker tapşırıqları dərhal cədvələ hazırlar.
                   </p>
                 </div>
               ) : (

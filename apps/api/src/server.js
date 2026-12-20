@@ -291,7 +291,7 @@ app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, 
   if (!m || m.role !== 'owner') throw fail(403, 'only owner can send test notifications');
   const target = (await c.query('select p.id, p.full_name, p.phone from members mb join profiles p on p.id=mb.user_id where mb.company_id=$1 and mb.user_id=$2', [req.params.id, req.params.userId])).rows[0];
   if (!target) throw fail(404, 'member not found');
-  const title = String(req.body?.title || `JARWIS Test · ${target.full_name}`).slice(0, 140);
+  const title = String(req.body?.title || `Tasker Test · ${target.full_name}`).slice(0, 140);
   const subtitle = String(req.body?.subtitle || `Admin tərəfindən test bildirişi · ${target.full_name}`).slice(0, 240);
   emitToUser(target.id, 'alarm', {
     id: 'test-' + Date.now(),

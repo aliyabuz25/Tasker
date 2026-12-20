@@ -266,7 +266,7 @@ export default function App() {
       transports: ["websocket", "polling"],
     });
     socket.on("alarm", (payload: { id?: string; title?: string; subtitle?: string; due_at?: string; phase?: "before" | "start" | "end" }) => {
-      const title = payload?.title || "JARWIS";
+      const title = payload?.title || "Tasker";
       const subtitle = payload?.subtitle || "Bildiriş";
       setActiveAlarm({
         task: {
@@ -595,7 +595,7 @@ export default function App() {
 
         {/* Full-width top bar */}
         <header className="relative z-10 flex w-full items-center justify-between px-6 py-5 sm:px-10 sm:py-7">
-          <span className="font-display text-[22px] font-bold tracking-[-0.03em] text-ink">JARWIS</span>
+          <span className="font-display text-[22px] font-bold tracking-[-0.03em] text-ink">Tasker</span>
           <div className="flex items-center gap-2.5">
             <LanguageFab lang={lang} onChange={changeLang} placement="inline" alwaysVisible />
             <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={authL.lightMode} darkLabel={authL.darkMode} />
@@ -848,7 +848,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `jarwis-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `tasker-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -878,7 +878,7 @@ export default function App() {
       {/* Desktop Sidebar (07-kanbo) */}
       <aside className="relative z-10 hidden h-screen w-[240px] shrink-0 flex-col overflow-hidden px-4 pb-4 pt-5 md:sticky md:top-0 md:flex">
         <div className="px-1.5">
-          <div className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">JARWIS</div>
+          <div className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">Tasker</div>
           <div className="truncate text-[12px] font-medium text-ink-3">{co.name}</div>
         </div>
 
@@ -1364,7 +1364,7 @@ export default function App() {
                                       }
                                     } catch {}
                                     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-                                      try { new Notification(`JARWIS · ${m.full_name}`, { body: subtitle }); } catch {}
+                                      try { new Notification(`Tasker · ${m.full_name}`, { body: subtitle }); } catch {}
                                     }
                                     await api("POST", `/companies/${co.id}/members/${m.id}/notify-test`, {}).catch(() => {});
                                   }}
@@ -1498,7 +1498,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => setVoiceOpen(true)}
-        aria-label="JARWIS AI"
+        aria-label="Tasker AI"
         className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 hidden h-14 w-14 touch-manipulation select-none place-items-center rounded-full border border-line-strong bg-[#ffffff] text-[#23212b] shadow-[0_12px_28px_rgba(35,33,43,0.18)] transition hover:-translate-y-0.5 active:scale-95 md:grid"
       >
         <Sparkles size={23} />
@@ -1537,7 +1537,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setVoiceOpen(true)}
-            aria-label="JARWIS AI"
+            aria-label="Tasker AI"
             className="mx-auto -mt-5 grid h-13 w-13 touch-manipulation select-none place-items-center rounded-full border border-line-strong bg-[#ffffff] text-[#23212b] shadow-[0_10px_24px_rgba(35,33,43,0.2)] ring-4 ring-sheet transition active:scale-95"
           >
             <Sparkles size={21} />
