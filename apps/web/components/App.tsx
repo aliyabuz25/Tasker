@@ -584,14 +584,31 @@ export default function App() {
     const stepKey = needsSetup ? "setup" : otpSent ? "otp" : "phone";
     return (
       <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
-        <div
-          className="pointer-events-none fixed inset-0 overflow-hidden"
-          aria-hidden="true"
-          style={{
-            background:
-              "radial-gradient(600px circle at 12% 10%, rgba(138,104,238,0.12), transparent 65%), radial-gradient(560px circle at 88% 90%, rgba(79,143,234,0.1), transparent 65%)",
-          }}
-        />
+        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+          <div
+            className="animate-drift-glow absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full"
+            style={{
+              background: "radial-gradient(circle, rgba(138,104,238,0.22) 0%, rgba(138,104,238,0.06) 45%, transparent 72%)",
+              animationDuration: "22s",
+            }}
+          />
+          <div
+            className="animate-drift-glow absolute -right-24 bottom-0 h-[500px] w-[500px] rounded-full"
+            style={{
+              background: "radial-gradient(circle, rgba(79,143,234,0.20) 0%, rgba(79,143,234,0.05) 45%, transparent 72%)",
+              animationDuration: "26s",
+              animationDirection: "reverse",
+            }}
+          />
+          <div
+            className="animate-drift-glow absolute left-1/2 top-1/2 h-[460px] w-[460px] rounded-full"
+            style={{
+              background: "radial-gradient(circle, rgba(240,139,94,0.18) 0%, rgba(240,139,94,0.05) 45%, transparent 72%)",
+              animationDuration: "19s",
+              animationDelay: "-6s",
+            }}
+          />
+        </div>
 
         {/* Full-width top bar */}
         <header className="relative z-10 flex w-full items-center justify-between px-6 py-5 sm:px-10 sm:py-7">
