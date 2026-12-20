@@ -1005,6 +1005,17 @@ app.post('/whatsapp/test', async req => {
   if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
   return { ok: true };
 });
+app.post('/whatsapp/document', async req => {
+  await requireAnyOwner(req);
+  const ph = normPhone(req.body?.phone);
+  const fileName = String(req.body?.fileName || 'report.txt').replace(/[^\w.\-]/g, '_');
+  const content = String(req.body?.content || '');
+  const caption = String(req.body?.caption || '');
+  if (ph.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const sent = await wa.sendDocument(ph, Buffer.from(content, 'utf8'), fileName, caption);
+  if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
+  return { ok: true, fileName };
+});
 
 async function deliverReminders() {
   try {

@@ -97,6 +97,19 @@ export function createWhatsApp(authDir, log) {
     return true;
   }
 
+  async function sendDocument(rawPhone, buffer, fileName, caption = '') {
+    if (status !== 'connected' || !sock) return false;
+    const jid = toJid(rawPhone);
+    if (!jid) return false;
+    await sock.sendMessage(jid, {
+      document: buffer,
+      mimetype: 'text/plain; charset=utf-8',
+      fileName: String(fileName || 'report.txt'),
+      ...(caption ? { caption } : {}),
+    });
+    return true;
+  }
+
   function getStatus() {
     return { status, qr_data_url: qrDataUrl, phone, last_error: lastError };
   }
@@ -106,5 +119,5 @@ export function createWhatsApp(authDir, log) {
     connect().catch(() => {});
   }
 
-  return { connect, disconnect, sendText, getStatus };
+  return { connect, disconnect, sendText, sendDocument, getStatus };
 }
