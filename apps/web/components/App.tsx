@@ -583,7 +583,7 @@ export default function App() {
     const authL = tMemory(lang);
     const stepKey = needsSetup ? "setup" : otpSent ? "otp" : "phone";
     return (
-      <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
+      <div data-theme="dark" className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div
             className="animate-drift-glow absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full"
@@ -615,7 +615,6 @@ export default function App() {
           <span className="font-display text-[22px] font-bold tracking-[-0.03em] text-ink">Tasker</span>
           <div className="flex items-center gap-2.5">
             <LanguageFab lang={lang} onChange={changeLang} placement="inline" alwaysVisible />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={authL.lightMode} darkLabel={authL.darkMode} />
           </div>
         </header>
 
@@ -712,7 +711,7 @@ export default function App() {
                     }}
                     whileHover={{ scale: 1.015 }}
                     whileTap={{ scale: 0.985 }}
-                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(35,33,43,0.45)] transition-opacity hover:opacity-92"
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full border-0 bg-ink text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(35,33,43,0.45)] transition-opacity hover:opacity-92"
                   >
                     <span>Admin kimi başla</span>
                     <ArrowRight size={17} />
@@ -808,7 +807,7 @@ export default function App() {
 
                   <button
                     type="submit"
-                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
+                    className="mt-2 inline-flex h-13 w-full items-center justify-center gap-2 rounded-full border-0 bg-ink text-[15px] font-semibold text-white transition hover:opacity-90 active:scale-[0.99]"
                   >
                     <Check size={17} />
                     <span>Daxil ol</span>
@@ -818,6 +817,10 @@ export default function App() {
             </AnimatePresence>
           </div>
         </main>
+
+        <footer className="relative z-10 pb-[max(1rem,env(safe-area-inset-bottom))] text-center font-mono text-[11px] tracking-wide text-ink-3/60 select-none">
+          9f14967a7b04a952e0910c6f5ec99922 · v1.0.0
+        </footer>
       </div>
     );
   }

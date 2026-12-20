@@ -57,7 +57,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
       onClick={handleClick}
       aria-label={isDark ? lightLabel : darkLabel}
       title={isDark ? lightLabel : darkLabel}
-      className="clay relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line-strong bg-sheet text-ink transition hover:-translate-y-0.5 active:scale-95"
+      className="clay relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border-0 bg-sheet text-ink transition hover:-translate-y-0.5 active:scale-95"
     >
       <AnimatePresence mode="wait" initial={false}>
         {isDark ? (

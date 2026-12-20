@@ -145,7 +145,7 @@ export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisi
         onClick={() => setOpen((o) => !o)}
         aria-label={`Language: ${current.label}`}
         title={current.label}
-        className={`clay grid place-items-center rounded-full border border-line-strong bg-sheet transition hover:-translate-y-0.5 active:scale-95 ${
+        className={`clay grid place-items-center rounded-full border-0 bg-sheet transition hover:-translate-y-0.5 active:scale-95 ${
           isFloating ? "h-14 w-14 shadow-[0_12px_28px_rgba(20,16,35,0.28)]" : "h-9 w-9"
         }`}
       >
