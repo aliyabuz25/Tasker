@@ -160,7 +160,7 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
 
       {tab === "wa" && (
         <div className="clay rounded-[24px] bg-white p-5">
-          <h3 className="font-display text-[17px] font-bold text-ink">WhatsApp Bildirişləri (Baileys)</h3>
+          <h3 className="font-display text-[17px] font-bold text-ink">WhatsApp Bildirişləri</h3>
           <p className="mt-1 text-[13px] text-ink-2">
             Status: <b>{wa?.status === "connected" ? `Qoşulub (${wa.phone || ""})` : wa?.status === "qr" ? "QR gözləyir" : "Bağlıdır"}</b>
           </p>

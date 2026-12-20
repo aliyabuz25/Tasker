@@ -36,6 +36,7 @@ const toBakuInput = (iso?: string | null) => {
 
 export function TaskDetailModal({ task, members, canManageAssignees, onClose, onChanged }: Props) {
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ApiTask["status"]>("todo");
   const [priority, setPriority] = useState<ApiTask["priority"]>("normal");
   const [due, setDue] = useState("");
@@ -44,6 +45,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
   const [newSub, setNewSub] = useState("");
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -53,7 +55,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
         api<any>("GET", `/tasks/${id}`),
         api<TaskEvent[]>("GET", `/tasks/${id}/events`).catch(() => []),
       ]);
-      setSubtasks(Array.isArray(detail.subtasks) ? detail.subtasks : []);
+      setSubtasks(Array.isArray(detail.subtasks) ? detail.subtasks.filter((s: Subtask) => s.status !== "cancelled") : []);
       const active = (detail.assignees || [])
         .filter((a: any) => a.state === "active")
         .map((a: any) => a.user_id);
@@ -67,6 +69,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
   useEffect(() => {
     if (!task) return;
     setTitle(task.title);
+    setDescription(task.description || "");
     setStatus(task.status);
     setPriority(task.priority);
     setDue(toBakuInput(task.due_at));
@@ -75,6 +78,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     setEvents([]);
     setNewSub("");
     setShowHistory(false);
+    setConfirmDel(false);
     setErr("");
     loadDetail(task.id);
   }, [task, loadDetail]);
@@ -98,6 +102,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     try {
       await api("PATCH", `/tasks/${task.id}`, {
         title: title.trim(),
+        description: description.trim() || null,
         status,
         priority,
         due_at: due ? new Date(due + ":00+04:00").toISOString() : null,
@@ -160,6 +165,23 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     }
   }
 
+  async function deleteSubtask(s: Subtask) {
+    if (!task) return;
+    try {
+      await api("PATCH", `/tasks/${s.id}`, { status: "cancelled" });
+      setSubtasks((prev) => prev.filter((x) => x.id !== s.id));
+      await onChanged();
+    } catch (e: any) {
+      setErr(e?.message || "Alt addım silinmədi");
+    }
+  }
+
+  function setQuickDue(daysAhead: number, hour: number) {
+    const b = new Date(Date.now() + 4 * 3600e3 + daysAhead * 864e5);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setDue(`${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}T${pad(hour)}:00`);
+  }
+
   async function deleteTask() {
     if (!task) return;
     setBusy(true);
@@ -203,6 +225,14 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
             className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
           />
 
+          <textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Qeyd / açıqlama…"
+            className="w-full rounded-xl border border-line bg-white px-3.5 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
+          />
+
           <div className="grid grid-cols-2 gap-2.5">
             <SelectMenu
               value={status}
@@ -226,22 +256,29 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="datetime-local"
-              value={due}
-              onChange={(e) => setDue(e.target.value)}
-              className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-            />
-            {due && (
-              <button
-                type="button"
-                onClick={() => setDue("")}
-                className="rounded-xl border border-line bg-canvas px-3 py-2 text-[12px] font-semibold text-ink-2 hover:text-ink"
-              >
-                Təmizlə
-              </button>
-            )}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <input
+                type="datetime-local"
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+                className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
+              />
+              {due && (
+                <button
+                  type="button"
+                  onClick={() => setDue("")}
+                  className="rounded-xl border border-line bg-canvas px-3 py-2 text-[12px] font-semibold text-ink-2 hover:text-ink"
+                >
+                  Təmizlə
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => setQuickDue(0, 18)} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink">Bu gün 18:00</button>
+              <button type="button" onClick={() => setQuickDue(1, 10)} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink">Sabah 10:00</button>
+              <button type="button" onClick={() => setQuickDue(1, 15)} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink">Sabah 15:00</button>
+            </div>
           </div>
 
           <div>
@@ -277,21 +314,30 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
             </div>
             <div className="flex flex-col gap-1.5">
               {subtasks.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => toggleSubtask(s)}
-                  className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-left text-[13px] transition hover:bg-white/80"
-                >
-                  <span
-                    className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
-                      s.status === "done" ? "border-mint-deep bg-mint-deep text-white" : "border-line-strong bg-white"
-                    }`}
+                <div key={s.id} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-[13px] transition hover:bg-white/80">
+                  <button
+                    type="button"
+                    onClick={() => toggleSubtask(s)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                   >
-                    {s.status === "done" && <Check size={11} strokeWidth={3} />}
-                  </span>
-                  <span className={s.status === "done" ? "text-ink-3 line-through" : "font-medium text-ink"}>{s.title}</span>
-                </button>
+                    <span
+                      className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${
+                        s.status === "done" ? "border-mint-deep bg-mint-deep text-white" : "border-line-strong bg-white"
+                      }`}
+                    >
+                      {s.status === "done" && <Check size={11} strokeWidth={3} />}
+                    </span>
+                    <span className={`truncate ${s.status === "done" ? "text-ink-3 line-through" : "font-medium text-ink"}`}>{s.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteSubtask(s)}
+                    aria-label="Alt addımı sil"
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-rose/30 hover:text-rose-ink"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
               ))}
             </div>
             <div className="mt-2 flex gap-2">
@@ -301,6 +347,7 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
+                    e.stopPropagation();
                     addSubtask();
                   }
                 }}
@@ -347,14 +394,34 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
           {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
 
           <div className="mt-1 flex items-center gap-2 border-t border-line pt-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={deleteTask}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose bg-rose/30 px-3.5 py-2 text-[13px] font-semibold text-rose-ink disabled:opacity-50"
-            >
-              <Trash2 size={14} /> Sil
-            </button>
+            {!confirmDel ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmDel(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose bg-rose/30 px-3.5 py-2 text-[13px] font-semibold text-rose-ink disabled:opacity-50"
+              >
+                <Trash2 size={14} /> Sil
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={deleteTask}
+                  className="rounded-xl bg-rose-deep px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50"
+                >
+                  Bəli, sil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDel(false)}
+                  className="rounded-xl border border-line bg-white px-2.5 py-2 text-[12.5px] font-semibold text-ink-2"
+                >
+                  Xeyr
+                </button>
+              </div>
+            )}
             <span className="flex-1" />
             <button type="button" onClick={onClose} className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2">
               Bağla

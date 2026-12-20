@@ -178,6 +178,10 @@ export default function App() {
         e.preventDefault();
         searchRef.current?.focus();
       }
+      if (e.key === "Escape") {
+        setAddMode(null);
+        setProfileOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -664,6 +668,7 @@ export default function App() {
                   const found = tasks.find((x) => x.id === id);
                   if (found) setEditTask(found);
                 }}
+                onAddTask={() => setVoiceOpen(true)}
                 members={members}
                 meId={me.id}
                 plan={{
@@ -795,7 +800,7 @@ export default function App() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-display text-[15px] font-bold text-ink">{m.full_name}</div>
-                          <div className="truncate text-[12px] text-ink-3">{m.role} · {brName} · {m.phone}</div>
+                          <div className="truncate text-[12px] text-ink-3">{({ owner: "Sahib", manager: "Menecer", employee: "İşçi" } as Record<string, string>)[m.role] || m.role} · {brName} · {m.phone}</div>
                           <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink/[0.07]">
                             <div className="bg-lilac-deep" style={{ width: `${((mOpen.length - mLate) / maxLoad) * 100}%` }} />
                             <div className="bg-rose-deep" style={{ width: `${(mLate / maxLoad) * 100}%` }} />

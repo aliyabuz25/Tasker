@@ -20,6 +20,7 @@ type Props = {
   onAdvance: (id: string) => void;
   onDropTask?: (id: string, col: ColumnId) => void;
   onSelectTask?: (id: string) => void;
+  onAddTask?: () => void;
   members?: ApiMember[];
   meId?: string;
   plan: { run: boolean; key: number; onStep: (i: number) => void; onDone: () => void; onReplay: () => void };
@@ -43,7 +44,7 @@ const HOP: TargetAndTransition = {
 };
 const HOP_LAYOUT: Transition = { duration: 0.62, delay: 0.13, ease: [0.45, 0, 0.3, 1] };
 
-export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, onSelectTask, members, meId, plan }: Props) {
+export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropTask, onSelectTask, onAddTask, members, meId, plan }: Props) {
   const reduce = useReducedMotion();
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -126,14 +127,17 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                           </motion.span>
                         </motion.button>
                       ) : (
-                        <>
-                          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ rotate: 90 }} transition={BOUNCY} type="button" aria-label={`Add task to ${col.title}`} className="grid h-7 w-7 place-items-center rounded-full text-ink-3 hover:bg-white/70 hover:text-ink">
-                            <Plus size={15} strokeWidth={2.4} />
-                          </motion.button>
-                          <button type="button" aria-label={`${col.title} options`} className="grid h-7 w-7 place-items-center rounded-full text-ink-3 hover:bg-white/70 hover:text-ink">
-                            <MoreHorizontal size={15} />
-                          </button>
-                        </>
+                        <motion.button
+                          whileTap={{ scale: 0.85 }}
+                          whileHover={{ rotate: 90 }}
+                          transition={BOUNCY}
+                          type="button"
+                          onClick={() => onAddTask?.()}
+                          aria-label={`Add task to ${col.title}`}
+                          className="grid h-7 w-7 place-items-center rounded-full text-ink-3 hover:bg-white/70 hover:text-ink"
+                        >
+                          <Plus size={15} strokeWidth={2.4} />
+                        </motion.button>
                       )}
                     </span>
                   </header>
@@ -154,23 +158,22 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
                       />
                     ))}
                     {items.length === 0 ? (
-                      <div className="grid h-24 place-items-center rounded-[20px] border-2 border-dashed border-ink/10 text-[12.5px] font-medium text-ink-3">Nothing here</div>
+                      <div className="grid h-24 place-items-center rounded-[20px] border-2 border-dashed border-ink/10 text-[12.5px] font-medium text-ink-3">—</div>
                     ) : null}
                   </div>
 
-                  {col.id === "done" ? (
-                    <ShippedCard count={24} onFan={() => setDoneOpen(true)} hidden={doneOpen} />
-                  ) : (
+                  {col.id === "done" ? null : (
                     <motion.button
                       layout
                       type="button"
+                      onClick={() => onAddTask?.()}
                       transition={SOFT}
                       whileHover={{ scale: 1.015 }}
                       whileTap={{ scale: 0.97 }}
                       className="mt-2.5 flex h-10 items-center justify-center gap-1.5 rounded-[16px] border-2 border-dashed border-ink/10 text-[12.5px] font-semibold text-ink-3 transition-colors hover:border-ink/20 hover:bg-white/50 hover:text-ink-2"
                     >
                       <Plus size={14} strokeWidth={2.6} />
-                      Add task
+                      +
                     </motion.button>
                   )}
                 </motion.section>
