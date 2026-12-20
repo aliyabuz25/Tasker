@@ -42,7 +42,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
             ],
           },
           {
-            duration: 420,
+            duration: 380,
             easing: "cubic-bezier(0.22, 1, 0.36, 1)",
             pseudoElement: "::view-transition-new(root)",
           },
@@ -57,68 +57,35 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
       onClick={handleClick}
       aria-label={isDark ? lightLabel : darkLabel}
       title={isDark ? lightLabel : darkLabel}
-      className={`relative flex h-9 w-[66px] shrink-0 items-center rounded-full border p-1 transition-colors duration-200 ${
-        isDark
-          ? "border-white/10 bg-[#262238] shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]"
-          : "border-line bg-white/90 shadow-[inset_0_2px_4px_rgba(70,50,110,0.08),0_2px_8px_rgba(70,50,110,0.1)]"
-      }`}
+      className="clay relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line-strong bg-sheet text-ink transition hover:-translate-y-0.5 active:scale-95"
     >
-      {/* Tiny stars visible in dark mode */}
-      <span
-        className={`pointer-events-none absolute left-2 top-2 h-1 w-1 rounded-full bg-lilac-ink/80 transition-opacity duration-300 ${
-          isDark ? "opacity-100" : "opacity-0"
-        }`}
-      />
-      <span
-        className={`pointer-events-none absolute bottom-2 left-4 h-[3px] w-[3px] rounded-full bg-sky-ink/80 transition-opacity duration-300 ${
-          isDark ? "opacity-90" : "opacity-0"
-        }`}
-      />
-      {/* Warm dot visible in light mode */}
-      <span
-        className={`pointer-events-none absolute right-2.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-peach-deep/60 transition-opacity duration-300 ${
-          isDark ? "opacity-0" : "opacity-100"
-        }`}
-      />
-
-      {/* Sliding GPU-composited spring orb */}
-      <motion.span
-        initial={false}
-        animate={{ x: isDark ? 30 : 0 }}
-        transition={{ type: "spring", stiffness: 580, damping: 34, mass: 0.7 }}
-        style={{ willChange: "transform" }}
-        className={`relative grid h-[26px] w-[26px] place-items-center rounded-full ${
-          isDark
-            ? "bg-gradient-to-br from-[#9e7cff] to-[#6848d6] text-white shadow-[0_0_12px_rgba(138,104,238,0.65)]"
-            : "bg-gradient-to-br from-[#ffd970] to-[#f59f42] text-white shadow-[0_0_12px_rgba(245,159,66,0.55)]"
-        }`}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {isDark ? (
-            <motion.span
-              key="moon"
-              initial={{ rotate: -60, scale: 0.4, opacity: 0 }}
-              animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: 60, scale: 0.4, opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              className="grid"
-            >
-              <Moon size={13} strokeWidth={2.6} />
-            </motion.span>
-          ) : (
-            <motion.span
-              key="sun"
-              initial={{ rotate: 60, scale: 0.4, opacity: 0 }}
-              animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: -60, scale: 0.4, opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              className="grid"
-            >
-              <Sun size={13} strokeWidth={2.6} />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </motion.span>
+      <AnimatePresence mode="wait" initial={false}>
+        {isDark ? (
+          <motion.span
+            key="moon"
+            initial={{ rotate: -90, scale: 0.3, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ rotate: 90, scale: 0.3, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 520, damping: 28 }}
+            style={{ willChange: "transform, opacity" }}
+            className="grid text-lilac-ink"
+          >
+            <Moon size={17} strokeWidth={2.2} />
+          </motion.span>
+        ) : (
+          <motion.span
+            key="sun"
+            initial={{ rotate: 90, scale: 0.3, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ rotate: -90, scale: 0.3, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 520, damping: 28 }}
+            style={{ willChange: "transform, opacity" }}
+            className="grid text-[#e68a2e]"
+          >
+            <Sun size={17} strokeWidth={2.2} />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </button>
   );
 }
