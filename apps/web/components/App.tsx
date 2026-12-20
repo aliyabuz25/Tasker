@@ -862,12 +862,15 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink">
-      {/* Ambient drifting pastel blobs (07-kanbo) */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-lilac/60 blur-3xl" />
-        <div className="absolute -right-24 top-1/4 h-80 w-80 rounded-full bg-peach/55 blur-3xl" />
-        <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-sky/50 blur-3xl" />
-      </div>
+      {/* Lightweight static ambient background (zero GPU blur-3xl overhead) */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0"
+        aria-hidden="true"
+        style={{
+          background:
+            "radial-gradient(45% 45% at 8% 6%, color-mix(in srgb, var(--color-lilac) 55%, transparent), transparent 70%), radial-gradient(40% 40% at 92% 28%, color-mix(in srgb, var(--color-peach) 45%, transparent), transparent 70%), radial-gradient(45% 45% at 38% 96%, color-mix(in srgb, var(--color-sky) 45%, transparent), transparent 70%)",
+        }}
+      />
 
       {/* Desktop Sidebar (07-kanbo) */}
       <aside className="relative z-10 hidden h-screen w-[240px] shrink-0 flex-col overflow-hidden px-4 pb-4 pt-5 md:sticky md:top-0 md:flex">
@@ -1428,7 +1431,7 @@ export default function App() {
         </div>
       )}
       {activeAlarm && (
-        <div className="fixed left-1/2 top-4 z-[65] flex w-[min(94vw,430px)] -translate-x-1/2 items-center gap-3.5 rounded-[24px] border border-white/15 bg-[#1e1d26]/92 px-4 py-3.5 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+        <div className="fixed left-1/2 top-4 z-[65] flex w-[min(94vw,430px)] -translate-x-1/2 items-center gap-3.5 rounded-[24px] border border-white/15 bg-[#1e1d26]/96 px-4 py-3.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.55)]">
           {/* Structured Coral Check-Circle App Icon */}
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-gradient-to-br from-[#ff9a93] to-[#f46b68] text-white shadow-sm">
             <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-white/90">
@@ -1501,7 +1504,7 @@ export default function App() {
       {/* Native Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sheet/90 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sheet/96 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="mx-auto grid max-w-[460px] grid-cols-5 items-center">
           {(["board", "day"] as ViewId[]).map((vid) => {

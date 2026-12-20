@@ -629,8 +629,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="fixed inset-0 z-50 bg-ink/55 backdrop-blur-md"
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 z-50 bg-ink/35"
               />
             </Dialog.Overlay>
             <div className="pointer-events-none fixed inset-0 z-50 flex justify-end">
@@ -639,12 +639,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   initial={{ x: "100%" }}
                   animate={{ x: 0 }}
                   exit={{ x: "100%" }}
-                  transition={{ type: "spring", stiffness: 340, damping: 34, mass: 0.9 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                   style={{ willChange: "transform" }}
-                  className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-[-24px_0_64px_rgba(0,0,0,0.28)] outline-none sm:max-w-[560px] sm:border-l sm:border-line-strong"
+                  className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-[-20px_0_50px_rgba(0,0,0,0.2)] outline-none sm:max-w-[540px]"
                 >
-                  {/* Top Bar (iOS View Controller style) */}
-                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+                  {/* Seamless Top Bar (no harsh divider line) */}
+                  <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 sm:px-6">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
@@ -729,7 +729,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           )}
                         </div>
                         {m.proposal_state === "pending" && (
-                          <div className="mt-3 flex items-center gap-3 border-t border-line pt-2.5">
+                          <div className="mt-2.5 flex items-center gap-3 pt-1">
                             <button
                               type="button"
                               disabled={busy}
@@ -796,13 +796,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
             {/* Bottom-anchored Suggestions + Pill Composer */}
             <div className="shrink-0 flex flex-col gap-3 pt-1">
               {messages.length === 0 && (
-                <div
-                  className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 pb-1 sm:-mx-7 sm:px-7"
-                  style={{
-                    maskImage: "linear-gradient(to right, transparent 0, black 20px, black calc(100% - 28px), transparent 100%)",
-                    WebkitMaskImage: "linear-gradient(to right, transparent 0, black 20px, black calc(100% - 28px), transparent 100%)",
-                  }}
-                >
+                <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
                   {[
                     {
                       icon: <ListChecks size={15} className="text-rose-deep" />,
