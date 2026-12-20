@@ -85,7 +85,7 @@ app.post('/auth/setup-admin', async (req) => {
     const uid = uuid();
     const cid = uuid();
     const user = (await c.query('insert into profiles(id, full_name, phone) values ($1, $2, $3) returning *', [uid, fullName, phone])).rows[0];
-    const company = (await c.query('insert into companies(id, name, owner_id) values ($1, $2, $3) returning *', [cid, companyName, uid])).rows[0];
+    const company = (await c.query('insert into companies(id, name) values ($1, $2) returning *', [cid, companyName])).rows[0];
     await c.query('insert into members(company_id, user_id, role) values ($1, $2, $3)', [cid, uid, 'owner']);
     await c.query('insert into projects(id, company_id, name, created_by) values ($1, $2, $3, $4)', [uuid(), cid, 'Ümumi', uid]);
     return { user, company };
@@ -211,10 +211,18 @@ app.patch('/me', async req => tx(req.uid, async c =>
     [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone])).rows[0]));
 
 app.post('/companies', async req => tx(req.uid, async c => {
-  if (!req.body?.name) throw fail(400, 'name required');
-  const co = (await c.query('insert into companies(id,name) values ($1,$2) returning *', [uuid(), req.body.name])).rows[0];
+  const name = String(req.body?.name || '').trim();
+  if (name.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
+  const co = (await c.query('insert into companies(id,name) values ($1,$2) returning *', [uuid(), name])).rows[0];
   await c.query("insert into members(company_id,user_id,role) values ($1,$2,'owner')", [co.id, req.uid]);
   return co;
+}));
+app.patch('/companies/:id', async req => tx(req.uid, async c => {
+  const m = await memberOf(c, req.uid, req.params.id);
+  if (!m || m.role !== 'owner') throw fail(403, 'only owner can rename company');
+  const name = String(req.body?.name || '').trim();
+  if (name.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
+  return (await c.query('update companies set name=$2 where id=$1 returning *', [req.params.id, name])).rows[0];
 }));
 
 app.post('/companies/:id/branches', async (req) => tx(req.uid, async c => {
