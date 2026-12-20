@@ -5,9 +5,11 @@ import {
   KanbanSquare,
   LogOut,
   Mic,
+  Moon,
   Plus,
   Search,
   Settings,
+  Sun,
   UserPlus,
   Users,
   X,
@@ -50,6 +52,7 @@ const I18N = {
     editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
     addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
     avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
+    darkMode: "Tünd rejim", lightMode: "İşıqlı rejim",
   },
   tr: {
     board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
@@ -58,6 +61,7 @@ const I18N = {
     editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
     addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
     avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Kapat", save: "Kaydet", logout: "Çıkış",
+    darkMode: "Koyu mod", lightMode: "Açık mod",
   },
   en: {
     board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
@@ -66,6 +70,7 @@ const I18N = {
     editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
     addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
     avatarPack: "Choose avatar", fullName: "Full name", language: "Language", close: "Close", save: "Save", logout: "Sign out",
+    darkMode: "Dark mode", lightMode: "Light mode",
   },
   ru: {
     board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
@@ -74,6 +79,7 @@ const I18N = {
     editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
     addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
     avatarPack: "Выберите аватар", fullName: "Имя и фамилия", language: "Язык", close: "Закрыть", save: "Сохранить", logout: "Выход",
+    darkMode: "Тёмная тема", lightMode: "Светлая тема",
   },
 } as const;
 
@@ -105,6 +111,21 @@ export default function App() {
   const [planKey, setPlanKey] = useState(0);
   const [search, setSearch] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const cur = document.documentElement.dataset.theme;
+    if (cur === "dark" || cur === "light") setTheme(cur);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("jarwis_theme", next); } catch {}
+      return next;
+    });
+  }, []);
 
   // Auth / Company states
   const [phone, setPhone] = useState("");
@@ -594,6 +615,15 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? L.lightMode : L.darkMode}
+                  title={theme === "dark" ? L.lightMode : L.darkMode}
+                  className="clay grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-ink-2 transition hover:text-ink"
+                >
+                  {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setProfName(me.full_name);
                     setProfLang(me.language || "az");
@@ -621,17 +651,19 @@ export default function App() {
 
             {/* BlobTabs (07-kanbo) */}
             <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
-              <BlobTabs
-                tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
-                  id: n.id,
-                  label: n.label,
-                  icon: n.icon,
-                  badge: n.count,
-                }))}
-                value={view}
-                onChange={switchView}
-                introDelay={0.1}
-              />
+              <div className="no-scrollbar max-w-full overflow-x-auto">
+                <BlobTabs
+                  tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
+                    id: n.id,
+                    label: n.label,
+                    icon: n.icon,
+                    badge: n.count,
+                  }))}
+                  value={view}
+                  onChange={switchView}
+                  introDelay={0.1}
+                />
+              </div>
 
               {view === "board" && (
                 <div className="mb-2 flex items-center gap-2">

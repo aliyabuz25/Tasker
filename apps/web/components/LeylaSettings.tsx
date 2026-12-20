@@ -153,16 +153,23 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                 { p: "openai", u: "https://api.openai.com/v1", m: "gpt-4o-mini", l: "OpenAI" },
                 { p: "openai", u: "https://api.groq.com/openai/v1", m: "llama-3.3-70b-versatile", l: "Groq" },
                 { p: "openai", u: "https://openrouter.ai/api/v1", m: "anthropic/claude-3.5-haiku", l: "OpenRouter" },
-              ].map((x) => (
-                <button
-                  key={x.l}
-                  type="button"
-                  onClick={() => { setProvider(x.p); setBaseUrl(x.u); setModel(x.m); }}
-                  className="rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:bg-line"
-                >
-                  {x.l}
-                </button>
-              ))}
+              ].map((x) => {
+                const active = baseUrl.replace(/\/+$/, "") === x.u.replace(/\/+$/, "");
+                return (
+                  <button
+                    key={x.l}
+                    type="button"
+                    onClick={() => { setProvider(x.p); setBaseUrl(x.u); setModel(x.m); }}
+                    className={`rounded-xl border px-3 py-1.5 text-[12.5px] font-semibold transition ${
+                      active
+                        ? "border-lilac-deep bg-lilac text-lilac-ink ring-1 ring-lilac-deep/40"
+                        : "border-line-strong bg-canvas text-ink-2 hover:bg-line hover:text-ink"
+                    }`}
+                  >
+                    {x.l}
+                  </button>
+                );
+              })}
             </div>
             <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
               {L.apiKey}
@@ -254,7 +261,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
               <button
                 type="button"
                 onClick={async () => { await api("POST", "/whatsapp/disconnect"); setWaMsg(L.disconnected); loadWa(); }}
-                className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2"
+                className="rounded-xl border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
               >
                 {L.disconnect}
               </button>

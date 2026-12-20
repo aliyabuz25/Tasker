@@ -189,7 +189,135 @@ html,
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
+
+/* ───────────────────────── Dark theme tokens ───────────────────────── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #121118;
+  --color-sheet: #191722;
+  --color-card: #22202e;
+  --color-line: #2e2a3c;
+  --color-line-strong: #3e3950;
+
+  --color-ink: #f3f0f8;
+  --color-ink-2: #bdb7cb;
+  --color-ink-3: #8c849d;
+
+  --color-peach: #3d261e;
+  --color-mint: #1a3427;
+  --color-sky: #1a2c44;
+  --color-lilac: #2d2347;
+  --color-butter: #3a3016;
+  --color-rose: #401e2b;
+
+  --color-peach-ink: #ffc1a3;
+  --color-mint-ink: #8ee5b6;
+  --color-sky-ink: #a2c7ff;
+  --color-lilac-ink: #cdbaff;
+  --color-butter-ink: #ffe08a;
+  --color-rose-ink: #ffa1b8;
+}
+
+[data-theme="dark"] .clay {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.28),
+    0 12px 26px -14px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme="dark"] .sheet {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(138, 104, 238, 0.14), rgba(25, 23, 34, 0) 60%),
+    #191722;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 40px 80px -40px rgba(0, 0, 0, 0.75),
+    0 12px 24px -16px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .clay-panel {
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 20px 44px -26px rgba(0, 0, 0, 0.75);
+}
+
+[data-theme="dark"] .mesh-copilot {
+  background:
+    radial-gradient(60% 120% at 10% 40%, rgba(138, 104, 238, 0.28), transparent 60%),
+    radial-gradient(45% 90% at 42% -10%, rgba(240, 139, 94, 0.18), transparent 60%),
+    radial-gradient(50% 110% at 66% 115%, rgba(79, 143, 234, 0.22), transparent 60%),
+    radial-gradient(40% 80% at 92% 10%, rgba(47, 154, 99, 0.16), transparent 60%),
+    #211f2d;
+}
+
+[data-theme="dark"] .mesh-soft {
+  background:
+    radial-gradient(70% 90% at 0% 0%, rgba(138, 104, 238, 0.2), transparent 60%),
+    radial-gradient(60% 80% at 100% 0%, rgba(240, 139, 94, 0.14), transparent 60%),
+    #1c1a27;
+}
+
+[data-theme="dark"] .ai-border {
+  background:
+    linear-gradient(#211f2d, #211f2d) padding-box,
+    linear-gradient(120deg, #8a68ee, #f08b5e 45%, #4f8fea 80%, #2f9a63) border-box;
+}
+
+/* Override Tailwind light-only utility surfaces in dark mode */
+[data-theme="dark"] .bg-white { background-color: #242231; }
+[data-theme="dark"] .bg-white\/90 { background-color: rgba(36, 34, 49, 0.92); }
+[data-theme="dark"] .bg-white\/80 { background-color: rgba(36, 34, 49, 0.84); }
+[data-theme="dark"] .bg-white\/75 { background-color: rgba(36, 34, 49, 0.78); }
+[data-theme="dark"] .bg-white\/70 { background-color: rgba(36, 34, 49, 0.72); }
+[data-theme="dark"] .bg-white\/60 { background-color: rgba(36, 34, 49, 0.62); }
+[data-theme="dark"] .bg-white\/50 { background-color: rgba(36, 34, 49, 0.52); }
+[data-theme="dark"] .hover\:bg-white:hover { background-color: #2e2b3e; }
+[data-theme="dark"] .hover\:bg-white\/80:hover { background-color: rgba(46, 43, 62, 0.85); }
+[data-theme="dark"] .hover\:bg-white\/70:hover { background-color: rgba(46, 43, 62, 0.75); }
+[data-theme="dark"] .hover\:bg-white\/60:hover { background-color: rgba(46, 43, 62, 0.65); }
+[data-theme="dark"] .hover\:bg-white\/50:hover { background-color: rgba(46, 43, 62, 0.55); }
+[data-theme="dark"] .focus-within\:bg-white:focus-within { background-color: #2a2839; }
+[data-theme="dark"] .focus\:bg-white:focus { background-color: #2a2839; }
+
+[data-theme="dark"] .border-white,
+[data-theme="dark"] .border-white\/90,
+[data-theme="dark"] .border-white\/80,
+[data-theme="dark"] .border-white\/70 {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="dark"] .from-white { --tw-gradient-from: #272536; }
+[data-theme="dark"] .to-\[\#FFFCFA\] { --tw-gradient-to: #22202e; }
+[data-theme="dark"] .from-sheet { --tw-gradient-from: #191722; }
+
+/* Primary ink buttons stay crisp and high-contrast in dark mode */
+[data-theme="dark"] button.bg-ink,
+[data-theme="dark"] .bg-ink.text-white {
+  background-color: #8a68ee;
+  color: #ffffff;
+}
+[data-theme="dark"] .bg-ink.text-white .text-white\/65 { color: rgba(255, 255, 255, 0.82); }
+
+/* Keep BlobTabs / subtle ink tints visible in dark mode */
+[data-theme="dark"] .bg-ink\/\[0\.05\] { background-color: rgba(255, 255, 255, 0.07); }
+[data-theme="dark"] .bg-ink\/\[0\.06\] { background-color: rgba(255, 255, 255, 0.08); }
+[data-theme="dark"] .bg-ink\/\[0\.07\] { background-color: rgba(255, 255, 255, 0.09); }
+[data-theme="dark"] .bg-ink\/10 { background-color: rgba(255, 255, 255, 0.14); }
+[data-theme="dark"] .border-ink\/10 { border-color: rgba(255, 255, 255, 0.12); }
+[data-theme="dark"] .hover\:border-ink\/20:hover { border-color: rgba(255, 255, 255, 0.24); }
+[data-theme="dark"] .soft-scroll { scrollbar-color: #3e3950 transparent; }
+[data-theme="dark"] .soft-scroll::-webkit-scrollbar-thumb { background: #3e3950; }
+[data-theme="dark"] input,
+[data-theme="dark"] textarea {
+  color-scheme: dark;
+}
+[data-theme="dark"] .blur-3xl { opacity: 0.28; }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

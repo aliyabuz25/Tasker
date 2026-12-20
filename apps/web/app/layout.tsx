@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 // Fonts are wired into Tailwind in app/globals.css (@theme → --font-sans / --font-display).
@@ -13,8 +14,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable}`}>
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="en" className={`${body.variable} ${display.variable}`} suppressHydrationWarning>
+      <body className="font-sans antialiased">
+        <Script
+          id="jarwis-theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('jarwis_theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();`,
+          }}
+        />
+        {children}
+      </body>
     </html>
   );
 }
