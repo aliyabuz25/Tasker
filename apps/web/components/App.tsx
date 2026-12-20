@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { io } from "socket.io-client";
 import {
   ArrowLeft,
   ArrowRight,
@@ -249,10 +250,64 @@ export default function App() {
   }, [boot]);
 
   useEffect(() => {
-    if (!me || typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission === "default") {
+    if (!me || typeof window === "undefined") return;
+    if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission().catch(() => {});
     }
+    const token = getToken();
+    if (!token) return;
+    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "") || window.location.origin;
+    const socket = io(base, {
+      auth: { token },
+      transports: ["websocket", "polling"],
+    });
+    socket.on("alarm", (payload: { id?: string; title?: string; subtitle?: string; due_at?: string; phase?: "before" | "start" | "end" }) => {
+      const title = payload?.title || "JARWIS";
+      const subtitle = payload?.subtitle || "Bildiriş";
+      setActiveAlarm({
+        task: {
+          id: payload?.id || "sock-" + Date.now(),
+          project_id: "",
+          title,
+          description: null,
+          status: "todo",
+          priority: "normal",
+          due_at: payload?.due_at || new Date().toISOString(),
+          duration_min: 30,
+          assignees: [],
+        } as unknown as ApiTask,
+        subtitle,
+        phase: payload?.phase || "start",
+      });
+      try {
+        const AC = window.AudioContext || (window as any).webkitAudioContext;
+        if (AC) {
+          const ctx = new AC();
+          const t0 = ctx.currentTime;
+          [587.33, 880].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t0 + i * 0.14);
+            gain.gain.setValueAtTime(0.001, t0 + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.14 + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0 + i * 0.14);
+            osc.stop(t0 + i * 0.14 + 0.46);
+          });
+        }
+      } catch {}
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(title, { body: subtitle, requireInteraction: true });
+        } catch {}
+      }
+    });
+    return () => {
+      socket.disconnect();
+    };
   }, [me]);
 
   // Live Alarm & Nudge Engine (chime + native Notification + Snooze banner)

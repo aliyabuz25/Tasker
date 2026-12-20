@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,25 @@ if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
 const app = Fastify({ logger: true });
+const io = new SocketIOServer(app.server, {
+  cors: { origin: true, credentials: true },
+  path: '/socket.io/',
+});
+io.use((socket, next) => {
+  const tok = socket.handshake.auth?.token || String(socket.handshake.headers?.authorization || '').replace(/^Bearer /, '');
+  try {
+    socket.data.uid = jwt.verify(tok, JWT_SECRET).sub;
+    next();
+  } catch {
+    next(new Error('unauthorized'));
+  }
+});
+io.on('connection', (socket) => {
+  if (socket.data.uid) socket.join('user:' + socket.data.uid);
+});
+const emitToUser = (uid, event, payload) => {
+  try { io.to('user:' + uid).emit(event, payload); } catch {}
+};
 const wa = createWhatsApp(path.join(path.dirname(path.resolve(SQLITE_PATH)), 'wa-auth'), app.log);
 
 const fail = (code, msg) => Object.assign(new Error(msg), { statusCode: code });
@@ -271,13 +291,21 @@ app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, 
   if (!m || m.role !== 'owner') throw fail(403, 'only owner can send test notifications');
   const target = (await c.query('select p.id, p.full_name, p.phone from members mb join profiles p on p.id=mb.user_id where mb.company_id=$1 and mb.user_id=$2', [req.params.id, req.params.userId])).rows[0];
   if (!target) throw fail(404, 'member not found');
-  const text = String(req.body?.text || `JARWIS Test Bildirişi · ${target.full_name}`).slice(0, 300);
+  const title = String(req.body?.title || `JARWIS Test · ${target.full_name}`).slice(0, 140);
+  const subtitle = String(req.body?.subtitle || `Admin tərəfindən test bildirişi · ${target.full_name}`).slice(0, 240);
+  emitToUser(target.id, 'alarm', {
+    id: 'test-' + Date.now(),
+    title,
+    subtitle,
+    due_at: nowIso(),
+    phase: 'start',
+  });
   let whatsapp_sent = false;
   try {
-    await sendWhatsApp(target.phone, text);
+    await wa.sendText(target.phone, `${title}\n${subtitle}`);
     whatsapp_sent = true;
   } catch {}
-  return { ok: true, user: target, whatsapp_sent };
+  return { ok: true, user: target, whatsapp_sent, socket_sent: true };
 }));
 
 app.post('/projects', async req => tx(req.uid, async c => {
@@ -887,6 +915,13 @@ async function deliverReminders() {
         const co = r.company_id || (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [r.user_id])).rows[0]?.company_id;
         if (co) await say(c, co, r.user_id, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`, { kind: 'system' });
         pushToUser(pool, r.user_id, { title: '⏰ Xatırlatma', body: r.note || 'tapşırıq', tag: 'r' + r.id, url: '/' }, app.log).catch(() => {});
+        emitToUser(r.user_id, 'alarm', {
+          id: r.task_id || ('r-' + r.id),
+          title: r.note || 'Xatırlatma',
+          subtitle: `Xatırlatma | ${new Date(r.remind_at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}`,
+          due_at: r.remind_at,
+          phase: 'start',
+        });
         const uPhone = (await c.query('select phone from profiles where id=$1', [r.user_id])).rows[0]?.phone;
         if (uPhone) wa.sendText(uPhone, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`).catch(() => {});
         await c.query('update reminders set sent_at=$2 where id=$1', [r.id, now]);
