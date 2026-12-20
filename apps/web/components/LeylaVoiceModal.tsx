@@ -64,6 +64,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   const animGenRef = useRef(0);
   const audioRef = useRef<{ ctx?: AudioContext; stream?: MediaStream }>({});
   const serverSttRef = useRef(false);
+  const wantListenRef = useRef(false);
+  const committedTextRef = useRef("");
 
   const listening = voiceMode === "listening";
   const transcribing = voiceMode === "transcribing";
@@ -88,6 +90,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   }, []);
 
   const stopAllCapture = useCallback(() => {
+    wantListenRef.current = false;
     const rec = recRef.current;
     recRef.current = null;
     if (rec) {
@@ -303,68 +306,105 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     }
 
     const lang = langOverride || LANGS[langIdx].bcp;
-    const base = text.trim() ? text.trim() + " " : "";
-    let finalTxt = "";
-    const rec = new SR();
-    rec.lang = lang;
-    rec.interimResults = true;
-    rec.continuous = !isMobile;
+    wantListenRef.current = true;
+    committedTextRef.current = text.trim();
 
-    rec.onresult = (e: any) => {
-      if (recRef.current !== rec) return;
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalTxt += r[0].transcript;
-        else interim += r[0].transcript;
+    const startSession = (sessionLang: string) => {
+      if (!wantListenRef.current) return;
+      const base = committedTextRef.current ? committedTextRef.current + " " : "";
+      let sessionFinal = "";
+      const rec = new SR();
+      rec.lang = sessionLang;
+      rec.interimResults = true;
+      rec.continuous = !isMobile;
+      rec.maxAlternatives = 1;
+
+      rec.onresult = (e: any) => {
+        if (recRef.current !== rec) return;
+        let finalPart = "";
+        let interimPart = "";
+        for (let i = 0; i < e.results.length; i++) {
+          const r = e.results[i];
+          const chunk = String(r[0]?.transcript || "").trim();
+          if (!chunk) continue;
+          if (r.isFinal) finalPart += (finalPart ? " " : "") + chunk;
+          else interimPart += (interimPart ? " " : "") + chunk;
+        }
+        sessionFinal = finalPart;
+        pulseRef.current = 1;
+        const combined = [base.trim(), finalPart, interimPart].filter(Boolean).join(" ");
+        setText(combined);
+      };
+
+      rec.onerror = (e: any) => {
+        if (recRef.current !== rec) return;
+        recRef.current = null;
+        if (e.error === "aborted") {
+          stopAnim();
+          setVoiceMode("idle");
+          return;
+        }
+        if (e.error === "no-speech" && wantListenRef.current) {
+          // Brief silence — keep listening seamlessly
+          return;
+        }
+        if (e.error === "language-not-supported" && sessionLang === "az-AZ") {
+          setHint("WebKit səs tanıma TR dili ilə davam edilir…");
+          return startSession("tr-TR");
+        }
+        wantListenRef.current = false;
+        stopAnim();
+        setVoiceMode("idle");
+        if (isMobile && ["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
+          serverSttRef.current = true;
+          return startRecorderFallback();
+        }
+        setErr(
+          e.error === "not-allowed"
+            ? "Mikrofona icazə verilməyib."
+            : e.error === "no-speech"
+              ? "Səs eşidilmədi, yenidən cəhd edin."
+              : e.error === "network"
+                ? "WebKit səs tanıma üçün internet bağlantısını yoxlayın (Chrome/Edge/Safari)."
+                : "Səs tanıma xətası: " + e.error
+        );
+      };
+
+      rec.onend = () => {
+        if (recRef.current !== rec) return;
+        recRef.current = null;
+        if (sessionFinal) {
+          committedTextRef.current = [committedTextRef.current, sessionFinal].filter(Boolean).join(" ");
+          setText(committedTextRef.current);
+        }
+        if (wantListenRef.current) {
+          window.setTimeout(() => {
+            if (wantListenRef.current) startSession(sessionLang);
+          }, 120);
+          return;
+        }
+        stopAnim();
+        setVoiceMode("idle");
+      };
+
+      recRef.current = rec;
+      try {
+        rec.start();
+      } catch {
+        recRef.current = null;
+        wantListenRef.current = false;
+        stopAnim();
+        setVoiceMode("idle");
+        setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
+        return;
       }
-      pulseRef.current = 1;
-      setText(base + finalTxt + interim);
+      setVoiceMode("listening");
+      setHint("Dinləyirəm… bitirəndə dairəyə basın");
+      // Avoid opening a second competing getUserMedia stream alongside WebKit SpeechRecognition
+      startAnim(null, false);
     };
 
-    rec.onerror = (e: any) => {
-      if (recRef.current !== rec) return;
-      recRef.current = null;
-      stopAnim();
-      setVoiceMode("idle");
-      if (e.error === "aborted") return;
-      if (e.error === "language-not-supported" && lang === "az-AZ") {
-        setHint("WebKit səs tanıma TR dili ilə davam edilir…");
-        return toggleVoice("tr-TR");
-      }
-      if (isMobile && ["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
-        serverSttRef.current = true;
-        return startRecorderFallback();
-      }
-      setErr(
-        e.error === "not-allowed"
-          ? "Mikrofona icazə verilməyib."
-          : e.error === "no-speech"
-            ? "Səs eşidilmədi, yenidən cəhd edin."
-            : e.error === "network"
-              ? "WebKit səs tanıma üçün internet bağlantısını yoxlayın (Chrome/Edge/Safari)."
-              : "Səs tanıma xətası: " + e.error
-      );
-    };
-
-    rec.onend = () => {
-      if (recRef.current !== rec) return;
-      recRef.current = null;
-      stopAnim();
-      setVoiceMode("idle");
-    };
-
-    recRef.current = rec;
-    try {
-      rec.start();
-    } catch {
-      recRef.current = null;
-      setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
-      return;
-    }
-    setVoiceMode("listening");
-    setHint("Dinləyirəm… bitirəndə dairəyə basın");
-    startAnim(null, !isMobile);
+    startSession(lang);
   }
 
   const toBakuInput = (iso?: string) => {
