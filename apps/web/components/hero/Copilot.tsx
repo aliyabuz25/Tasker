@@ -103,7 +103,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
         initial={reduce ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-2xl border border-line bg-white/75 backdrop-blur-sm"
+        className="relative overflow-hidden rounded-2xl border border-line bg-white"
       >
         <div className="relative flex flex-row items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-3.5">
           {thinking && (

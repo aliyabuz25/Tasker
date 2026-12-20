@@ -112,7 +112,7 @@ export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisi
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: isFloating ? 8 : -4 }}
             transition={{ type: "spring", stiffness: 460, damping: 28 }}
-            className={`clay absolute right-0 z-50 w-44 rounded-2xl border border-line-strong bg-sheet/95 p-1.5 backdrop-blur-xl ${
+            className={`clay absolute right-0 z-50 w-44 rounded-2xl border border-line-strong bg-sheet p-1.5 ${
               isFloating ? "bottom-16" : "top-11"
             }`}
           >

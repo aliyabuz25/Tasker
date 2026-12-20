@@ -103,7 +103,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
 
                   <header className="flex items-center gap-1.5 px-1 pb-2.5 pt-1">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]" style={{ color: t.deep }}>
-                      {col.id === "progress" ? <span className="grid animate-spin-slow">{COLUMN_ICON[col.id]}</span> : COLUMN_ICON[col.id]}
+                      {COLUMN_ICON[col.id]}
                     </span>
                     <h3 className="min-w-0 truncate font-display text-[15px] font-semibold tracking-[-0.01em]">{L.cols[col.id]}</h3>
                     <motion.span
@@ -252,10 +252,7 @@ function TaskCard({
     : { y: 0, z: 0, rotateX: 0, opacity: 1 };
 
   return (
-    <motion.div
-      layout
-      layoutId={task.id}
-      transition={{ layout: hopping && !reduce ? HOP_LAYOUT : SOFT }}
+    <div
       className={behind ? "absolute inset-x-0 top-0" : "relative"}
       style={{ zIndex: hopping ? 30 : inPile ? 20 - stack : 1 }}
     >
@@ -311,7 +308,7 @@ function TaskCard({
       </div>
       </motion.div>
       {hopping && !reduce ? <Burst delay={HOP_DURATION * 0.8} className="left-1/2 top-[88%]" radius={70} count={12} /> : null}
-    </motion.div>
+    </div>
   );
 }
 

@@ -584,11 +584,14 @@ export default function App() {
     const stepKey = needsSetup ? "setup" : otpSent ? "otp" : "phone";
     return (
       <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
-        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -left-24 -top-24 h-[460px] w-[460px] rounded-full bg-lilac/55 blur-3xl" />
-          <div className="absolute -right-24 bottom-0 h-[420px] w-[420px] rounded-full bg-sky/45 blur-3xl" />
-          <div className="animate-drift-glow absolute left-1/2 top-1/2 h-[380px] w-[380px] rounded-full bg-peach/45 blur-3xl" />
-        </div>
+        <div
+          className="pointer-events-none fixed inset-0 overflow-hidden"
+          aria-hidden="true"
+          style={{
+            background:
+              "radial-gradient(600px circle at 12% 10%, rgba(138,104,238,0.12), transparent 65%), radial-gradient(560px circle at 88% 90%, rgba(79,143,234,0.1), transparent 65%)",
+          }}
+        />
 
         {/* Full-width top bar */}
         <header className="relative z-10 flex w-full items-center justify-between px-6 py-5 sm:px-10 sm:py-7">
@@ -1411,7 +1414,7 @@ export default function App() {
       </main>
 
       {notifPerm === "default" && (
-        <div className="fixed bottom-20 left-1/2 z-[64] flex w-[min(92vw,420px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-line-strong bg-sheet/95 px-4 py-3 shadow-xl backdrop-blur-xl md:bottom-5">
+        <div className="fixed bottom-20 left-1/2 z-[64] flex w-[min(92vw,420px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-line-strong bg-sheet px-4 py-3 shadow-xl md:bottom-5">
           <div className="flex items-center gap-2.5 min-w-0">
             <BellRing size={18} className="shrink-0 text-rose-deep" />
             <span className="truncate text-[13px] font-semibold text-ink">Canlı bildirişlər üçün icazə verin</span>
