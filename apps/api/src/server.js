@@ -514,10 +514,12 @@ app.get('/tasks/:id/events', async req => tx(req.uid, async c => {
 
 app.post('/reminders', async req => tx(req.uid, async c => {
   const b = req.body || {};
-  if (b.task_id) await taskCompany(c, req.uid, b.task_id);
+  const co = b.task_id ? await taskCompany(c, req.uid, b.task_id) : await myCompany(c, req.uid);
+  const targetUser = b.user_id || req.uid;
+  if (targetUser !== req.uid) await assertUserInCompany(c, co, targetUser);
   if (!b.remind_at) throw fail(400, 'remind_at required');
   return (await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at) values ($1,$2,$3,$4,$5,$6) returning *',
-    [uuid(), b.task_id || null, b.user_id || req.uid, req.uid, b.note || null, b.remind_at])).rows[0];
+    [uuid(), b.task_id || null, targetUser, req.uid, b.note || null, b.remind_at])).rows[0];
 }));
 app.get('/reminders', async req => tx(req.uid, async c =>
   (await c.query('select * from reminders where user_id=$1 and sent_at is null order by remind_at', [req.uid])).rows));
