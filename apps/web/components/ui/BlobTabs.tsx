@@ -105,7 +105,7 @@ export function BlobTabs<T extends string>({ tabs, value, onChange, introDelay =
   }, [measure, reduce, left, right, runIntro]);
 
   return (
-    <div ref={wrapRef} role="tablist" aria-label="Project views" className="relative flex items-center gap-1">
+    <div ref={wrapRef} role="tablist" aria-label="Project views" className="relative flex max-w-full items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => {
         const active = t.id === value;
         return (
@@ -117,10 +117,10 @@ export function BlobTabs<T extends string>({ tabs, value, onChange, introDelay =
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={t.id}
+            aria-label={t.label ?? t.id}
             onClick={() => onChange(t.id)}
             whileTap={{ scale: 0.94 }}
-            className={`group relative flex h-11 items-center gap-2 rounded-2xl px-3.5 text-[14.5px] font-semibold transition-colors ${
+            className={`group relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl px-2.5 text-[13.5px] font-semibold transition-colors sm:gap-2 sm:px-3.5 sm:text-[14.5px] ${
               active ? "text-ink" : "text-ink-3 hover:text-ink-2"
             }`}
           >

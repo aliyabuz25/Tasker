@@ -48,6 +48,7 @@ const I18N = {
     done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
     editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
     addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
+    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
   },
   tr: {
     board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
@@ -55,6 +56,7 @@ const I18N = {
     done: "Tamamlandı", late: "Geciken", all: "Tümü", mine: "Benim", urgent: "Acil",
     editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
     addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
+    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Kapat", save: "Kaydet", logout: "Çıkış",
   },
   en: {
     board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
@@ -62,6 +64,7 @@ const I18N = {
     done: "Completed", late: "Overdue", all: "All", mine: "Mine", urgent: "Urgent",
     editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
     addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
+    avatarPack: "Choose avatar", fullName: "Full name", language: "Language", close: "Close", save: "Save", logout: "Sign out",
   },
   ru: {
     board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
@@ -69,6 +72,7 @@ const I18N = {
     done: "Готово", late: "Просрочено", all: "Все", mine: "Мои", urgent: "Срочно",
     editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
     addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
+    avatarPack: "Выберите аватар", fullName: "Имя и фамилия", language: "Язык", close: "Закрыть", save: "Сохранить", logout: "Выход",
   },
 } as const;
 
@@ -446,7 +450,7 @@ export default function App() {
       </div>
 
       {/* Desktop Sidebar (07-kanbo) */}
-      <aside className="relative z-10 hidden w-[248px] shrink-0 flex-col px-4 pb-4 pt-5 lg:flex">
+      <aside className="relative z-10 hidden h-screen w-[248px] shrink-0 flex-col overflow-y-auto px-4 pb-4 pt-5 lg:sticky lg:top-0 lg:flex">
         <div className="flex items-center gap-2.5 px-1.5">
           <LogoMark size={36} />
           <div className="min-w-0 flex-1 leading-tight">
@@ -558,7 +562,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => { setToken(""); setMe(null); setCo(null); }}
-              title="Çıxış"
+              title={L.logout}
               className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
             >
               <LogOut size={15} />
@@ -583,6 +587,19 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfName(me.full_name);
+                    setProfLang(me.language || "az");
+                    setProfPfp(myPfp);
+                    setProfileOpen(true);
+                  }}
+                  title={L.editProfile}
+                  className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-white bg-lilac font-display text-[14px] font-bold text-lilac-ink shadow-xs lg:hidden"
+                >
+                  {myPfp ? <img src={myPfp} alt={me.full_name} className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
+                </button>
                 <div className="clay flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2">
                   <ProgressRing value={pct} size={38} color="#2f9a63" />
                   <div>
@@ -840,10 +857,10 @@ export default function App() {
             }}
             className="modal-card-3d clay w-full max-w-[440px] rounded-[28px] border border-white/90 bg-sheet p-6 shadow-2xl"
           >
-            <h3 className="font-display text-[19px] font-bold text-ink">Profili redaktə et</h3>
+            <h3 className="font-display text-[19px] font-bold text-ink">{L.editProfile}</h3>
             <div className="mt-4 flex flex-col gap-4">
               <div>
-                <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Avatar paketi seçin</div>
+                <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">{L.avatarPack}</div>
                 <div className="grid grid-cols-4 gap-2.5">
                   {AVATAR_PACK.map((av) => {
                     const on = profPfp === av.src;
@@ -864,7 +881,7 @@ export default function App() {
               </div>
 
               <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Ad Soyad
+                {L.fullName}
                 <input
                   required
                   value={profName}
@@ -874,7 +891,7 @@ export default function App() {
               </label>
 
               <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                <div className="mb-1.5">Dil</div>
+                <div className="mb-1.5">{L.language}</div>
                 <SelectMenu
                   value={profLang}
                   onChange={setProfLang}
@@ -887,12 +904,19 @@ export default function App() {
                 />
               </div>
 
-              <div className="mt-1 flex justify-end gap-2 border-t border-line pt-3">
+              <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-3">
+                <button
+                  type="button"
+                  onClick={() => { setProfileOpen(false); setToken(""); setMe(null); setCo(null); }}
+                  className="mr-auto rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink lg:hidden"
+                >
+                  {L.logout}
+                </button>
                 <button type="button" onClick={() => setProfileOpen(false)} className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2">
-                  Bağla
+                  {L.close}
                 </button>
                 <button type="submit" className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white">
-                  Yadda saxla
+                  {L.save}
                 </button>
               </div>
             </div>
