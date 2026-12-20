@@ -125,8 +125,22 @@ app.post('/auth/request', async (req) => {
   const code = otpCode();
   await pool.query(`insert into otp_codes(phone,code,expires_at) values ($1,$2,$3)
                     on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, code, nowIso(10 * 60e3)]);
-  if (process.env.DEV_SHOW_OTP === '1') req.log.warn(`DEV OTP for ${phone}: ${code}`);   // never log codes outside dev mode
-  return process.env.DEV_SHOW_OTP === '1' ? { sent: true, dev_code: code } : { sent: true };
+  let viaWhatsapp = false;
+  try {
+    viaWhatsapp = await wa.sendText(
+      phone,
+      `Tasker giriş kodunuz: *${code}*\nBu kod 10 dəqiqə ərzində etibarlıdır. Kodu heç kimlə paylaşmayın.`
+    );
+  } catch (e) {
+    req.log.warn(`WhatsApp OTP send failed for ${phone}: ${e?.message || e}`);
+  }
+  if (!viaWhatsapp && process.env.DEV_SHOW_OTP !== '1') {
+    throw fail(503, 'WhatsApp bağlantısı aktiv deyil. Admin ayarlarından WhatsApp qoşulmalıdır.');
+  }
+  if (process.env.DEV_SHOW_OTP === '1') req.log.warn(`DEV OTP for ${phone}: ${code} (wa=${viaWhatsapp})`);
+  return process.env.DEV_SHOW_OTP === '1'
+    ? { sent: true, via_whatsapp: viaWhatsapp, dev_code: code }
+    : { sent: true, via_whatsapp: viaWhatsapp };
 });
 
 app.post('/auth/verify', async (req) => {
