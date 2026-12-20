@@ -5,6 +5,19 @@ import net from 'node:net';
 
 export const otpCode = () => String(crypto.randomInt(100000, 1000000));
 
+export function hashOtp(phone, code) {
+  const key = process.env.JWT_SECRET || 'tasker-otp-secret';
+  return crypto.createHmac('sha256', key).update(`${phone}:${code}`).digest('hex');
+}
+
+export function verifyOtpHash(phone, code, storedHash) {
+  if (!storedHash || typeof code !== 'string' || !/^\d{6}$/.test(code)) return false;
+  const candidate = Buffer.from(hashOtp(phone, code), 'hex');
+  const expected = Buffer.from(String(storedHash), 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
 // Secret: AI_KEY_SECRET; falls back to a key derived from JWT_SECRET so existing installs keep working.
 const secret = () => crypto.createHash('sha256').update('leyla-ai-key:' + (process.env.AI_KEY_SECRET || process.env.JWT_SECRET || '')).digest();
 export const isEncrypted = v => typeof v === 'string' && v.startsWith('enc:v1:');

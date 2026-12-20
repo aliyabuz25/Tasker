@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDb, uuid, nowIso } from './db.js';
 import { createWhatsApp } from './whatsapp.js';
-import { otpCode, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
+import { otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { parseMessage, repeatTimes, cleanRepeat, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL } from './parse.js';
@@ -162,30 +162,33 @@ app.post('/auth/request', async (req) => {
     if (!ex) throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
   }
   const code = otpCode();
+  const codeHash = hashOtp(phone, code);
   await pool.query(`insert into otp_codes(phone,code,expires_at) values ($1,$2,$3)
-                    on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, code, nowIso(10 * 60e3)]);
+                    on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, codeHash, nowIso(5 * 60e3)]);
   let viaWhatsapp = false;
   try {
     viaWhatsapp = await wa.sendText(
       phone,
-      `Tasker giriş kodunuz: *${code}*\nBu kod 10 dəqiqə ərzində etibarlıdır. Kodu heç kimlə paylaşmayın.`
+      `Tasker giriş kodunuz: *${code}*\nBu kod 5 dəqiqə ərzində etibarlıdır. Kodu heç kimlə paylaşmayın.`
     );
   } catch (e) {
     req.log.warn(`WhatsApp OTP send failed for ${phone}: ${e?.message || e}`);
   }
-  if (!viaWhatsapp && process.env.DEV_SHOW_OTP !== '1') {
+  if (!viaWhatsapp) {
+    await pool.query('delete from otp_codes where phone=$1', [phone]);
     throw fail(503, 'WhatsApp bağlantısı aktiv deyil. Admin ayarlarından WhatsApp qoşulmalıdır.');
   }
-  if (process.env.DEV_SHOW_OTP === '1') req.log.warn(`DEV OTP for ${phone}: ${code} (wa=${viaWhatsapp})`);
-  return process.env.DEV_SHOW_OTP === '1'
-    ? { sent: true, via_whatsapp: viaWhatsapp, dev_code: code }
-    : { sent: true, via_whatsapp: viaWhatsapp };
+  return { sent: true, via_whatsapp: true };
 });
 
 app.post('/auth/verify', async (req) => {
-  const phone = normPhone(req.body?.phone), code = String(req.body?.code || '');
+  const phone = normPhone(req.body?.phone), code = String(req.body?.code || '').trim();
+  if (!/^\d{6}$/.test(code)) throw fail(401, 'Kod yanlışdır və ya vaxtı keçib. Yeni kod istəyin.');
   const o = (await pool.query('update otp_codes set attempts=attempts+1 where phone=$1 returning code, expires_at, attempts', [phone])).rows[0];
-  if (!o || new Date(o.expires_at) < new Date() || o.attempts > 5 || o.code !== code) throw fail(401, 'Kod yanlışdır və ya vaxtı keçib. Yeni kod istəyin.');
+  if (!o || new Date(o.expires_at) < new Date() || o.attempts > 5 || !verifyOtpHash(phone, code, o.code)) {
+    if (o && o.attempts >= 5) await pool.query('delete from otp_codes where phone=$1', [phone]);
+    throw fail(401, 'Kod yanlışdır və ya vaxtı keçib. Yeni kod istəyin.');
+  }
   await pool.query('delete from otp_codes where phone=$1', [phone]);
   const user = await tx(null, async c => {
     const ex = await c.query('select * from profiles where phone=$1', [phone]);
