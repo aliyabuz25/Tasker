@@ -37,7 +37,10 @@ const isAllowedOrigin = (origin, host) => {
   }
 };
 const io = new SocketIOServer(app.server, {
-  cors: { origin: true, credentials: true },
+  cors: {
+    origin: (origin, cb) => cb(null, !origin || isAllowedOrigin(origin, null)),
+    credentials: true,
+  },
   path: '/socket.io/',
 });
 io.use((socket, next) => {
@@ -322,6 +325,11 @@ app.patch('/me', async req => tx(req.uid, async c =>
     [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone])).rows[0]));
 
 app.post('/companies', async req => tx(req.uid, async c => {
+  const existingOwners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
+  if (existingOwners > 0) {
+    const isOwner = (await c.query("select 1 from members where user_id=$1 and role='owner' limit 1", [req.uid])).rows[0];
+    if (!isOwner) throw fail(403, 'Yalnız şirkət sahibi yeni şirkət yarada bilər');
+  }
   const name = String(req.body?.name || '').trim();
   if (name.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
   const co = (await c.query('insert into companies(id,name) values ($1,$2) returning *', [uuid(), name])).rows[0];
