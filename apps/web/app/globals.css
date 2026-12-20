@@ -326,22 +326,34 @@ html[data-theme="dark"],
 [data-theme="dark"] .bg-ink\/\[0\.06\] { background-color: rgba(255, 255, 255, 0.08); }
 [data-theme="dark"] .bg-ink\/\[0\.07\] { background-color: rgba(255, 255, 255, 0.09); }
 [data-theme="dark"] .bg-ink\/10 { background-color: rgba(255, 255, 255, 0.14); }
-[data-theme="dark"] .soft-scroll { scrollbar-color: #3e3950 transparent; }
-[data-theme="dark"] .soft-scroll::-webkit-scrollbar-thumb { background: #3e3950; }
 [data-theme="dark"] input,
 [data-theme="dark"] textarea {
   color-scheme: dark;
 }
 [data-theme="dark"] .blur-3xl { opacity: 0.28; }
 
-.no-scrollbar { scrollbar-width: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.tabular { font-variant-numeric: tabular-nums; }
+*, *::before, *::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 
-/* soft, thin scrollbars inside panels */
-.soft-scroll { scrollbar-width: thin; scrollbar-color: #dcd3e3 transparent; }
-.soft-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-.soft-scroll::-webkit-scrollbar-thumb { background: #dcd3e3; border-radius: 99px; }
+.no-scrollbar,
+.soft-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar,
+.soft-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.tabular { font-variant-numeric: tabular-nums; }
 
 /* hatched fill used for over-capacity segments and weekends */
 .hatch {
