@@ -1,0 +1,246 @@
+export type LangCode = "az" | "tr" | "en" | "ru" | "de" | "fr";
+
+export type LangMeta = {
+  code: LangCode;
+  label: string;
+  short: string;
+};
+
+export const LANGUAGES: LangMeta[] = [
+  { code: "az", label: "Azərbaycan", short: "AZ" },
+  { code: "tr", label: "Türkçe", short: "TR" },
+  { code: "en", label: "English", short: "EN" },
+  { code: "ru", label: "Русский", short: "RU" },
+  { code: "de", label: "Deutsch", short: "DE" },
+  { code: "fr", label: "Français", short: "FR" },
+];
+
+export type Dict = {
+  board: string;
+  day: string;
+  team: string;
+  ai: string;
+  branches: string;
+  allBranches: string;
+  search: string;
+  done: string;
+  late: string;
+  all: string;
+  mine: string;
+  urgent: string;
+  editProfile: string;
+  voiceReady: string;
+  voiceTitle: string;
+  addMember: string;
+  addBranch: string;
+  openTasks: string;
+  avatarPack: string;
+  fullName: string;
+  language: string;
+  close: string;
+  save: string;
+  logout: string;
+  darkMode: string;
+  lightMode: string;
+  exportCsv: string;
+  focusTimer: string;
+  start: string;
+  pause: string;
+  reset: string;
+  shortcuts: string;
+  complete: string;
+  undo: string;
+  cols: { backlog: string; progress: string; review: string; done: string };
+  addTask: string;
+  fanOut: string;
+  stack: string;
+  overdue: string;
+  copilotPlaceholder: string;
+  settings: {
+    tabAi: string;
+    tabStt: string;
+    tabWa: string;
+    aiTitle: string;
+    aiRules: string;
+    aiActive: string;
+    apiKey: string;
+    baseUrl: string;
+    model: string;
+    test: string;
+    save: string;
+    saving: string;
+    saved: string;
+    checking: string;
+    sttTitle: string;
+    sttDesc: string;
+    waTitle: string;
+    status: string;
+    connected: string;
+    waitingQr: string;
+    disconnected: string;
+    qrHint: string;
+    connect: string;
+    disconnect: string;
+    testPhone: string;
+    sendTest: string;
+  };
+};
+
+export const MEMORY_DICT: Record<LangCode, Dict> = {
+  az: {
+    board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
+    branches: "Filiallar", allBranches: "Bütün filiallar", search: "Tapşırıq axtar…",
+    done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
+    editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
+    addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
+    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
+    darkMode: "Tünd rejim", lightMode: "İşıqlı rejim",
+    exportCsv: "CSV ixrac et", focusTimer: "Fokus taymeri", start: "Başla", pause: "Fasilə", reset: "Sıfırla",
+    shortcuts: "Qısayollar", complete: "Tamamla", undo: "Geri al",
+    cols: { backlog: "Gözləyir", progress: "İcrada", review: "Yoxlamada", done: "Bitib" },
+    addTask: "Tapşırıq", fanOut: "Aç", stack: "Yığ", overdue: "Gecikir",
+    copilotPlaceholder: "Kimə, nə, nə vaxt…",
+    settings: {
+      tabAi: "Süni intellekt", tabStt: "Səs → mətn", tabWa: "WhatsApp",
+      aiTitle: "Süni intellekt bağlantısı", aiRules: "Qaydalarla işləyir (istəsəniz API açarı əlavə edin)", aiActive: "Aktivdir",
+      apiKey: "API Açarı", baseUrl: "API Ünvanı", model: "Model adı",
+      test: "Yoxla", save: "Yadda saxla", saving: "Saxlanır…", saved: "Yadda saxlanıldı.", checking: "Yoxlanır…",
+      sttTitle: "Səs → mətn", sttDesc: "Brauzer səsi (iPhone Safari & Desktop Chrome) aktivdir. Mikrofon düyməsindən birbaşa səsli xatırlatma yarada bilərsiniz.",
+      waTitle: "WhatsApp Bildirişləri", status: "Status", connected: "Qoşulub", waitingQr: "QR gözləyir", disconnected: "Bağlıdır",
+      qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.", connect: "WhatsApp qoş", disconnect: "Ayır", testPhone: "Test nömrəsi", sendTest: "Test göndər",
+    },
+  },
+  tr: {
+    board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
+    branches: "Şubeler", allBranches: "Tüm şubeler", search: "Görev ara…",
+    done: "Tamamlandı", late: "Geciken", all: "Tümü", mine: "Benim", urgent: "Acil",
+    editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
+    addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
+    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Kapat", save: "Kaydet", logout: "Çıkış",
+    darkMode: "Koyu mod", lightMode: "Açık mod",
+    exportCsv: "CSV dışa aktar", focusTimer: "Odak sayacı", start: "Başlat", pause: "Duraklat", reset: "Sıfırla",
+    shortcuts: "Kısayollar", complete: "Tamamla", undo: "Geri al",
+    cols: { backlog: "Bekliyor", progress: "Devam ediyor", review: "İncelemede", done: "Bitti" },
+    addTask: "Görev", fanOut: "Aç", stack: "Topla", overdue: "Gecikmiş",
+    copilotPlaceholder: "Kime, ne, ne zaman…",
+    settings: {
+      tabAi: "Yapay zeka", tabStt: "Ses → metin", tabWa: "WhatsApp",
+      aiTitle: "Yapay zeka bağlantısı", aiRules: "Kurallarla çalışıyor (isterseniz API anahtarı ekleyin)", aiActive: "Aktif",
+      apiKey: "API Anahtarı", baseUrl: "API Adresi", model: "Model adı",
+      test: "Test et", save: "Kaydet", saving: "Kaydediliyor…", saved: "Kaydedildi.", checking: "Kontrol ediliyor…",
+      sttTitle: "Ses → metin", sttDesc: "Tarayıcı sesi (iPhone Safari & Desktop Chrome) aktiftir. Mikrofon düğmesinden doğrudan sesli hatırlatma oluşturabilirsiniz.",
+      waTitle: "WhatsApp Bildirimleri", status: "Durum", connected: "Bağlı", waitingQr: "QR bekleniyor", disconnected: "Bağlı değil",
+      qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ile QR kodu okutun.", connect: "WhatsApp bağla", disconnect: "Ayır", testPhone: "Test numarası", sendTest: "Test gönder",
+    },
+  },
+  en: {
+    board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
+    branches: "Branches", allBranches: "All branches", search: "Search tasks…",
+    done: "Completed", late: "Overdue", all: "All", mine: "Mine", urgent: "Urgent",
+    editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
+    addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
+    avatarPack: "Choose avatar", fullName: "Full name", language: "Language", close: "Close", save: "Save", logout: "Sign out",
+    darkMode: "Dark mode", lightMode: "Light mode",
+    exportCsv: "Export CSV", focusTimer: "Focus timer", start: "Start", pause: "Pause", reset: "Reset",
+    shortcuts: "Shortcuts", complete: "Complete", undo: "Undo",
+    cols: { backlog: "Backlog", progress: "In progress", review: "Review", done: "Done" },
+    addTask: "Add task", fanOut: "Fan out", stack: "Stack", overdue: "Overdue",
+    copilotPlaceholder: "Who, what, when…",
+    settings: {
+      tabAi: "AI Assistant", tabStt: "Voice → text", tabWa: "WhatsApp",
+      aiTitle: "AI Connection", aiRules: "Running on rules (add an API key if desired)", aiActive: "Active",
+      apiKey: "API Key", baseUrl: "API Base URL", model: "Model name",
+      test: "Test", save: "Save", saving: "Saving…", saved: "Saved.", checking: "Testing…",
+      sttTitle: "Voice → text", sttDesc: "Browser speech recognition (iPhone Safari & Desktop Chrome) is active. Use the microphone button to create voice reminders.",
+      waTitle: "WhatsApp Notifications", status: "Status", connected: "Connected", waitingQr: "Waiting for QR", disconnected: "Disconnected",
+      qrHint: "Scan with WhatsApp → Linked Devices → Link a Device.", connect: "Connect WhatsApp", disconnect: "Disconnect", testPhone: "Test phone number", sendTest: "Send test",
+    },
+  },
+  ru: {
+    board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
+    branches: "Филиалы", allBranches: "Все филиалы", search: "Поиск задач…",
+    done: "Готово", late: "Просрочено", all: "Все", mine: "Мои", urgent: "Срочно",
+    editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
+    addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
+    avatarPack: "Выберите аватар", fullName: "Имя и фамилия", language: "Язык", close: "Закрыть", save: "Сохранить", logout: "Выход",
+    darkMode: "Тёмная тема", lightMode: "Светлая тема",
+    exportCsv: "Экспорт CSV", focusTimer: "Таймер фокуса", start: "Старт", pause: "Пауза", reset: "Сброс",
+    shortcuts: "Клавиши", complete: "Готово", undo: "Вернуть",
+    cols: { backlog: "Ожидает", progress: "В работе", review: "На проверке", done: "Готово" },
+    addTask: "Задача", fanOut: "Раскрыть", stack: "Свернуть", overdue: "Просрочено",
+    copilotPlaceholder: "Кому, что, когда…",
+    settings: {
+      tabAi: "ИИ", tabStt: "Голос → текст", tabWa: "WhatsApp",
+      aiTitle: "Подключение ИИ", aiRules: "Работает по правилам (можно добавить API-ключ)", aiActive: "Активно",
+      apiKey: "API-ключ", baseUrl: "URL API", model: "Модель",
+      test: "Проверить", save: "Сохранить", saving: "Сохранение…", saved: "Сохранено.", checking: "Проверка…",
+      sttTitle: "Голос → текст", sttDesc: "Распознавание речи (iPhone Safari и Desktop Chrome) активно. Нажмите кнопку микрофона для создания голосовой задачи.",
+      waTitle: "Уведомления WhatsApp", status: "Статус", connected: "Подключено", waitingQr: "Ожидание QR", disconnected: "Отключено",
+      qrHint: "WhatsApp → Связанные устройства → Привязка устройства.", connect: "Подключить", disconnect: "Отключить", testPhone: "Номер для теста", sendTest: "Отправить тест",
+    },
+  },
+  de: {
+    board: "Board", day: "Tagesplan", team: "Team", ai: "Einstellungen",
+    branches: "Filialen", allBranches: "Alle Filialen", search: "Aufgaben suchen…",
+    done: "Erledigt", late: "Überfällig", all: "Alle", mine: "Meine", urgent: "Dringend",
+    editProfile: "Profil bearbeiten", voiceReady: "Bereit für Spracherinnerungen", voiceTitle: "Sprachassistent",
+    addMember: "Mitglied hinzufügen", addBranch: "Filiale hinzufügen", openTasks: "Offene Aufgaben",
+    avatarPack: "Avatar wählen", fullName: "Vollständiger Name", language: "Sprache", close: "Schließen", save: "Speichern", logout: "Abmelden",
+    darkMode: "Dunkelmodus", lightMode: "Hellmodus",
+    exportCsv: "CSV exportieren", focusTimer: "Fokus-Timer", start: "Start", pause: "Pause", reset: "Reset",
+    shortcuts: "Tastenkürzel", complete: "Fertig", undo: "Zurück",
+    cols: { backlog: "Offen", progress: "In Arbeit", review: "Prüfung", done: "Erledigt" },
+    addTask: "Aufgabe", fanOut: "Öffnen", stack: "Stapeln", overdue: "Überfällig",
+    copilotPlaceholder: "Wer, was, wann…",
+    settings: {
+      tabAi: "KI-Assistent", tabStt: "Sprache → Text", tabWa: "WhatsApp",
+      aiTitle: "KI-Verbindung", aiRules: "Läuft regelbasiert (API-Schlüssel optional)", aiActive: "Aktiv",
+      apiKey: "API-Schlüssel", baseUrl: "API-URL", model: "Modellname",
+      test: "Testen", save: "Speichern", saving: "Speichert…", saved: "Gespeichert.", checking: "Prüft…",
+      sttTitle: "Sprache → Text", sttDesc: "Browser-Spracherkennung (iPhone Safari & Desktop Chrome) ist aktiv.",
+      waTitle: "WhatsApp-Benachrichtigungen", status: "Status", connected: "Verbunden", waitingQr: "Wartet auf QR", disconnected: "Getrennt",
+      qrHint: "WhatsApp → Verknüpfte Geräte → Gerät verknüpfen.", connect: "Verbinden", disconnect: "Trennen", testPhone: "Testnummer", sendTest: "Test senden",
+    },
+  },
+  fr: {
+    board: "Tableau", day: "Plan du jour", team: "Équipe", ai: "Paramètres",
+    branches: "Agences", allBranches: "Toutes les agences", search: "Rechercher…",
+    done: "Terminé", late: "En retard", all: "Tous", mine: "Les miens", urgent: "Urgent",
+    editProfile: "Modifier le profil", voiceReady: "Prêt pour les rappels vocaux", voiceTitle: "Assistant vocal",
+    addMember: "Ajouter un membre", addBranch: "Ajouter une agence", openTasks: "Tâches ouvertes",
+    avatarPack: "Choisir un avatar", fullName: "Nom complet", language: "Langue", close: "Fermer", save: "Enregistrer", logout: "Déconnexion",
+    darkMode: "Mode sombre", lightMode: "Mode clair",
+    exportCsv: "Exporter CSV", focusTimer: "Minuteur focus", start: "Démarrer", pause: "Pause", reset: "Réinitialiser",
+    shortcuts: "Raccourcis", complete: "Terminer", undo: "Annuler",
+    cols: { backlog: "En attente", progress: "En cours", review: "En revue", done: "Terminé" },
+    addTask: "Tâche", fanOut: "Déplier", stack: "Empiler", overdue: "En retard",
+    copilotPlaceholder: "Qui, quoi, quand…",
+    settings: {
+      tabAi: "IA", tabStt: "Voix → texte", tabWa: "WhatsApp",
+      aiTitle: "Connexion IA", aiRules: "Mode règles actif (clé API optionnelle)", aiActive: "Actif",
+      apiKey: "Clé API", baseUrl: "URL API", model: "Modèle",
+      test: "Tester", save: "Enregistrer", saving: "Enregistrement…", saved: "Enregistré.", checking: "Test en cours…",
+      sttTitle: "Voix → texte", sttDesc: "La reconnaissance vocale du navigateur (iPhone Safari & Desktop Chrome) est active.",
+      waTitle: "Notifications WhatsApp", status: "Statut", connected: "Connecté", waitingQr: "QR en attente", disconnected: "Déconnecté",
+      qrHint: "WhatsApp → Appareils connectés → Connecter un appareil.", connect: "Connecter", disconnect: "Déconnecter", testPhone: "Numéro de test", sendTest: "Envoyer un test",
+    },
+  },
+};
+
+export function getSavedLang(fallback = "az"): LangCode {
+  if (typeof window !== "undefined") {
+    const saved = localStorage.getItem("jarwis_lang") as LangCode | null;
+    if (saved && saved in MEMORY_DICT) return saved;
+  }
+  return (fallback in MEMORY_DICT ? fallback : "az") as LangCode;
+}
+
+export function saveLang(code: LangCode) {
+  if (typeof window !== "undefined") {
+    try { localStorage.setItem("jarwis_lang", code); } catch {}
+  }
+}
+
+export function tMemory(lang: string): Dict {
+  return MEMORY_DICT[(lang as LangCode)] || MEMORY_DICT.az;
+}

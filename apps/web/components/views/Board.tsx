@@ -9,49 +9,8 @@ import { Avatar, AvatarStack } from "@/components/ui/Avatar";
 import { TypingDots } from "@/components/ui/Brand";
 import { TagChip } from "@/components/ui/Controls";
 import { COLUMNS, PEOPLE, TONE, type BoardFilter, type ColumnId, type Task } from "@/lib/data";
+import { tMemory } from "@/lib/memory";
 import type { ApiMember } from "@/lib/api";
-
-const BOARD_I18N: Record<string, {
-  cols: Record<ColumnId, string>;
-  addTask: string;
-  fanOut: string;
-  stack: string;
-  overdue: string;
-  copilotPlaceholder: string;
-}> = {
-  az: {
-    cols: { backlog: "Gözləyir", progress: "İcrada", review: "Yoxlamada", done: "Bitib" },
-    addTask: "Tapşırıq",
-    fanOut: "Aç",
-    stack: "Yığ",
-    overdue: "Gecikir",
-    copilotPlaceholder: "Kimə, nə, nə vaxt…",
-  },
-  tr: {
-    cols: { backlog: "Bekliyor", progress: "Devam ediyor", review: "İncelemede", done: "Bitti" },
-    addTask: "Görev",
-    fanOut: "Aç",
-    stack: "Topla",
-    overdue: "Gecikmiş",
-    copilotPlaceholder: "Kime, ne, ne zaman…",
-  },
-  en: {
-    cols: { backlog: "Backlog", progress: "In progress", review: "Review", done: "Done" },
-    addTask: "Add task",
-    fanOut: "Fan out",
-    stack: "Stack",
-    overdue: "Overdue",
-    copilotPlaceholder: "Who, what, when…",
-  },
-  ru: {
-    cols: { backlog: "Ожидает", progress: "В работе", review: "На проверке", done: "Готово" },
-    addTask: "Задача",
-    fanOut: "Раскрыть",
-    stack: "Свернуть",
-    overdue: "Просрочено",
-    copilotPlaceholder: "Кому, что, когда…",
-  },
-};
 
 type Props = {
   tasks: Task[];
@@ -92,7 +51,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
   const mountedAt = useRef(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const [dragCol, setDragCol] = useState<ColumnId | null>(null);
-  const L = BOARD_I18N[lang] || BOARD_I18N.az;
+  const L = tMemory(lang);
 
   useEffect(() => {
     mountedAt.current = performance.now();

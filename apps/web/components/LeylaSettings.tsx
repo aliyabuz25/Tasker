@@ -3,58 +3,12 @@
 import { Eye, EyeOff, MessageCircle, Mic, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { tMemory } from "@/lib/memory";
 
 type Props = { companyId: string; myPhone?: string; lang?: string };
 
-const SET_I18N: Record<string, {
-  tabAi: string; tabStt: string; tabWa: string;
-  aiTitle: string; aiRules: string; aiActive: string;
-  apiKey: string; baseUrl: string; model: string;
-  test: string; save: string; saving: string; saved: string; checking: string;
-  sttTitle: string; sttDesc: string;
-  waTitle: string; status: string; connected: string; waitingQr: string; disconnected: string;
-  qrHint: string; connect: string; disconnect: string; testPhone: string; sendTest: string;
-}> = {
-  az: {
-    tabAi: "Süni intellekt", tabStt: "Səs → mətn", tabWa: "WhatsApp",
-    aiTitle: "Süni intellekt bağlantısı", aiRules: "Qaydalarla işləyir (istəsəniz API açarı əlavə edin)", aiActive: "Aktivdir",
-    apiKey: "API Açarı", baseUrl: "API Ünvanı", model: "Model adı",
-    test: "Yoxla", save: "Yadda saxla", saving: "Saxlanır…", saved: "Yadda saxlanıldı.", checking: "Yoxlanır…",
-    sttTitle: "Səs → mətn", sttDesc: "Brauzer səsi (iPhone Safari & Desktop Chrome) aktivdir. Sağ altdakı mikrofon düyməsindən birbaşa səsli xatırlatma yarada bilərsiniz.",
-    waTitle: "WhatsApp Bildirişləri", status: "Status", connected: "Qoşulub", waitingQr: "QR gözləyir", disconnected: "Bağlıdır",
-    qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ilə QR kodu oxudun.", connect: "WhatsApp qoş", disconnect: "Ayır", testPhone: "Test nömrəsi", sendTest: "Test göndər",
-  },
-  tr: {
-    tabAi: "Yapay zeka", tabStt: "Ses → metin", tabWa: "WhatsApp",
-    aiTitle: "Yapay zeka bağlantısı", aiRules: "Kurallarla çalışıyor (isterseniz API anahtarı ekleyin)", aiActive: "Aktif",
-    apiKey: "API Anahtarı", baseUrl: "API Adresi", model: "Model adı",
-    test: "Test et", save: "Kaydet", saving: "Kaydediliyor…", saved: "Kaydedildi.", checking: "Kontrol ediliyor…",
-    sttTitle: "Ses → metin", sttDesc: "Tarayıcı sesi (iPhone Safari & Desktop Chrome) aktiftir. Sağ alttaki mikrofon düğmesinden doğrudan sesli hatırlatma oluşturabilirsiniz.",
-    waTitle: "WhatsApp Bildirimleri", status: "Durum", connected: "Bağlı", waitingQr: "QR bekleniyor", disconnected: "Bağlı değil",
-    qrHint: "WhatsApp → Bağlı Cihazlar → Cihaz bağla ile QR kodu okutun.", connect: "WhatsApp bağla", disconnect: "Ayır", testPhone: "Test numarası", sendTest: "Test gönder",
-  },
-  en: {
-    tabAi: "AI Assistant", tabStt: "Voice → text", tabWa: "WhatsApp",
-    aiTitle: "AI Connection", aiRules: "Running on rules (add an API key if desired)", aiActive: "Active",
-    apiKey: "API Key", baseUrl: "API Base URL", model: "Model name",
-    test: "Test", save: "Save", saving: "Saving…", saved: "Saved.", checking: "Testing…",
-    sttTitle: "Voice → text", sttDesc: "Browser speech recognition (iPhone Safari & Desktop Chrome) is active. Use the microphone button in the bottom-right to create voice reminders.",
-    waTitle: "WhatsApp Notifications", status: "Status", connected: "Connected", waitingQr: "Waiting for QR", disconnected: "Disconnected",
-    qrHint: "Scan with WhatsApp → Linked Devices → Link a Device.", connect: "Connect WhatsApp", disconnect: "Disconnect", testPhone: "Test phone number", sendTest: "Send test",
-  },
-  ru: {
-    tabAi: "ИИ", tabStt: "Голос → текст", tabWa: "WhatsApp",
-    aiTitle: "Подключение ИИ", aiRules: "Работает по правилам (можно добавить API-ключ)", aiActive: "Активно",
-    apiKey: "API-ключ", baseUrl: "URL API", model: "Модель",
-    test: "Проверить", save: "Сохранить", saving: "Сохранение…", saved: "Сохранено.", checking: "Проверка…",
-    sttTitle: "Голос → текст", sttDesc: "Распознавание речи (iPhone Safari и Desktop Chrome) активно. Нажмите кнопку микрофона справа внизу для создания голосовой задачи.",
-    waTitle: "Уведомления WhatsApp", status: "Статус", connected: "Подключено", waitingQr: "Ожидание QR", disconnected: "Отключено",
-    qrHint: "WhatsApp → Связанные устройства → Привязка устройства.", connect: "Подключить", disconnect: "Отключить", testPhone: "Номер для теста", sendTest: "Отправить тест",
-  },
-};
-
 export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
-  const L = SET_I18N[lang] || SET_I18N.az;
+  const L = tMemory(lang).settings;
   const [tab, setTab] = useState<"llm" | "stt" | "wa">("llm");
 
   // AI settings

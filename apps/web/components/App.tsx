@@ -2,12 +2,18 @@
 
 import {
   CalendarRange,
+  Download,
   KanbanSquare,
+  Keyboard,
   LogOut,
   Mic,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Search,
   Settings,
+  Timer,
   UserPlus,
   Users,
   X,
@@ -18,12 +24,14 @@ import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark } from "@/components/ui/Brand";
+import { LanguageFab } from "@/components/ui/LanguageFab";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
 import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
+import { LANGUAGES, getSavedLang, saveLang, tMemory, type LangCode } from "@/lib/memory";
 import {
   api,
   getToken,
@@ -113,6 +121,30 @@ export default function App() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [lang, setLang] = useState<LangCode>("az");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [focusSec, setFocusSec] = useState(25 * 60);
+  const [focusRun, setFocusRun] = useState(false);
+
+  useEffect(() => {
+    setLang(getSavedLang("az"));
+  }, []);
+
+  const changeLang = useCallback((code: LangCode) => {
+    setLang(code);
+    saveLang(code);
+  }, []);
+
+  useEffect(() => {
+    if (!focusRun) return;
+    const id = setInterval(() => {
+      setFocusSec((s) => {
+        if (s <= 1) { setFocusRun(false); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [focusRun]);
 
   useEffect(() => {
     try {
@@ -203,14 +235,23 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === "INPUT" || tag === "TEXTAREA";
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
+      } else if (!typing && !e.metaKey && !e.ctrlKey && e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      } else if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "v") {
+        setVoiceOpen(true);
+      } else if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "t") {
+        toggleTheme();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggleTheme]);
 
   const switchView = (v: ViewId) => {
     setView(v);
@@ -460,7 +501,30 @@ export default function App() {
     );
   }
 
-  const L = I18N[(me.language as keyof typeof I18N) || "az"] || I18N.az;
+  const L = tMemory(lang);
+
+  const exportCsv = () => {
+    const rows = [
+      ["Title", "Status", "Priority", "Due", "Assignees"],
+      ...filteredTasks.map((t) => [
+        `"${(t.title || "").replace(/"/g, '""')}"`,
+        t.status,
+        t.priority,
+        t.due_at || "",
+        `"${t.assignees.map((a) => a.name).join(", ")}"`,
+      ]),
+    ];
+    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `jarwis-tasks-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const focusMm = String(Math.floor(focusSec / 60)).padStart(2, "0");
+  const focusSs = String(focusSec % 60).padStart(2, "0");
 
   const NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
     { id: "board", label: L.board, icon: <KanbanSquare size={16} />, count: openCount },
@@ -590,6 +654,15 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setShortcutsOpen(true)}
+              title={L.shortcuts}
+              aria-label={L.shortcuts}
+              className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
+            >
+              <Keyboard size={15} />
+            </button>
+            <button
+              type="button"
               onClick={() => { setToken(""); setMe(null); setCo(null); }}
               title={L.logout}
               className="grid h-8 w-8 place-items-center rounded-xl text-ink-3 hover:bg-canvas hover:text-ink"
@@ -624,6 +697,7 @@ export default function App() {
                 >
                   {mobileSearchOpen ? <X size={16} /> : <Search size={16} />}
                 </button>
+                <LanguageFab lang={lang} onChange={changeLang} placement="inline" />
                 <ThemeToggle
                   theme={theme}
                   onToggle={toggleTheme}
@@ -761,7 +835,7 @@ export default function App() {
                 hops={hops}
                 estimates={false}
                 scan={0}
-                lang={me.language || "az"}
+                lang={lang}
                 onAdvance={handleKanboAdvance}
                 onDropTask={handleKanboDrop}
                 onSelectTask={(id) => {
@@ -795,6 +869,44 @@ export default function App() {
                   <div className="clay rounded-[20px] bg-white p-3 sm:rounded-[22px] sm:p-4">
                     <div className="truncate text-[11px] text-ink-3 sm:text-[12px]">{L.late}</div>
                     <div className="mt-1 font-display text-[22px] font-bold text-rose-ink tabular sm:text-[28px]">{lateCount}</div>
+                  </div>
+                </div>
+
+                <div className="clay flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-white px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-lilac text-lilac-ink">
+                      <Timer size={18} />
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-ink-3">{L.focusTimer}</div>
+                      <div className="font-display text-[20px] font-bold tabular text-ink">{focusMm}:{focusSs}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFocusRun((r) => !r)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+                    >
+                      {focusRun ? <Pause size={14} /> : <Play size={14} />}
+                      {focusRun ? L.pause : L.start}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setFocusRun(false); setFocusSec(25 * 60); }}
+                      aria-label={L.reset}
+                      className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:text-ink"
+                    >
+                      <RotateCcw size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportCsv}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:bg-line"
+                    >
+                      <Download size={14} />
+                      <span className="hidden sm:inline">{L.exportCsv}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -838,7 +950,7 @@ export default function App() {
                               t.status === "done" ? "border border-line bg-white text-ink-2" : "bg-ink text-white hover:opacity-90"
                             }`}
                           >
-                            {t.status === "done" ? "Geri al" : "Tamamla"}
+                            {t.status === "done" ? L.undo : L.complete}
                           </button>
                         </div>
                       );
@@ -916,7 +1028,7 @@ export default function App() {
               </div>
             )}
 
-            {view === "ai" && <LeylaSettings companyId={co.id} myPhone={me.phone} lang={me.language || "az"} />}
+            {view === "ai" && <LeylaSettings companyId={co.id} myPhone={me.phone} lang={lang} />}
           </div>
         </div>
       </main>
@@ -926,6 +1038,9 @@ export default function App() {
           {toastErr}
         </div>
       )}
+      {/* Floating Circular-Flag Language Switcher above Desktop Mic FAB */}
+      <LanguageFab lang={lang} onChange={changeLang} placement="floating" />
+
       {/* Desktop Bottom-right AI Voice Assistant FAB */}
       <button
         type="button"
@@ -1026,6 +1141,7 @@ export default function App() {
               language: profLang,
             });
             setMe(updated);
+            changeLang((profLang as LangCode) || "az");
             setMyPfp(profPfp);
             if (profPfp) localStorage.setItem(`jarwis_pfp_${me.id}`, profPfp);
             else localStorage.removeItem(`jarwis_pfp_${me.id}`);
@@ -1070,12 +1186,7 @@ export default function App() {
                 <SelectMenu
                   value={profLang}
                   onChange={setProfLang}
-                  options={[
-                    { value: "az", label: "Azərbaycan" },
-                    { value: "tr", label: "Türkçe" },
-                    { value: "en", label: "English" },
-                    { value: "ru", label: "Русский" },
-                  ]}
+                  options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
                 />
               </div>
 
@@ -1106,6 +1217,27 @@ export default function App() {
           if (co) await loadAll(co.id);
         }}
       />
+      <Modal
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        title={L.shortcuts}
+        maxWidthClass="max-w-[380px]"
+      >
+        <div className="flex flex-col gap-2 text-[13.5px]">
+          {[
+            ["⌘K / Ctrl+K", L.search],
+            ["V", L.voiceTitle],
+            ["T", `${L.darkMode} / ${L.lightMode}`],
+            ["?", L.shortcuts],
+            ["Esc", L.close],
+          ].map(([k, desc]) => (
+            <div key={k} className="flex items-center justify-between rounded-xl border border-line bg-canvas/60 px-3 py-2">
+              <span className="text-ink-2">{desc}</span>
+              <kbd className="rounded-lg border border-line-strong bg-white px-2 py-0.5 text-[11.5px] font-bold text-ink">{k}</kbd>
+            </div>
+          ))}
+        </div>
+      </Modal>
       <Modal
         open={Boolean(addMode)}
         onOpenChange={(o) => { if (!o) setAddMode(null); }}
