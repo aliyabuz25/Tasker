@@ -460,24 +460,24 @@ export default function App() {
         {/* Centered cardless flow */}
         <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 pb-16 sm:px-10">
           <div className="w-full max-w-[440px]">
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence mode="wait">
               {stepKey === "setup" && (
                 <motion.form
                   key="setup"
                   onSubmit={setupAdmin}
                   initial="hidden"
                   animate="show"
-                  exit={{ opacity: 0, x: -20, transition: { duration: 0.18 } }}
+                  exit={{ opacity: 0, x: -20, transition: { duration: 0.2 } }}
                   variants={{
                     hidden: { opacity: 0 },
-                    show: { opacity: 1, transition: { staggerChildren: 0.065, delayChildren: 0.04 } },
+                    show: { opacity: 1, transition: { staggerChildren: 0.085, delayChildren: 0.08 } },
                   }}
                   className="flex flex-col gap-7"
                 >
                   <motion.div
                     variants={{
-                      hidden: { opacity: 0, y: 18 },
-                      show: { opacity: 1, y: 0, transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } },
+                      hidden: { opacity: 0, y: 22, filter: "blur(6px)" },
+                      show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.62, ease: [0.16, 1, 0.3, 1] } },
                     }}
                   >
                     <h1 className="font-display text-[36px] font-bold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[44px]">
@@ -491,8 +491,8 @@ export default function App() {
                   <div className="flex flex-col gap-6">
                     <motion.label
                       variants={{
-                        hidden: { opacity: 0, y: 14 },
-                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                        hidden: { opacity: 0, y: 18 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.56, ease: [0.16, 1, 0.3, 1] } },
                       }}
                       className="block"
                     >
@@ -508,8 +508,8 @@ export default function App() {
                     </motion.label>
                     <motion.label
                       variants={{
-                        hidden: { opacity: 0, y: 14 },
-                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                        hidden: { opacity: 0, y: 18 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.56, ease: [0.16, 1, 0.3, 1] } },
                       }}
                       className="block"
                     >
@@ -524,8 +524,8 @@ export default function App() {
                     </motion.label>
                     <motion.label
                       variants={{
-                        hidden: { opacity: 0, y: 14 },
-                        show: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                        hidden: { opacity: 0, y: 18 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.56, ease: [0.16, 1, 0.3, 1] } },
                       }}
                       className="block"
                     >
@@ -545,8 +545,8 @@ export default function App() {
                   <motion.button
                     type="submit"
                     variants={{
-                      hidden: { opacity: 0, y: 14, scale: 0.98 },
-                      show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
+                      hidden: { opacity: 0, y: 16, scale: 0.96 },
+                      show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.58, ease: [0.16, 1, 0.3, 1] } },
                     }}
                     whileHover={{ scale: 1.015 }}
                     whileTap={{ scale: 0.985 }}
