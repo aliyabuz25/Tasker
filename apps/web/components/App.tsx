@@ -288,7 +288,7 @@ export default function App() {
       key: `TSK-${i + 1}`,
       column: statusToCol[t.status] || "backlog",
       title: t.title,
-      tags: (t.priority === "urgent" ? ["Blocked"] : t.priority === "high" ? ["iOS"] : ["Design"]) as any,
+      tags: [t.priority === "urgent" ? "Bug" : t.priority === "high" ? "iOS" : "Design"],
       priority: t.priority === "urgent" ? "urgent" : t.priority === "high" ? "high" : undefined,
       due: fmtDate(t.due_at),
       dueTone: t.due_at && t.status !== "done" && new Date(t.due_at) < new Date() ? "late" : undefined,

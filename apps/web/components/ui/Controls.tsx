@@ -80,9 +80,10 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function TagChip({ tag }: { tag: Tag }) {
+export function TagChip({ tag }: { tag: Tag | string }) {
+  const tone = TONE[TAG_TONE[tag as Tag]] ?? TONE.rose;
   return (
-    <span className={`inline-flex h-[21px] items-center rounded-full px-2 text-[11px] font-semibold ${TONE[TAG_TONE[tag]].chip}`}>
+    <span className={`inline-flex h-[21px] items-center rounded-full px-2 text-[11px] font-semibold ${tone.chip}`}>
       {tag}
     </span>
   );
