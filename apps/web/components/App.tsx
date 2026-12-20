@@ -861,7 +861,7 @@ export default function App() {
   ];
 
   return (
-    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink">
+    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink md:h-screen md:overflow-hidden">
       {/* Lightweight static ambient background (zero GPU blur-3xl overhead) */}
       <div
         className="pointer-events-none fixed inset-0 z-0"
@@ -1005,8 +1005,8 @@ export default function App() {
       </aside>
 
       {/* Main Floating Sheet (07-kanbo) */}
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col md:p-3 md:pl-0">
-        <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:min-h-[calc(100vh-24px)] md:rounded-[32px] md:border md:border-white/80">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:overflow-hidden md:p-3 md:pl-0">
+        <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:h-full md:min-h-0 md:rounded-[32px] md:border md:border-white/80">
           {/* Header */}
           <header className="border-b border-line px-4 pt-3.5 pb-3 md:px-5 md:pt-5 lg:px-7">
             <div className="flex items-center justify-between gap-2.5">
