@@ -47,6 +47,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<any>(null);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [remindAt, setRemindAt] = useState("");
@@ -426,6 +427,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
         return;
       }
       setDraft(card);
+      setStep(1);
       setTitle(card.proposal.title || text.trim());
       setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
       setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
@@ -580,99 +582,191 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
             </div>
           </div>
         ) : (
-          <div className="mt-4 flex flex-col gap-3">
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-semibold text-ink outline-none focus:border-lilac-deep"
-            />
-            <div>
-              <div className="mb-1.5 text-[12px] font-medium text-ink-3">Kimə əlavə olunsun:</div>
-              <div className="flex flex-wrap gap-1.5">
-                {members.map((m) => {
-                  const on = selected.has(m.id);
-                  return (
+          <div className="mt-4 flex flex-col gap-4">
+            {/* Step progress bar (Structured-style 3-step flow) */}
+            <div className="flex items-center gap-2">
+              {([1, 2, 3] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStep(s)}
+                  className={`h-1.5 flex-1 rounded-full transition-all ${
+                    s <= step ? "bg-lilac-deep" : "bg-line-strong"
+                  }`}
+                  aria-label={`Addım ${s}`}
+                />
+              ))}
+              <span className="ml-1 shrink-0 text-[11px] font-bold text-ink-3 tabular">{step}/3</span>
+            </div>
+
+            {step === 1 && (
+              <div className="flex flex-col gap-3.5">
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                  Tapşırıq
+                  <input
+                    type="text"
+                    autoFocus
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] font-semibold normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                  />
+                </label>
+                <div>
+                  <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Kimə əlavə olunsun</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {members.map((m) => {
+                      const on = selected.has(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            const next = new Set(selected);
+                            if (on) next.delete(m.id);
+                            else next.add(m.id);
+                            setSelected(next);
+                          }}
+                          className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
+                            on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink hover:bg-line"
+                          }`}
+                        >
+                          {m.full_name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="flex flex-col gap-3.5">
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                  Başlanğıc vaxtı
+                  <input
+                    type="datetime-local"
+                    value={remindAt}
+                    onChange={(e) => setRemindAt(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] font-medium normal-case tracking-normal text-ink"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "Bu gün 18:00", d: 0, h: 18 },
+                    { label: "Sabah 09:00", d: 1, h: 9 },
+                    { label: "Sabah 10:00", d: 1, h: 10 },
+                    { label: "Sabah 14:00", d: 1, h: 14 },
+                  ].map((q) => (
                     <button
-                      key={m.id}
+                      key={q.label}
                       type="button"
                       onClick={() => {
-                        const next = new Set(selected);
-                        if (on) next.delete(m.id);
-                        else next.add(m.id);
-                        setSelected(next);
+                        const b = new Date(Date.now() + 4 * 3600e3 + q.d * 864e5);
+                        const pad = (n: number) => String(n).padStart(2, "0");
+                        setRemindAt(`${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}T${pad(q.h)}:00`);
                       }}
-                      className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold transition ${
-                        on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink hover:bg-line"
-                      }`}
+                      className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink"
                     >
-                      {m.full_name}
+                      {q.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Müddət (Time Block)</span>
+                    {remindAt && (
+                      <span className="text-[11.5px] font-semibold text-lilac-ink tabular">
+                        {remindAt.slice(11, 16)} → {(() => {
+                          const end = new Date(new Date(remindAt + ":00+04:00").getTime() + durationMin * 60e3 + 4 * 3600e3);
+                          return isNaN(end.getTime()) ? "" : `${String(end.getUTCHours()).padStart(2, "0")}:${String(end.getUTCMinutes()).padStart(2, "0")}`;
+                        })()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[15, 30, 45, 60, 120].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setDurationMin(m)}
+                        className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${
+                          durationMin === m ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink"
+                        }`}
+                      >
+                        {m >= 60 ? `${m / 60} saat` : `${m} dəq`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-            <label className="block text-[12px] font-medium text-ink-3">
-              Xatırlatma / Başlanğıc vaxtı
-              <input
-                type="datetime-local"
-                value={remindAt}
-                onChange={(e) => setRemindAt(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] text-ink"
-              />
-            </label>
-            <div>
-              <div className="mb-1 text-[12px] font-medium text-ink-3">Müddət (Structured)</div>
-              <div className="flex flex-wrap gap-1.5">
-                {[15, 30, 45, 60, 120].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setDurationMin(m)}
-                    className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${
-                      durationMin === m ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink"
-                    }`}
-                  >
-                    {m >= 60 ? `${m / 60} saat` : `${m} dəq`}
-                  </button>
-                ))}
+            )}
+
+            {step === 3 && (
+              <div className="flex flex-col gap-3.5">
+                <div>
+                  <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">Vaciblik</div>
+                  <div className="flex gap-1.5">
+                    {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setPriority(v)}
+                        className={`flex-1 rounded-xl border py-2 text-[12.5px] font-semibold transition ${
+                          priority === v ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink"
+                        }`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                  Alt addımlar (hər sətirdə bir addım)
+                  <textarea
+                    rows={3}
+                    value={subtasksText}
+                    onChange={(e) => setSubtasksText(e.target.value)}
+                    placeholder={"Məs: Rəfləri yoxla\nHesabatı göndər"}
+                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
+                  />
+                </label>
+                <div className="rounded-xl border border-line bg-canvas/60 px-3.5 py-2.5 text-[12.5px] text-ink-2">
+                  <div className="font-semibold text-ink">{title}</div>
+                  <div className="mt-0.5 tabular">
+                    {remindAt ? remindAt.replace("T", ", ") : "Tarixsiz"} · {durationMin >= 60 ? `${durationMin / 60} saat` : `${durationMin} dəq`} · {selected.size} icraçı
+                  </div>
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="mb-1 text-[12px] font-medium text-ink-3">Vaciblik</div>
-              <div className="flex gap-1.5">
-                {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setPriority(v)}
-                    className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${
-                      priority === v ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-canvas text-ink"
-                    }`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="block text-[12px] font-medium text-ink-3">
-              Alt addımlar (hər sətirdə bir addım)
-              <textarea
-                rows={2}
-                value={subtasksText}
-                onChange={(e) => setSubtasksText(e.target.value)}
-                placeholder={"Məs: Rəfləri yoxla\nHesabatı göndər"}
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-lilac-deep"
-              />
-            </label>
+            )}
+
             {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
-            <div className="mt-1 flex justify-end gap-2">
-              <button type="button" onClick={cancelDraft} className="rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink-2">
-                Ləğv et
+            <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={step === 1 ? cancelDraft : () => setStep((s) => (s === 3 ? 2 : 1))}
+                className="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
+              >
+                {step === 1 ? "Ləğv et" : "Geri"}
               </button>
-              <button type="button" disabled={busy} onClick={confirm} className="rounded-xl bg-ink px-4 py-2 text-[13.5px] font-semibold text-white">
-                {busy ? "Saxlanır…" : "Təsdiqlə"}
-              </button>
+              {step < 3 ? (
+                <button
+                  type="button"
+                  disabled={step === 1 && (!title.trim() || !selected.size)}
+                  onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
+                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-45"
+                >
+                  İrəli
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={confirm}
+                  className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {busy ? "Saxlanır…" : "Təsdiqlə"}
+                </button>
+              )}
             </div>
           </div>
         )}
