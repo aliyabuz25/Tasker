@@ -482,9 +482,6 @@ export default function App() {
                   className="flex flex-col gap-6"
                 >
                   <div>
-                    <div className="mb-2 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-lilac-deep">
-                      <ShieldCheck size={14} /> Birdəfəlik quraşdırma
-                    </div>
                     <h1 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[42px]">
                       İlk Admin hesabı
                     </h1>
