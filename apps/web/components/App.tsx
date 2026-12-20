@@ -117,7 +117,7 @@ export default function App() {
   const [members, setMembers] = useState<ApiMember[]>([]);
   const [tasks, setTasks] = useState<ApiTask[]>([]);
   const [toastErr, setToastErr] = useState("");
-  const [activeAlarm, setActiveAlarm] = useState<ApiTask | null>(null);
+  const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end" } | null>(null);
   const alertedRef = useRef<Set<string>>(new Set());
 
   const [view, setView] = useState<ViewId>("board");
@@ -279,26 +279,46 @@ export default function App() {
         });
       } catch {}
     };
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fmtRange = (iso: string, durMin?: number | null) => {
+      const dur = durMin || 30;
+      const s = new Date(new Date(iso).getTime() + 4 * 3600e3);
+      const e = new Date(s.getTime() + dur * 60e3);
+      const durLabel = dur < 60 ? `${dur} dəq` : dur % 60 ? `${Math.floor(dur / 60)} saat, ${dur % 60} dəq` : `${dur / 60} saat`;
+      return `${pad(s.getUTCHours())}:${pad(s.getUTCMinutes())}–${pad(e.getUTCHours())}:${pad(e.getUTCMinutes())} (${durLabel})`;
+    };
     const checkAlarms = () => {
       const now = Date.now();
       for (const t of tasks) {
         if (!t.due_at || t.status === "done" || t.status === "cancelled") continue;
-        const due = new Date(t.due_at).getTime();
-        const diff = due - now;
-        const key = `${t.id}:${t.due_at}`;
-        if (diff <= 30_000 && diff >= -60_000 && !alertedRef.current.has(key)) {
-          alertedRef.current.add(key);
-          setActiveAlarm(t);
-          playChime();
-          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-            try {
-              new Notification(`JARWIS · ${t.title}`, {
-                body: `Vaxt çatdı (${fmtDate(t.due_at)})`,
-                tag: key,
-              });
-            } catch {}
+        const startMs = new Date(t.due_at).getTime();
+        const durMs = (t.duration_min || 30) * 60e3;
+        const endMs = startMs + durMs;
+        const range = fmtRange(t.due_at, t.duration_min);
+        const triggers: Array<{ phase: "before" | "start" | "end"; at: number; prefix: string }> = [
+          { phase: "before", at: startMs - 5 * 60e3, prefix: "5 dəq sonra başlayır" },
+          { phase: "start", at: startMs, prefix: "İndi başlayır" },
+          { phase: "end", at: endMs, prefix: "Müddət bitdi" },
+        ];
+        for (const tr of triggers) {
+          const diff = tr.at - now;
+          const key = `${t.id}:${t.due_at}:${tr.phase}`;
+          if (diff <= 30_000 && diff >= -60_000 && !alertedRef.current.has(key)) {
+            alertedRef.current.add(key);
+            const subtitle = `${tr.prefix} | ${range}`;
+            setActiveAlarm({ task: t, subtitle, phase: tr.phase });
+            playChime();
+            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+              try {
+                new Notification(t.title, {
+                  body: subtitle,
+                  tag: key,
+                  requireInteraction: tr.phase !== "before",
+                });
+              } catch {}
+            }
+            return;
           }
-          break;
         }
       }
     };
@@ -1274,44 +1294,56 @@ export default function App() {
       </main>
 
       {activeAlarm && (
-        <div className="clay fixed left-1/2 top-4 z-[65] flex w-[min(92vw,440px)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-rose-deep/40 bg-sheet px-4 py-3 shadow-2xl">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-deep text-white animate-pulse">
-            <BellRing size={17} />
+        <div className="fixed left-1/2 top-4 z-[65] flex w-[min(94vw,430px)] -translate-x-1/2 items-center gap-3.5 rounded-[24px] border border-white/15 bg-[#1e1d26]/92 px-4 py-3.5 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+          {/* Structured Coral Check-Circle App Icon */}
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-gradient-to-br from-[#ff9a93] to-[#f46b68] text-white shadow-sm">
+            <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-white/90">
+              <Check size={15} strokeWidth={3} />
+            </span>
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13.5px] font-bold text-ink">{activeAlarm.title}</div>
-            <div className="text-[11.5px] text-ink-3">{fmtDate(activeAlarm.due_at)}</div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-white/55">TIME SENSITIVE</span>
+              <span className="text-[11px] font-medium text-white/45">indi</span>
+            </div>
+            <div className="truncate font-display text-[15px] font-bold leading-snug text-white">
+              {activeAlarm.task.title}
+            </div>
+            <div className="mt-0.5 text-[12.5px] leading-snug text-white/80 tabular">
+              {activeAlarm.subtitle}
+            </div>
+            <div className="mt-2 flex items-center gap-3 text-[11.5px] font-semibold">
+              <button
+                type="button"
+                onClick={async () => {
+                  const snoozed = new Date(Date.now() + 10 * 60e3).toISOString();
+                  await api("PATCH", `/tasks/${activeAlarm.task.id}`, { due_at: snoozed }).catch(() => {});
+                  setActiveAlarm(null);
+                  if (co) await loadAll(co.id);
+                }}
+                className="text-white/75 hover:text-white"
+              >
+                +10 dəq təxirə sal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await advanceTask(activeAlarm.task, "done");
+                  setActiveAlarm(null);
+                }}
+                className="text-[#ff9a93] hover:text-white"
+              >
+                {L.complete}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveAlarm(null)}
+                className="ml-auto text-white/50 hover:text-white"
+              >
+                {L.close}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={async () => {
-              const snoozed = new Date(Date.now() + 10 * 60e3).toISOString();
-              await api("PATCH", `/tasks/${activeAlarm.id}`, { due_at: snoozed }).catch(() => {});
-              setActiveAlarm(null);
-              if (co) await loadAll(co.id);
-            }}
-            className="shrink-0 rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[11.5px] font-semibold text-ink hover:bg-line"
-          >
-            +10d
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              await advanceTask(activeAlarm, "done");
-              setActiveAlarm(null);
-            }}
-            className="shrink-0 rounded-xl bg-rose-deep px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:opacity-90"
-          >
-            {L.complete}
-          </button>
-          <button
-            type="button"
-            aria-label={L.close}
-            onClick={() => setActiveAlarm(null)}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
-          >
-            <X size={14} />
-          </button>
         </div>
       )}
       {toastErr && (
