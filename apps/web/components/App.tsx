@@ -2,20 +2,16 @@
 
 import {
   CalendarRange,
-  Check,
   KanbanSquare,
   LogOut,
   Mic,
   Plus,
   Search,
-  Send,
   Settings,
-  Sparkles,
   UserPlus,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CopilotOrb } from "@/components/hero/CopilotOrb";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { BlobTabs } from "@/components/ui/BlobTabs";
@@ -31,18 +27,11 @@ import {
   type ApiBranch,
   type ApiCompany,
   type ApiMember,
-  type ApiMessage,
   type ApiTask,
   type ApiUser,
 } from "@/lib/api";
 
 type ViewId = "board" | "day" | "team" | "ai";
-
-const COLS = [
-  { id: "todo", label: "Gözləyir", tone: "bg-lilac/40", dot: "bg-lilac-deep", next: "in_progress" },
-  { id: "in_progress", label: "İcrada", tone: "bg-sky/40", dot: "bg-sky-deep", next: "done" },
-  { id: "done", label: "Bitib", tone: "bg-mint/40", dot: "bg-mint-deep", next: "todo" },
-] as const;
 
 const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
 const fmtDate = (iso: string | null) => {
@@ -100,7 +89,7 @@ export default function App() {
   const [branches, setBranches] = useState<ApiBranch[]>([]);
   const [members, setMembers] = useState<ApiMember[]>([]);
   const [tasks, setTasks] = useState<ApiTask[]>([]);
-  const [messages, setMessages] = useState<ApiMessage[]>([]);
+  const [toastErr, setToastErr] = useState("");
 
   const [view, setView] = useState<ViewId>("board");
   const [branchFilter, setBranchFilter] = useState<string | null>(null);
@@ -109,8 +98,6 @@ export default function App() {
   const [planRun, setPlanRun] = useState(false);
   const [planKey, setPlanKey] = useState(0);
   const [search, setSearch] = useState("");
-  const [chatText, setChatText] = useState("");
-  const [sending, setSending] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
 
   // Auth / Company states
@@ -142,18 +129,22 @@ export default function App() {
   const [myPfp, setMyPfp] = useState("");
 
   const bodyRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const showErr = useCallback((e: any) => {
+    setToastErr(e?.message || "Xəta baş verdi");
+    setTimeout(() => setToastErr(""), 4000);
+  }, []);
 
   const loadAll = useCallback(async (companyId: string) => {
-    const [b, m, t, msgs] = await Promise.all([
+    const [b, m, t] = await Promise.all([
       api<ApiBranch[]>("GET", `/companies/${companyId}/branches`),
       api<ApiMember[]>("GET", `/companies/${companyId}/members`),
       api<ApiTask[]>("GET", "/tasks"),
-      api<ApiMessage[]>("GET", "/messages"),
     ]);
     setBranches(b);
     setMembers(m);
     setTasks(t);
-    setMessages(msgs);
   }, []);
 
   const boot = useCallback(async () => {
@@ -179,6 +170,17 @@ export default function App() {
   useEffect(() => {
     boot();
   }, [boot]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const switchView = (v: ViewId) => {
     setView(v);
@@ -226,51 +228,35 @@ export default function App() {
     }
   }
 
-  async function sendChat(e?: React.FormEvent) {
-    e?.preventDefault();
-    const body = chatText.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setChatText("");
-    try {
-      await api("POST", "/messages", { body });
-      if (co) await loadAll(co.id);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function confirmMsg(id: string) {
-    await api("POST", `/messages/${id}/confirm`, {});
-    if (co) await loadAll(co.id);
-  }
-
-  async function rejectMsg(id: string) {
-    await api("POST", `/messages/${id}/reject`);
-    if (co) await loadAll(co.id);
-  }
-
   async function advanceTask(t: ApiTask, nextStatus: string) {
-    await api("PATCH", `/tasks/${t.id}`, { status: nextStatus });
-    if (co) await loadAll(co.id);
+    try {
+      await api("PATCH", `/tasks/${t.id}`, { status: nextStatus });
+      if (co) await loadAll(co.id);
+    } catch (err) {
+      showErr(err);
+    }
   }
 
   async function submitQuickAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!co) return;
-    if (addMode === "branch") {
-      await api("POST", `/companies/${co.id}/branches`, { name: newName });
-    } else if (addMode === "member") {
-      await api("POST", `/companies/${co.id}/members`, {
-        full_name: newName,
-        phone: newPhone,
-        branch_id: newBranchId || null,
-      });
+    try {
+      if (addMode === "branch") {
+        await api("POST", `/companies/${co.id}/branches`, { name: newName });
+      } else if (addMode === "member") {
+        await api("POST", `/companies/${co.id}/members`, {
+          full_name: newName,
+          phone: newPhone,
+          branch_id: newBranchId || null,
+        });
+      }
+      setAddMode(null);
+      setNewName("");
+      setNewPhone("");
+      await loadAll(co.id);
+    } catch (err) {
+      showErr(err);
     }
-    setAddMode(null);
-    setNewName("");
-    setNewPhone("");
-    await loadAll(co.id);
   }
 
   const memberBranchMap = useMemo(() => new Map(members.map((m) => [m.id, m.branch_id])), [members]);
@@ -285,10 +271,18 @@ export default function App() {
     });
   }, [tasks, branchFilter, search, memberBranchMap]);
 
+  const visibleBoardTasks = useMemo(() => {
+    return filteredTasks.filter((t) => {
+      if (boardFilter === "Mine" && me) return t.assignees.some((a) => a.user_id === me.id);
+      if ((boardFilter as string) === "Urgent") return t.priority === "urgent";
+      return true;
+    });
+  }, [filteredTasks, boardFilter, me]);
+
   const PERSON_IDS: PersonId[] = ["priya", "jonas", "mia", "sam", "elif", "hana", "noah", "leo"];
   const kanboTasks = useMemo<KanboTask[]>(() => {
     const statusToCol: Record<string, ColumnId> = { todo: "backlog", in_progress: "progress", review: "review", done: "done" };
-    return filteredTasks.map((t, i) => ({
+    return visibleBoardTasks.map((t, i) => ({
       id: t.id,
       key: `TSK-${i + 1}`,
       column: statusToCol[t.status] || "backlog",
@@ -303,7 +297,7 @@ export default function App() {
       checklist: [t.sub_done || 0, t.sub_total || 0] as [number, number],
       estimate: t.duration_min ? `${t.duration_min}d` : undefined,
     }));
-  }, [filteredTasks]);
+  }, [visibleBoardTasks]);
 
   const handleKanboDrop = useCallback(async (id: string, col: ColumnId) => {
     const colToStatus: Record<ColumnId, string> = { backlog: "todo", progress: "in_progress", review: "review", done: "done" };
@@ -311,18 +305,26 @@ export default function App() {
     const t = tasks.find((x) => x.id === id);
     if (!t || t.status === nextStatus) return;
     setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
-    await api("PATCH", `/tasks/${id}`, { status: nextStatus });
-    if (co) await loadAll(co.id);
-  }, [tasks, co, loadAll]);
+    try {
+      await api("PATCH", `/tasks/${id}`, { status: nextStatus });
+      if (co) await loadAll(co.id);
+    } catch (err) {
+      showErr(err);
+    }
+  }, [tasks, co, loadAll, showErr]);
 
   const handleKanboAdvance = useCallback(async (id: string) => {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
     const nextMap: Record<string, string> = { todo: "in_progress", in_progress: "review", review: "done", done: "todo" };
     setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
-    await api("PATCH", `/tasks/${id}`, { status: nextMap[t.status] || "in_progress" });
-    if (co) await loadAll(co.id);
-  }, [tasks, co, loadAll]);
+    try {
+      await api("PATCH", `/tasks/${id}`, { status: nextMap[t.status] || "in_progress" });
+      if (co) await loadAll(co.id);
+    } catch (err) {
+      showErr(err);
+    }
+  }, [tasks, co, loadAll, showErr]);
 
   const doneCount = filteredTasks.filter((t) => t.status === "done").length;
   const openCount = filteredTasks.length - doneCount;
@@ -459,12 +461,13 @@ export default function App() {
         <label className="mt-5 flex h-10 items-center gap-2 rounded-2xl border border-white/70 bg-white/60 px-3 text-[13px] text-ink-3 focus-within:bg-white">
           <Search size={15} />
           <input
+            ref={searchRef}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               if (view !== "board") switchView("board");
             }}
-            placeholder="Tapşırıq axtar…"
+            placeholder={L.search}
             className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
           />
           <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
@@ -490,12 +493,12 @@ export default function App() {
         </nav>
 
         <div className="mt-5 flex items-center justify-between px-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-3">Filiallar</span>
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-3">{L.branches}</span>
           <button
             type="button"
             onClick={() => setAddMode("branch")}
             className="grid h-6 w-6 place-items-center rounded-lg bg-white/70 text-ink-2 hover:bg-white"
-            title="Filial əlavə et"
+            title={L.addBranch}
           >
             <Plus size={14} />
           </button>
@@ -506,7 +509,7 @@ export default function App() {
             onClick={() => setBranchFilter(null)}
             className={`rounded-xl px-2.5 py-1.5 text-left text-[13px] font-medium ${!branchFilter ? "bg-white font-semibold text-ink" : "text-ink-2 hover:bg-white/50"}`}
           >
-            Bütün filiallar
+            {L.allBranches}
           </button>
           {branches.map((b) => (
             <button
@@ -526,8 +529,8 @@ export default function App() {
           <div className="mb-2.5 flex items-center gap-2.5 rounded-[22px] border border-white/90 bg-white/75 p-3 shadow-xs">
             <Mascot size={52} />
             <div className="min-w-0 leading-tight">
-              <div className="font-display text-[13px] font-bold text-ink">Səsli asistan</div>
-              <div className="text-[11.5px] text-ink-3">Səsli xatırlatma üçün hazırdır</div>
+              <div className="font-display text-[13px] font-bold text-ink">{L.voiceTitle}</div>
+              <div className="text-[11.5px] text-ink-3">{L.voiceReady}</div>
             </div>
           </div>
 
@@ -552,7 +555,7 @@ export default function App() {
               )}
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-[13px] font-semibold text-ink">{me.full_name}</div>
-                <div className="text-[11px] text-ink-3">Profili redaktə et</div>
+                <div className="text-[11px] text-ink-3">{L.editProfile}</div>
               </div>
             </button>
             <button
@@ -575,7 +578,7 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[12px] font-medium text-ink-3">
-                  {co.name} › {branchFilter ? branches.find((b) => b.id === branchFilter)?.name : "Bütün filiallar"}
+                  {co.name} › {branchFilter ? branches.find((b) => b.id === branchFilter)?.name : L.allBranches}
                 </div>
                 <h1 className="mt-1 font-display text-[26px] font-bold tracking-[-0.03em] text-ink lg:text-[32px]">
                   {NAV.find((n) => n.id === view)?.label}
@@ -586,12 +589,12 @@ export default function App() {
                 <div className="clay flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2">
                   <ProgressRing value={pct} size={38} color="#2f9a63" />
                   <div>
-                    <div className="text-[11px] text-ink-3">Tamamlandı</div>
+                    <div className="text-[11px] text-ink-3">{L.done}</div>
                     <div className="font-display text-[16px] font-bold tabular">{doneCount}/{filteredTasks.length}</div>
                   </div>
                 </div>
                 <div className="clay rounded-[20px] bg-white px-3.5 py-2">
-                  <div className="text-[11px] text-ink-3">Gecikir</div>
+                  <div className="text-[11px] text-ink-3">{L.late}</div>
                   <div className="font-display text-[16px] font-bold text-rose-ink tabular">{lateCount}</div>
                 </div>
               </div>
@@ -789,6 +792,11 @@ export default function App() {
         </div>
       </main>
 
+      {toastErr && (
+        <div className="fixed left-1/2 top-4 z-[60] -translate-x-1/2 rounded-2xl border border-rose bg-rose px-4 py-2.5 text-[13px] font-semibold text-rose-ink shadow-lg">
+          {toastErr}
+        </div>
+      )}
       {/* Bottom-right AI Voice Assistant FAB */}
       <button
         type="button"

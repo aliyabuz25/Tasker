@@ -61,8 +61,12 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
 
   async function testAi() {
     setAiMsg("Yoxlanır…");
-    const r = await api<any>("POST", `/companies/${companyId}/ai/test`, { provider, base_url: baseUrl, api_key: apiKey || undefined, model });
-    setAiMsg(r.ok ? `İşləyir (${r.ms} ms)` : r.error || "Xəta");
+    try {
+      const r = await api<any>("POST", `/companies/${companyId}/ai/test`, { provider, base_url: baseUrl, api_key: apiKey || undefined, model });
+      setAiMsg(r.ok ? `İşləyir (${r.ms} ms)` : r.error || "Xəta");
+    } catch (e: any) {
+      setAiMsg(e.message || "Xəta baş verdi");
+    }
   }
 
   return (
@@ -170,7 +174,11 @@ export function LeylaSettings({ companyId, myPhone }: Props) {
             {wa?.status !== "connected" && (
               <button
                 type="button"
-                onClick={async () => { setWaMsg("QR hazırlanır…"); await api("POST", "/whatsapp/connect"); setTimeout(loadWa, 1000); }}
+                onClick={async () => {
+                  setWaMsg("QR hazırlanır…");
+                  try { await api("POST", "/whatsapp/connect"); setTimeout(loadWa, 1000); }
+                  catch (e: any) { setWaMsg(e.message || "Xəta baş verdi"); }
+                }}
                 className="rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white"
               >
                 WhatsApp qoş

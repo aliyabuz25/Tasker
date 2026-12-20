@@ -48,13 +48,13 @@ if (HAS_NEXT) {
   app.get('/_next/*', async (req, reply) => {
     const rel = req.url.split('?')[0].replace(/^\/+/, '');
     const full = path.resolve(WEB_OUT, rel);
-    if (!full.startsWith(WEB_OUT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return reply.code(404).send('not found');
+    if (!full.startsWith(WEB_OUT + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return reply.code(404).send('not found');
     return reply.type(MIME_MAP[path.extname(full)] || 'application/octet-stream').header('cache-control', 'public, max-age=31536000, immutable').send(fs.readFileSync(full));
   });
   app.get('/avatars/*', async (req, reply) => {
     const rel = req.url.split('?')[0].replace(/^\/+/, '');
     const full = path.resolve(WEB_OUT, rel);
-    if (!full.startsWith(WEB_OUT) || !fs.existsSync(full)) return reply.code(404).send('not found');
+    if (!full.startsWith(WEB_OUT + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return reply.code(404).send('not found');
     return reply.type(MIME_MAP[path.extname(full)] || 'image/svg+xml').header('cache-control', 'public, max-age=86400').send(fs.readFileSync(full));
   });
 }
@@ -103,12 +103,18 @@ app.all('/phpmyadmin', async (req, reply) => {
   const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '?sqlite=&username=&db=' + encodeURIComponent(SQLITE_PATH);
   const target = ADMINER_URL + '/' + qs;
   const headers = { ...req.headers }; delete headers.host;
-  const init = { method: req.method, headers, redirect: 'manual' };
+  const init = { method: req.method, headers, redirect: 'manual', signal: AbortSignal.timeout(4000) };
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.body != null) init.body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-  const up = await fetch(target, init);
-  reply.code(up.status);
-  for (const [k, v] of up.headers) if (!['transfer-encoding', 'content-encoding', 'content-length'].includes(k.toLowerCase())) reply.header(k, v);
-  return reply.send(Buffer.from(await up.arrayBuffer()));
+  try {
+    const up = await fetch(target, init);
+    reply.code(up.status);
+    for (const [k, v] of up.headers) if (!['transfer-encoding', 'content-encoding', 'content-length'].includes(k.toLowerCase())) reply.header(k, v);
+    return reply.send(Buffer.from(await up.arrayBuffer()));
+  } catch (e) {
+    req.log.warn({ err: e.message }, 'AdminerEvo unreachable');
+    if (req.method === 'GET' && !req.url.includes('?')) return reply.type('text/html; charset=utf-8').send(fs.readFileSync(ADMINER_UI));
+    return reply.code(502).send({ error: 'AdminerEvo hazır deyil (port 8080)' });
+  }
 });
 app.post('/phpmyadmin/api/query', async (req) => {
   if (ADMINER_URL) throw fail(404, 'use adminer');
@@ -175,7 +181,9 @@ app.post('/companies', async req => tx(req.uid, async c => {
 app.post('/companies/:id/branches', async (req) => tx(req.uid, async c => {
   const m = await memberOf(c, req.uid, req.params.id);
   if (!m || m.role === 'employee') throw fail(403, 'owner or manager only');
-  return (await c.query('insert into branches(id,company_id,name) values ($1,$2,$3) returning *', [uuid(), req.params.id, req.body?.name])).rows[0];
+  const name = String(req.body?.name || '').trim();
+  if (!name) throw fail(400, 'branch name required');
+  return (await c.query('insert into branches(id,company_id,name) values ($1,$2,$3) returning *', [uuid(), req.params.id, name])).rows[0];
 }));
 app.get('/companies/:id/branches', async req => tx(req.uid, async c => {
   if (!(await memberOf(c, req.uid, req.params.id))) throw fail(404, 'not found');
@@ -262,11 +270,15 @@ app.patch('/tasks/:id', async req => tx(req.uid, async c => {
   const b = req.body || {};
   const old = (await c.query('select * from tasks where id=$1', [req.params.id])).rows[0];
   const nextStatus = b.status ?? old.status;
+  const nextDue = Object.prototype.hasOwnProperty.call(b, 'due_at') ? (b.due_at || null) : old.due_at;
   const completedAt = nextStatus !== old.status ? (nextStatus === 'done' ? nowIso() : null) : old.completed_at;
   const t = (await c.query(`update tasks set title=coalesce($2,title), description=coalesce($3,description), status=coalesce($4,status),
-       priority=coalesce($5,priority), due_at=coalesce($6,due_at), updated_at=$7, completed_at=$8 where id=$1 returning *`,
-     [req.params.id, b.title, b.description, b.status, b.priority, b.due_at, nowIso(), completedAt])).rows[0];
-  if (t.status !== old.status) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [t.id, req.uid, { from: old.status, to: t.status }]);
+       priority=coalesce($5,priority), due_at=$6, updated_at=$7, completed_at=$8 where id=$1 returning *`,
+     [req.params.id, b.title, b.description, b.status, b.priority, nextDue, nowIso(), completedAt])).rows[0];
+  if (t.status !== old.status) {
+    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [t.id, req.uid, { from: old.status, to: t.status }]);
+    if (t.status === 'done' || t.status === 'cancelled') await c.query('delete from reminders where task_id=$1 and sent_at is null', [t.id]);
+  }
   if (t.due_at !== old.due_at) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'due_changed',$3)", [t.id, req.uid, { from: old.due_at, to: t.due_at }]);
   if (t.title !== old.title || t.description !== old.description || t.priority !== old.priority) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'updated',$3)", [t.id, req.uid, { title: t.title, priority: t.priority }]);
   return t;

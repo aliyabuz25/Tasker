@@ -53,7 +53,7 @@ export function Board({ tasks, filter, hops, estimates, scan, onAdvance, onDropT
     mountedAt.current = performance.now();
   }, []);
 
-  const visible = tasks.filter((t) => (filter === "Mine" ? t.assignees.includes(ME) : filter === "Bugs" ? t.tags.includes("Bug") : true));
+  const visible = tasks;
   const openOrder = visible.filter((t) => t.column !== "done").map((t) => t.id);
 
   return (
