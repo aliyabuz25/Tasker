@@ -46,3 +46,50 @@ export async function checkEndpoint(url, { allowPrivate = process.env.AI_ALLOW_P
   if (addrs.some(a => isPrivateIp(a.address)) || /^(localhost|metadata\.google\.internal)$/i.test(host))
     throw new BlockedEndpoint('Bu ünvan daxili şəbəkəyə aiddir və təhlükəsizlik üçün bağlıdır. Lokal model (Ollama) üçün serverdə AI_ALLOW_PRIVATE=1 qoyun.');
 }
+
+const SKIP_SANITIZE_KEYS = new Set(['api_key', 'audio', 'data', 'token', 'password', 'base_url', 'endpoint', 'p256dh', 'auth']);
+
+export function sanitizeText(v) {
+  if (typeof v !== 'string') return v;
+  return v
+    .replace(/\u0000/g, '')
+    .replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/<\s*(script|iframe|object|embed|style|link|meta|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*\/?\s*(script|iframe|object|embed|svg|math|form|input|button|textarea|select|style|link|meta|base)\b[^>]*>/gi, '')
+    .replace(/\b(on[a-z]{2,20})\s*=\s*(['"`]?)[\s\S]*?\2(?=\s|>|$)/gi, '')
+    .replace(/\b(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/gi, '');
+}
+
+export function sanitizePayload(val, depth = 0) {
+  if (depth > 8 || val == null) return val;
+  if (typeof val === 'string') return sanitizeText(val);
+  if (Array.isArray(val)) return val.map((item) => sanitizePayload(item, depth + 1));
+  if (typeof val === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      out[k] = SKIP_SANITIZE_KEYS.has(k) ? v : sanitizePayload(v, depth + 1);
+    }
+    return out;
+  }
+  return val;
+}
+
+export function createRateLimiter({ windowMs = 5 * 60e3, max = 15 } = {}) {
+  const hits = new Map();
+  return function check(key) {
+    const now = Date.now();
+    if (hits.size > 5000) {
+      for (const [k, arr] of hits) {
+        const fresh = arr.filter((t) => now - t < windowMs);
+        if (fresh.length) hits.set(k, fresh);
+        else hits.delete(k);
+      }
+    }
+    const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) return false;
+    arr.push(now);
+    hits.set(key, arr);
+    return true;
+  };
+}

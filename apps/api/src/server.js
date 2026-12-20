@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDb, uuid, nowIso } from './db.js';
 import { createWhatsApp } from './whatsapp.js';
-import { otpCode, encryptKey, safeDecrypt as decryptKey, isEncrypted } from './security.js';
+import { otpCode, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { parseMessage, repeatTimes, cleanRepeat, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL } from './parse.js';
@@ -16,7 +16,8 @@ if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
 
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
-const app = Fastify({ logger: true });
+const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024 });
+const authLimiter = createRateLimiter({ windowMs: 5 * 60e3, max: 15 });
 const io = new SocketIOServer(app.server, {
   cors: { origin: true, credentials: true },
   path: '/socket.io/',
@@ -47,6 +48,44 @@ app.addHook('onRequest', async (req, reply) => {
     reply.header('access-control-allow-headers', 'authorization, content-type');
     reply.header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return reply.code(204).send();
+  }
+});
+
+const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' ws: wss: http: https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+app.addHook('onSend', async (req, reply, payload) => {
+  const p = req.url.split('?')[0];
+  reply.header('x-content-type-options', 'nosniff');
+  reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+  reply.header('permissions-policy', 'camera=(self), microphone=(self), geolocation=()');
+  reply.header('cross-origin-opener-policy', 'same-origin');
+  if (p !== '/phpmyadmin' && !p.startsWith('/phpmyadmin/')) {
+    reply.header('x-frame-options', 'DENY');
+    reply.header('content-security-policy', CSP_HEADER);
+  }
+  return payload;
+});
+
+app.addHook('preValidation', async (req) => {
+  const p = req.url.split('?')[0];
+  if (p === '/phpmyadmin' || p.startsWith('/phpmyadmin/')) return;
+  if (req.body && typeof req.body === 'object') {
+    req.body = sanitizePayload(req.body);
+  }
+  if (p === '/auth/request' || p === '/auth/verify' || p === '/auth/setup-admin') {
+    const key = `${p}:${req.ip}:${normPhone(req.body?.phone)}`;
+    if (!authLimiter(key)) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
   }
 });
 
