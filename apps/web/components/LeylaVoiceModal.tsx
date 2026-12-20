@@ -1,7 +1,8 @@
 "use client";
 
-import { Mic, Square, X } from "lucide-react";
+import { Mic, Paperclip, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
 
 const LANGS = [
@@ -56,7 +57,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   const [subtasksText, setSubtasksText] = useState("");
 
   const orbRef = useRef<HTMLButtonElement>(null);
-  const liveRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<any>(null);
   const mediaRef = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; timer?: number }>({});
@@ -473,78 +474,47 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     setDraft(null);
   }
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-md"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
+    <Modal
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
           stopAllCapture();
           onClose();
         }
       }}
+      title={draft ? "Tapşırığı planlaşdır" : "Yeni tapşırıq"}
+      maxWidthClass="max-w-[430px]"
     >
-      <div className="modal-card-3d ai-border w-full max-w-[430px] rounded-[28px] bg-sheet p-6 shadow-2xl">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-[17px] font-bold text-ink">JARWIS Structured AI</h3>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={listening || transcribing}
-              onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-              className="rounded-full border border-line-strong bg-canvas px-3 py-1 text-[12px] font-semibold text-ink hover:bg-line disabled:opacity-50"
-            >
-              {LANGS[langIdx].label}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopAllCapture();
-                onClose();
-              }}
-              aria-label="Bağla"
-              className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:bg-line hover:text-ink"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
+      <div>
         {!draft ? (
-          <div className="mt-5 flex flex-col items-center gap-4">
+          <div className="flex flex-col items-center gap-5 pt-1">
             <button
               ref={orbRef}
               type="button"
               disabled={transcribing}
               onClick={() => toggleVoice()}
               aria-label="Səsli dinləmə"
-              className={`grid h-28 w-28 touch-manipulation select-none place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_14px_34px_-10px_rgba(138,104,238,0.5)] transition-[transform,opacity] duration-150 disabled:opacity-60 ${
-                listening ? "ring-8 ring-lilac-deep/20" : "hover:scale-[1.03] active:scale-95"
+              className={`grid h-24 w-24 touch-manipulation select-none place-items-center rounded-full text-white transition-all duration-200 disabled:opacity-50 ${
+                listening
+                  ? "bg-lilac-deep ring-8 ring-lilac-deep/15"
+                  : "bg-ink hover:opacity-90 active:scale-95"
               }`}
-              style={{
-                background: "radial-gradient(circle at 32% 28%, #ffd6c2 0%, #8a68ee 42%, #4f8fea 76%, #2f9a63 100%)",
-              }}
             >
-              {listening ? <Square size={24} /> : <Mic size={28} />}
+              {listening ? <Square size={22} /> : <Mic size={26} strokeWidth={2} />}
             </button>
 
-            <div
-              ref={liveRef}
-              className="max-h-20 min-h-[44px] w-full overflow-auto rounded-2xl border border-line bg-canvas/70 px-3.5 py-2.5 text-center text-[14px] font-medium text-ink"
-            >
-              {text.trim() || <span className="font-normal text-ink-3">Danışmaq üçün dairəyə toxunun</span>}
+            <div className="w-full">
+              <textarea
+                ref={liveRef}
+                rows={3}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={listening ? "Dinləyirəm…" : "Danışın və ya tapşırığı yazın…"}
+                className="w-full resize-none rounded-2xl border border-line bg-canvas/55 px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none transition-colors focus:border-line-strong focus:bg-white placeholder:text-ink-3"
+              />
+              {err && <p className="mt-2 text-center text-[12px] font-semibold text-rose-ink">{err}</p>}
             </div>
-
-            <textarea
-              rows={2}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Və ya bura yazın…"
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
-            />
-            {err && <div className="text-center text-[12px] font-semibold text-rose-ink">{err}</div>}
-            {!err && listening && <div className="text-center text-[12px] font-medium text-lilac-ink">{hint}</div>}
 
             <input
               ref={fileInputRef}
@@ -554,22 +524,34 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
               hidden
               onChange={(e) => handleAudioFile(e.target.files?.[0])}
             />
-            <div className="mt-1 flex w-full items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={transcribing || listening}
-                onClick={() => fileInputRef.current?.click()}
-                className="rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
-              >
-                Səs faylı
-              </button>
+
+            <div className="flex w-full items-center justify-between gap-2 border-t border-line pt-3.5">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={listening || transcribing}
+                  onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
+                  className="rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[12px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+                >
+                  {LANGS[langIdx].label}
+                </button>
+                <button
+                  type="button"
+                  disabled={transcribing || listening}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-2.5 py-1.5 text-[12px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+                >
+                  <Paperclip size={13} />
+                  Səs faylı
+                </button>
+              </div>
               <button
                 type="button"
                 disabled={busy || transcribing || !text.trim()}
                 onClick={prepare}
-                className="rounded-xl bg-ink px-5 py-2 text-[13.5px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                className="rounded-xl bg-ink px-5 py-2 text-[13.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-35"
               >
-                {busy ? "Hazırlanır…" : "Hazırla"}
+                {busy ? "Hazırlanır…" : "Davam et"}
               </button>
             </div>
           </div>
@@ -763,6 +745,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
