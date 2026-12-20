@@ -1,0 +1,12 @@
+.git
+node_modules
+apps/web/node_modules
+apps/web/.next
+apps/web/out
+apps/api/node_modules
+apps/api/data
+apps/desktop
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

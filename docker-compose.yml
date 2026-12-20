@@ -1,0 +1,38 @@
+services:
+  tasker:
+    container_name: tasker
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tasker:latest
+    pull_policy: build
+    restart: unless-stopped
+    ports:
+      - "4320:4320"
+    environment:
+      PORT: "4320"
+      NODE_ENV: "production"
+      SQLITE_PATH: "/app/data/tasker.sqlite"
+      WEB_OUT_DIR: "/app/apps/web/out"
+      JWT_SECRET: "change_this_to_a_long_random_secret_min_32_chars"
+      AI_KEY_SECRET: "change_this_to_another_long_random_secret_32"
+      CORS_ORIGINS: "https://tasker.octotech.az,http://tasker.octotech.az"
+      REMINDER_POLL_MS: "5000"
+    volumes:
+      - /datastore/tasker/data:/app/data
+    networks:
+      - edge
+      - octobot-net
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=edge'
+      - 'traefik.http.routers.tasker.rule=Host(`tasker.octotech.az`)'
+      - 'traefik.http.routers.tasker.entrypoints=web,websecure'
+      - 'traefik.http.routers.tasker.tls=true'
+      - 'traefik.http.services.tasker.loadbalancer.server.port=4320'
+
+networks:
+  edge:
+    external: true
+  octobot-net:
+    external: true
