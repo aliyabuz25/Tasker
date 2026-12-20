@@ -120,22 +120,22 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
 
   return (
     <div className="max-w-[740px]">
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {[
-          { id: "llm" as const, label: L.tabAi, icon: <Sparkles size={15} /> },
-          { id: "stt" as const, label: L.tabStt, icon: <Mic size={15} /> },
-          { id: "wa" as const, label: L.tabWa, icon: <MessageCircle size={15} /> },
+          { id: "llm" as const, label: L.tabAi, icon: <Sparkles size={14} /> },
+          { id: "stt" as const, label: L.tabStt, icon: <Mic size={14} /> },
+          { id: "wa" as const, label: L.tabWa, icon: <MessageCircle size={14} /> },
         ].map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-[13.5px] font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2 text-[12px] font-semibold transition sm:px-3.5 sm:text-[13.5px] ${
               tab === t.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink"
             }`}
           >
             {t.icon}
-            {t.label}
+            <span className="truncate">{t.label}</span>
           </button>
         ))}
       </div>
@@ -154,7 +154,9 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                 { p: "openai", u: "https://api.groq.com/openai/v1", m: "llama-3.3-70b-versatile", l: "Groq" },
                 { p: "openai", u: "https://openrouter.ai/api/v1", m: "anthropic/claude-3.5-haiku", l: "OpenRouter" },
               ].map((x) => {
-                const active = baseUrl.replace(/\/+$/, "") === x.u.replace(/\/+$/, "");
+                const normBase = baseUrl.replace(/\/+$/, "").toLowerCase();
+                const normU = x.u.replace(/\/+$/, "").toLowerCase();
+                const active = normBase === normU || (x.l === "Anthropic" && provider === "anthropic" && !normBase.includes("groq") && !normBase.includes("openrouter") && !normBase.includes("openai")) || (x.l === "OpenAI" && provider === "openai" && !normBase.includes("groq") && !normBase.includes("openrouter"));
                 return (
                   <button
                     key={x.l}

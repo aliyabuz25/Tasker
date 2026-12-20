@@ -103,11 +103,11 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
 
   return (
     <div className="relative h-full">
-      <motion.div layoutScroll className="soft-scroll h-full overflow-y-auto overflow-x-hidden px-4 pb-8 pt-4 sm:px-7 lg:pb-6">
+      <motion.div layoutScroll className="soft-scroll h-full overflow-y-auto overflow-x-hidden px-0 pb-4 pt-1 sm:px-1 md:px-0 lg:pb-6">
         <Copilot key={plan.key} run={plan.run} onStep={plan.onStep} onDone={plan.onDone} onReplay={plan.onReplay} members={members} meId={meId} placeholder={L.copilotPlaceholder} />
 
         <LayoutGroup>
-          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-3.5 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
             {COLUMNS.map((col, ci) => {
               const items = visible.filter((t) => t.column === col.id);
               const t = TONE[col.tone];
@@ -128,7 +128,7 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
                     const id = e.dataTransfer.getData("text/plain");
                     if (id && onDropTask) onDropTask(id, col.id);
                   }}
-                  className={`relative flex flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.55),inset_0_0_0_1px_rgba(255,255,255,.22)] transition ${t.col} ${dragCol === col.id ? "ring-2 ring-lilac-deep/60" : ""}`}
+                  className={`relative flex w-[84vw] max-w-[340px] shrink-0 snap-center flex-col rounded-[26px] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.55),inset_0_0_0_1px_rgba(255,255,255,.22)] transition sm:w-auto sm:max-w-none sm:shrink ${t.col} ${dragCol === col.id ? "ring-2 ring-lilac-deep/60" : ""}`}
                 >
                   {/* copilot scan beam over the backlog */}
                   {col.id === "backlog" && scan > 0 && !reduce ? (
@@ -142,17 +142,17 @@ export function Board({ tasks, filter, hops, estimates, scan, lang = "az", onAdv
                     />
                   ) : null}
 
-                  <header className="flex items-center gap-2 px-1.5 pb-2.5 pt-1">
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]" style={{ color: t.deep }}>
+                  <header className="flex items-center gap-1.5 px-1 pb-2.5 pt-1">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]" style={{ color: t.deep }}>
                       {col.id === "progress" ? <span className="grid animate-spin-slow">{COLUMN_ICON[col.id]}</span> : COLUMN_ICON[col.id]}
                     </span>
-                    <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.01em]">{L.cols[col.id]}</h3>
+                    <h3 className="min-w-0 truncate font-display text-[15px] font-semibold tracking-[-0.01em]">{L.cols[col.id]}</h3>
                     <motion.span
                       key={items.length}
                       initial={reduce ? false : { scale: 1.6, rotate: -12 }}
                       animate={{ scale: 1, rotate: 0 }}
                       transition={BOUNCY}
-                      className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-white/90 px-1.5 font-display text-[12px] font-bold text-ink-2 tabular"
+                      className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-white/90 px-1.5 font-display text-[12px] font-bold text-ink-2 tabular"
                     >
                       {items.length}
                     </motion.span>

@@ -5,11 +5,9 @@ import {
   KanbanSquare,
   LogOut,
   Mic,
-  Moon,
   Plus,
   Search,
   Settings,
-  Sun,
   UserPlus,
   Users,
   X,
@@ -22,6 +20,7 @@ import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LogoMark } from "@/components/ui/Brand";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
 import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
@@ -111,6 +110,7 @@ export default function App() {
   const [planRun, setPlanRun] = useState(false);
   const [planKey, setPlanKey] = useState(0);
   const [search, setSearch] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -604,27 +604,32 @@ export default function App() {
       <main className="relative z-10 flex min-w-0 flex-1 flex-col md:p-3 md:pl-0">
         <div className="sheet flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:min-h-[calc(100vh-24px)] md:rounded-[32px] md:border md:border-white/80">
           {/* Header */}
-          <header className="border-b border-line px-5 pt-5 pb-3 lg:px-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[12px] font-medium text-ink-3">
+          <header className="border-b border-line px-4 pt-3.5 pb-3 md:px-5 md:pt-5 lg:px-7">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="truncate text-[11.5px] font-medium text-ink-3 md:text-[12px]">
                   {co.name} › {branchFilter ? branches.find((b) => b.id === branchFilter)?.name : L.allBranches}
                 </div>
-                <h1 className="mt-1 font-display text-[26px] font-bold tracking-[-0.03em] text-ink lg:text-[32px]">
+                <h1 className="truncate font-display text-[22px] font-bold tracking-[-0.03em] text-ink md:mt-1 md:text-[26px] lg:text-[32px]">
                   {NAV.find((n) => n.id === view)?.label}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex shrink-0 items-center gap-2 md:gap-2.5">
                 <button
                   type="button"
-                  onClick={toggleTheme}
-                  aria-label={theme === "dark" ? L.lightMode : L.darkMode}
-                  title={theme === "dark" ? L.lightMode : L.darkMode}
-                  className="clay grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-ink-2 transition hover:text-ink"
+                  onClick={() => setMobileSearchOpen((s) => !s)}
+                  aria-label={L.search}
+                  className="clay grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ink-2 transition hover:text-ink md:hidden"
                 >
-                  {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                  {mobileSearchOpen ? <X size={16} /> : <Search size={16} />}
                 </button>
+                <ThemeToggle
+                  theme={theme}
+                  onToggle={toggleTheme}
+                  lightLabel={L.lightMode}
+                  darkLabel={L.darkMode}
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -634,27 +639,85 @@ export default function App() {
                     setProfileOpen(true);
                   }}
                   title={L.editProfile}
-                  className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border border-white bg-lilac font-display text-[14px] font-bold text-lilac-ink shadow-xs md:hidden"
+                  className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-white bg-lilac font-display text-[13px] font-bold text-lilac-ink shadow-xs md:hidden"
                 >
                   {myPfp ? <img src={myPfp} alt={me.full_name} className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
                 </button>
-                <div className="clay flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2">
+                <div className="clay hidden items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2 md:flex">
                   <ProgressRing value={pct} size={38} color="#2f9a63" />
                   <div>
                     <div className="text-[11px] text-ink-3">{L.done}</div>
                     <div className="font-display text-[16px] font-bold tabular">{doneCount}/{filteredTasks.length}</div>
                   </div>
                 </div>
-                <div className="clay rounded-[20px] bg-white px-3.5 py-2">
+                <div className="clay hidden rounded-[20px] bg-white px-3.5 py-2 md:block">
                   <div className="text-[11px] text-ink-3">{L.late}</div>
                   <div className="font-display text-[16px] font-bold text-rose-ink tabular">{lateCount}</div>
                 </div>
               </div>
             </div>
 
-            {/* BlobTabs (07-kanbo) */}
-            <div className="mt-4 flex flex-wrap items-end justify-between gap-2 lg:flex-nowrap">
-              <div className="no-scrollbar max-w-full overflow-x-auto">
+            {/* Mobile expandable search */}
+            {mobileSearchOpen && (
+              <label className="mt-2.5 flex h-10 items-center gap-2 rounded-2xl border border-line bg-white px-3 text-[13.5px] text-ink-3 md:hidden">
+                <Search size={15} />
+                <input
+                  autoFocus
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    if (view !== "board") switchView("board");
+                  }}
+                  placeholder={L.search}
+                  className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
+                />
+                {search && (
+                  <button type="button" onClick={() => setSearch("")} aria-label={L.close} className="grid h-6 w-6 place-items-center rounded-lg text-ink-3">
+                    <X size={14} />
+                  </button>
+                )}
+              </label>
+            )}
+
+            {/* Mobile compact KPI + branch chips */}
+            <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto md:hidden">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 tabular">
+                <span className="h-2 w-2 rounded-full bg-mint-deep" />
+                {L.done}: {doneCount}/{filteredTasks.length}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose/40 px-2.5 py-1 text-[11.5px] font-semibold text-rose-ink tabular">
+                {L.late}: {lateCount}
+              </span>
+              {branches.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setBranchFilter(null)}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                      !branchFilter ? "bg-ink text-white" : "bg-ink/[0.06] text-ink-2"
+                    }`}
+                  >
+                    {L.allBranches}
+                  </button>
+                  {branches.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setBranchFilter(b.id)}
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                        branchFilter === b.id ? "bg-ink text-white" : "bg-ink/[0.06] text-ink-2"
+                      }`}
+                    >
+                      {b.name}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+
+            {/* Desktop BlobTabs (07-kanbo) + Board filter */}
+            <div className="mt-3 flex items-center justify-between gap-2 md:mt-4 md:items-end lg:flex-nowrap">
+              <div className="no-scrollbar hidden max-w-full overflow-x-auto md:block">
                 <BlobTabs
                   tabs={NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => ({
                     id: n.id,
@@ -669,14 +732,14 @@ export default function App() {
               </div>
 
               {view === "board" && (
-                <div className="mb-2 flex items-center gap-2">
-                  <div className="flex rounded-xl bg-ink/[0.05] p-1">
+                <div className="flex w-full items-center gap-2 md:mb-2 md:w-auto">
+                  <div className="flex w-full rounded-xl bg-ink/[0.05] p-1 md:w-auto">
                     {(["All", "Mine", "Urgent"] as BoardFilter[]).map((f) => (
                       <button
                         key={f}
                         type="button"
                         onClick={() => setBoardFilter(f)}
-                        className={`rounded-lg px-2.5 py-1 text-[12.5px] font-semibold ${
+                        className={`flex-1 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold md:flex-none ${
                           boardFilter === f ? "bg-white text-ink shadow-xs" : "text-ink-3"
                         }`}
                       >
@@ -690,7 +753,7 @@ export default function App() {
           </header>
 
           {/* Body */}
-          <div ref={bodyRef} className="flex-1 overflow-y-auto p-5 lg:p-7">
+          <div ref={bodyRef} className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 md:p-5 lg:p-7">
             {view === "board" && (
               <Board
                 tasks={kanboTasks}
@@ -720,18 +783,18 @@ export default function App() {
 
             {view === "day" && (
               <div className="mx-auto flex max-w-[920px] flex-col gap-4">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <div className="clay rounded-[22px] bg-ink p-4 text-white">
-                    <div className="text-[12px] text-white/65">{L.openTasks}</div>
-                    <div className="mt-1 font-display text-[28px] font-bold tabular">{openCount}</div>
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  <div className="clay rounded-[20px] bg-ink p-3 text-white sm:rounded-[22px] sm:p-4">
+                    <div className="truncate text-[11px] text-white/75 sm:text-[12px]">{L.openTasks}</div>
+                    <div className="mt-1 font-display text-[22px] font-bold tabular sm:text-[28px]">{openCount}</div>
                   </div>
-                  <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">{L.done}</div>
-                    <div className="mt-1 font-display text-[28px] font-bold text-mint-ink tabular">{doneCount}</div>
+                  <div className="clay rounded-[20px] bg-white p-3 sm:rounded-[22px] sm:p-4">
+                    <div className="truncate text-[11px] text-ink-3 sm:text-[12px]">{L.done}</div>
+                    <div className="mt-1 font-display text-[22px] font-bold text-mint-ink tabular sm:text-[28px]">{doneCount}</div>
                   </div>
-                  <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">{L.late}</div>
-                    <div className="mt-1 font-display text-[28px] font-bold text-rose-ink tabular">{lateCount}</div>
+                  <div className="clay rounded-[20px] bg-white p-3 sm:rounded-[22px] sm:p-4">
+                    <div className="truncate text-[11px] text-ink-3 sm:text-[12px]">{L.late}</div>
+                    <div className="mt-1 font-display text-[22px] font-bold text-rose-ink tabular sm:text-[28px]">{lateCount}</div>
                   </div>
                 </div>
 
@@ -863,15 +926,83 @@ export default function App() {
           {toastErr}
         </div>
       )}
-      {/* Bottom-right AI Voice Assistant FAB */}
+      {/* Desktop Bottom-right AI Voice Assistant FAB */}
       <button
         type="button"
         onClick={() => setVoiceOpen(true)}
         aria-label="Səsli xatırlatma"
-        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 grid h-14 w-14 touch-manipulation select-none place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5 active:scale-95"
+        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 hidden h-14 w-14 touch-manipulation select-none place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5 active:scale-95 md:grid"
       >
         <Mic size={24} />
       </button>
+
+      {/* Native Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sheet/90 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
+      >
+        <div className="mx-auto grid max-w-[460px] grid-cols-5 items-center">
+          {(["board", "day"] as ViewId[]).map((vid) => {
+            const n = NAV.find((x) => x.id === vid)!;
+            const active = view === vid;
+            return (
+              <button
+                key={vid}
+                type="button"
+                onClick={() => switchView(vid)}
+                className={`relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10.5px] font-semibold transition active:scale-95 ${
+                  active ? "text-lilac-deep" : "text-ink-3"
+                }`}
+              >
+                <span className="relative grid place-items-center">
+                  {n.icon}
+                  {n.count ? (
+                    <span className="absolute -right-2.5 -top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-peach-deep px-1 text-[9px] font-bold text-white tabular">
+                      {n.count}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="max-w-[68px] truncate">{n.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setVoiceOpen(true)}
+            aria-label="Səsli xatırlatma"
+            className="mx-auto -mt-5 grid h-13 w-13 touch-manipulation select-none place-items-center rounded-full bg-gradient-to-br from-[#9c7bff] to-[#6f4de0] text-white shadow-[0_10px_24px_rgba(138,104,238,0.48)] ring-4 ring-sheet transition active:scale-95"
+          >
+            <Mic size={22} />
+          </button>
+          {(["team", "ai"] as ViewId[]).map((vid) => {
+            const n = NAV.find((x) => x.id === vid)!;
+            if (n.ownerOnly && co.role !== "owner") {
+              return <span key={vid} />;
+            }
+            const active = view === vid;
+            return (
+              <button
+                key={vid}
+                type="button"
+                onClick={() => switchView(vid)}
+                className={`relative flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[10.5px] font-semibold transition active:scale-95 ${
+                  active ? "text-lilac-deep" : "text-ink-3"
+                }`}
+              >
+                <span className="relative grid place-items-center">
+                  {n.icon}
+                  {n.count ? (
+                    <span className="absolute -right-2.5 -top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-peach-deep px-1 text-[9px] font-bold text-white tabular">
+                      {n.count}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="max-w-[68px] truncate">{n.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <LeylaVoiceModal
         open={voiceOpen}

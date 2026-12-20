@@ -125,6 +125,16 @@
   animation: modalCard3d 0.38s cubic-bezier(0.22, 1.18, 0.36, 1) both;
   will-change: transform, opacity;
 }
+/* View Transition radial theme reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-card-3d { animation: none; }
 }
@@ -349,6 +359,16 @@ html[data-theme="dark"],
   outline: 2.5px solid var(--color-lilac-deep);
   outline-offset: 2px;
   border-radius: 12px;
+}
+
+/* View Transition radial theme reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -106,7 +106,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
         style={{ originY: 0 }}
         className="clay-panel relative overflow-hidden rounded-[30px] border border-white/90"
       >
-        <div className="mesh-copilot relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-5 sm:px-6 sm:py-5">
+        <div className="mesh-copilot relative flex flex-row items-center gap-3 p-3.5 sm:gap-5 sm:px-6 sm:py-5">
           {thinking && (
             <div
               className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent"
@@ -114,17 +114,20 @@ export function Copilot({ onDone, members = [], meId = "", placeholder }: Props)
             />
           )}
 
-          <div className="shrink-0 overflow-hidden rounded-full">
+          <div className="hidden shrink-0 overflow-hidden rounded-full sm:block">
             <CopilotOrb mode={mode} size={74} />
+          </div>
+          <div className="shrink-0 overflow-hidden rounded-full sm:hidden">
+            <CopilotOrb mode={mode} size={46} />
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="mb-2 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-display text-[15px] font-bold text-ink">
-                <Sparkles size={15} className="text-lilac-deep" />
+            <div className="mb-1.5 flex items-center gap-2 sm:mb-2">
+              <span className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-bold text-ink sm:text-[15px]">
+                <Sparkles size={14} className="text-lilac-deep" />
                 JARWIS Copilot
               </span>
-              {thinking && <span className="text-[12px] font-medium text-ink-3">Hazırlanır…</span>}
+              {thinking && <span className="text-[11.5px] font-medium text-ink-3 sm:text-[12px]">Hazırlanır…</span>}
             </div>
 
             <form onSubmit={submit} className="flex items-center gap-2 rounded-none border border-line-strong bg-white px-3.5 py-2 focus-within:border-lilac-deep">
