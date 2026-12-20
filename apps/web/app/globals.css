@@ -354,10 +354,21 @@ html[data-theme="dark"],
   background-size: 18px 18px;
 }
 
-:focus-visible {
-  outline: 2.5px solid var(--color-lilac-deep);
-  outline-offset: 2px;
-  border-radius: 12px;
+@layer base {
+  input:focus,
+  input:focus-visible,
+  textarea:focus,
+  textarea:focus-visible,
+  select:focus,
+  select:focus-visible {
+    outline: none;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-lilac-deep) 55%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 /* View Transition radial theme reveal */
