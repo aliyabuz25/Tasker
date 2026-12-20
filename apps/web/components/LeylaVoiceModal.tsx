@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronRight, Clock, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, Users, Volume2, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, Users, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
 
 const LANGS = [
@@ -631,7 +632,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   }
 
   return (
-    <Modal
+    <Dialog.Root
       open={open}
       onOpenChange={(o) => {
         if (!o) {
@@ -639,10 +640,72 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
           onClose();
         }
       }}
-      title={draft ? "Tapşırığı planlaşdır" : "Yeni tapşırıq"}
-      maxWidthClass="max-w-[430px]"
     >
-      <div>
+      <AnimatePresence>
+        {open && (
+          <Dialog.Portal forceMount>
+            <Dialog.Overlay asChild forceMount>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-0 z-50 bg-ink/55 backdrop-blur-md"
+              />
+            </Dialog.Overlay>
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
+              <Dialog.Content asChild forceMount>
+                <motion.div
+                  initial={{ opacity: 0, y: 28, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 20, scale: 0.98 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                  className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-2xl outline-none sm:h-[90dvh] sm:max-w-[760px] sm:rounded-[32px] sm:border sm:border-line-strong"
+                >
+                  {/* Top Bar */}
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">
+                    <div className="flex items-center gap-2.5">
+                      {(draft || proposals.length > 0) ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (draft) { setDraft(null); setAlertsOpen(false); }
+                            else { setProposals([]); setPromptSnapshot(""); }
+                          }}
+                          aria-label="Geri"
+                          className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink hover:bg-line"
+                        >
+                          <ChevronLeft size={18} />
+                        </button>
+                      ) : null}
+                      <Dialog.Title className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
+                        {draft ? "Tapşırığı planlaşdır" : "JARWIS AI"}
+                      </Dialog.Title>
+                      <Dialog.Description className="sr-only">JARWIS AI Planner</Dialog.Description>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={listening || transcribing}
+                        onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
+                        className="rounded-full border border-line-strong bg-canvas px-3 py-1.5 text-[12px] font-bold text-ink hover:bg-line disabled:opacity-50"
+                      >
+                        {LANGS[langIdx].label}
+                      </button>
+                      <Dialog.Close asChild>
+                        <button
+                          type="button"
+                          aria-label="Bağla"
+                          className="grid h-9 w-9 place-items-center rounded-full border border-line bg-canvas text-ink-2 transition hover:border-line-strong hover:text-ink"
+                        >
+                          <X size={17} />
+                        </button>
+                      </Dialog.Close>
+                    </div>
+                  </div>
+
+                  {/* Spacious Full-Height Canvas */}
+                  <div className="soft-scroll mx-auto flex w-full max-w-[600px] flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8">
         {!draft && (busy || proposals.length > 0) ? (
           /* Structured AI Thinking & Multi-Card Proposal View (Screenshots 1-4) */
           <div className="flex flex-col gap-3.5">
@@ -752,25 +815,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
             {err && <p className="text-[12.5px] font-semibold text-rose-ink">{err}</p>}
           </div>
         ) : !draft ? (
-          <div className="flex flex-col gap-5">
-            {/* Structured AI Greeting Header */}
-            <div className="flex items-start justify-between gap-2 pt-1">
-              <div>
-                <div className="font-display text-[20px] font-bold text-rose-deep">Salam!</div>
-                <h2 className="mt-0.5 font-display text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-ink">
-                  Nə planlaşdırmaq istəyirsiniz?
-                </h2>
-              </div>
-              <button
-                type="button"
-                disabled={listening || transcribing}
-                onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-                className="shrink-0 rounded-full border border-line-strong bg-canvas px-3 py-1 text-[11.5px] font-bold text-ink hover:bg-line disabled:opacity-50"
-              >
-                {LANGS[langIdx].label}
-              </button>
+          <div className="flex flex-1 flex-col justify-between gap-6">
+            {/* Structured AI Greeting Header (Top of Full-Screen Sheet) */}
+            <div className="pt-2 sm:pt-4">
+              <div className="font-display text-[24px] font-bold text-rose-deep sm:text-[28px]">Salam!</div>
+              <h2 className="mt-1 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[40px]">
+                Nə planlaşdırmaq istəyirsiniz?
+              </h2>
             </div>
 
+            {/* Bottom-anchored Suggestions + Pill Composer */}
+            <div className="mt-auto flex flex-col gap-4">
             {/* Structured Horizontal Suggestion Cards */}
             <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
               {[
@@ -897,6 +952,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
               hidden
               onChange={(e) => handleScanImage(e.target.files?.[0])}
             />
+            </div>
           </div>
         ) : (
           (() => {
@@ -1261,7 +1317,13 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
             );
           })()
         )}
-      </div>
-    </Modal>
+                  </div>
+                </motion.div>
+              </Dialog.Content>
+            </div>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
   );
 }
