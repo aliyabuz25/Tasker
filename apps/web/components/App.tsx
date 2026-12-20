@@ -903,16 +903,19 @@ export default function App() {
                 >
                   {myPfp ? <img src={myPfp} alt={me.full_name} className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
                 </button>
-                <div className="clay hidden items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-2 md:flex">
-                  <ProgressRing value={pct} size={38} color="#2f9a63" />
-                  <div>
-                    <div className="text-[11px] text-ink-3">{L.done}</div>
-                    <div className="font-display text-[16px] font-bold tabular">{doneCount}/{filteredTasks.length}</div>
+                <div className="hidden items-center gap-5 rounded-2xl border border-line bg-white/60 px-4 py-2 md:flex">
+                  <div className="flex items-center gap-2.5">
+                    <ProgressRing value={pct} size={32} color="#2f9a63" />
+                    <div>
+                      <div className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">{L.done}</div>
+                      <div className="font-display text-[15px] font-bold leading-none tabular">{doneCount}/{filteredTasks.length}</div>
+                    </div>
                   </div>
-                </div>
-                <div className="clay hidden rounded-[20px] bg-white px-3.5 py-2 md:block">
-                  <div className="text-[11px] text-ink-3">{L.late}</div>
-                  <div className="font-display text-[16px] font-bold text-rose-ink tabular">{lateCount}</div>
+                  <span className="h-6 w-px bg-line-strong" />
+                  <div>
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-3">{L.late}</div>
+                    <div className="font-display text-[15px] font-bold leading-none text-rose-ink tabular">{lateCount}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1044,16 +1047,16 @@ export default function App() {
             {view === "day" && (
               <div className="mx-auto flex max-w-[920px] flex-col gap-4">
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                  <div className="clay rounded-[20px] bg-ink p-3 text-white sm:rounded-[22px] sm:p-4">
-                    <div className="truncate text-[11px] text-white/75 sm:text-[12px]">{L.openTasks}</div>
+                  <div className="rounded-2xl border border-line bg-ink p-3.5 text-white sm:p-4">
+                    <div className="truncate text-[11px] font-medium text-white/75 sm:text-[12px]">{L.openTasks}</div>
                     <div className="mt-1 font-display text-[22px] font-bold tabular sm:text-[28px]">{openCount}</div>
                   </div>
-                  <div className="clay rounded-[20px] bg-white p-3 sm:rounded-[22px] sm:p-4">
-                    <div className="truncate text-[11px] text-ink-3 sm:text-[12px]">{L.done}</div>
+                  <div className="rounded-2xl border border-line bg-white/75 p-3.5 sm:p-4">
+                    <div className="truncate text-[11px] font-medium text-ink-3 sm:text-[12px]">{L.done}</div>
                     <div className="mt-1 font-display text-[22px] font-bold text-mint-ink tabular sm:text-[28px]">{doneCount}</div>
                   </div>
-                  <div className="clay rounded-[20px] bg-white p-3 sm:rounded-[22px] sm:p-4">
-                    <div className="truncate text-[11px] text-ink-3 sm:text-[12px]">{L.late}</div>
+                  <div className="rounded-2xl border border-line bg-white/75 p-3.5 sm:p-4">
+                    <div className="truncate text-[11px] font-medium text-ink-3 sm:text-[12px]">{L.late}</div>
                     <div className="mt-1 font-display text-[22px] font-bold text-rose-ink tabular sm:text-[28px]">{lateCount}</div>
                   </div>
                 </div>
@@ -1150,20 +1153,20 @@ export default function App() {
             {view === "team" && (
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                  <div className="clay rounded-[22px] bg-ink p-4 text-white">
-                    <div className="text-[12px] text-white/65">{L.team}</div>
+                  <div className="rounded-2xl border border-line bg-ink p-4 text-white">
+                    <div className="text-[12px] font-medium text-white/75">{L.team}</div>
                     <div className="mt-1 font-display text-[30px] font-bold tabular">{members.length}</div>
                   </div>
-                  <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">{L.branches}</div>
+                  <div className="rounded-2xl border border-line bg-white/75 p-4">
+                    <div className="text-[12px] font-medium text-ink-3">{L.branches}</div>
                     <div className="mt-1 font-display text-[30px] font-bold tabular">{branches.length}</div>
                   </div>
-                  <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">{L.openTasks}</div>
+                  <div className="rounded-2xl border border-line bg-white/75 p-4">
+                    <div className="text-[12px] font-medium text-ink-3">{L.openTasks}</div>
                     <div className="mt-1 font-display text-[30px] font-bold text-lilac-ink tabular">{openCount}</div>
                   </div>
-                  <div className="clay rounded-[22px] bg-white p-4">
-                    <div className="text-[12px] text-ink-3">{L.late}</div>
+                  <div className="rounded-2xl border border-line bg-white/75 p-4">
+                    <div className="text-[12px] font-medium text-ink-3">{L.late}</div>
                     <div className="mt-1 font-display text-[30px] font-bold text-rose-ink tabular">{lateCount}</div>
                   </div>
                 </div>
