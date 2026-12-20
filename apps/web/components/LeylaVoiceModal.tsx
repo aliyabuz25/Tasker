@@ -34,6 +34,11 @@ function detectIOS() {
   return /iP(hone|ad|od)/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
+function detectMobile() {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || detectIOS();
+}
+
 export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Props) {
   const [langIdx, setLangIdx] = useState(0);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("idle");
@@ -51,6 +56,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
 
   const orbRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<any>(null);
   const mediaRef = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; timer?: number }>({});
   const rafRef = useRef(0);
@@ -246,6 +252,35 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     }, 60_000);
   }
 
+  async function handleAudioFile(file: File | undefined) {
+    if (!file || transcribing) return;
+    stopAllCapture();
+    setErr("");
+    setVoiceMode("transcribing");
+    setHint("Səs faylı mətnə çevrilir…");
+    try {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
+        fr.onerror = () => reject(new Error("Səs faylı oxunmadı"));
+        fr.readAsDataURL(file);
+      });
+      const r = await api<{ text: string }>("POST", "/transcribe", {
+        audio: b64,
+        mime: file.type || (detectIOS() ? "audio/mp4" : "audio/webm"),
+        lang: LANGS[langIdx].code,
+      });
+      const next = (text.trim() ? text.trim() + " " : "") + (r.text || "").trim();
+      setText(next.trim());
+      setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
+    } catch (e: any) {
+      setErr(e?.message || "Səsi mətnə çevirmək olmadı.");
+    } finally {
+      setVoiceMode("idle");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   function toggleVoice(langOverride?: string) {
     if (transcribing) return;
     if (listening) {
@@ -254,7 +289,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       return;
     }
     setErr("");
+    if (typeof window !== "undefined" && !window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      setErr("Telefonda canlı mikrofon yalnız HTTPS ünvanında işləyir. Aşağıdakı “Səs faylı” ilə yükləyə və ya klaviatura mikrofonundan istifadə edə bilərsiniz.");
+      return;
+    }
     const isIOS = detectIOS();
+    const isMobile = detectMobile();
     const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
     if (!SR || serverSttRef.current) {
       startRecorderFallback();
@@ -267,7 +307,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     const rec = new SR();
     rec.lang = lang;
     rec.interimResults = true;
-    rec.continuous = !isIOS;
+    rec.continuous = !isMobile;
 
     rec.onresult = (e: any) => {
       if (recRef.current !== rec) return;
@@ -321,7 +361,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     }
     setVoiceMode("listening");
     setHint("Dinləyirəm… bitirəndə dairəyə basın");
-    startAnim(null, !isIOS);
+    startAnim(null, !isMobile);
   }
 
   const toBakuInput = (iso?: string) => {
@@ -435,7 +475,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
               disabled={transcribing}
               onClick={() => toggleVoice()}
               aria-label="Səsli dinləmə"
-              className={`grid h-32 w-32 place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_18px_42px_-10px_rgba(138,104,238,0.52)] transition-[border-radius,transform,opacity] duration-100 disabled:opacity-60 ${
+              className={`grid h-32 w-32 touch-manipulation select-none place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_18px_42px_-10px_rgba(138,104,238,0.52)] transition-[border-radius,transform,opacity] duration-100 disabled:opacity-60 ${
                 listening ? "ring-8 ring-lilac-deep/20" : ""
               }`}
               style={{
@@ -461,7 +501,23 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
             />
             <div className="text-center text-[12px] text-ink-3">{err ? <span className="font-semibold text-rose-ink">{err}</span> : hint}</div>
 
-            <div className="mt-1 flex w-full justify-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              capture
+              hidden
+              onChange={(e) => handleAudioFile(e.target.files?.[0])}
+            />
+            <div className="mt-1 flex w-full flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={transcribing || listening}
+                onClick={() => fileInputRef.current?.click()}
+                className="mr-auto rounded-xl border border-line bg-canvas px-3 py-2 text-[12.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+              >
+                Səs faylı
+              </button>
               <button
                 type="button"
                 disabled={transcribing}

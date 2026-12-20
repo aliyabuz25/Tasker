@@ -809,7 +809,7 @@ export default function App() {
         type="button"
         onClick={() => setVoiceOpen(true)}
         aria-label="Səsli xatırlatma"
-        className="fixed right-5 bottom-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5"
+        className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 grid h-14 w-14 touch-manipulation select-none place-items-center rounded-full bg-lilac-deep text-white shadow-[0_12px_28px_rgba(138,104,238,0.42)] transition hover:-translate-y-0.5 active:scale-95"
       >
         <Mic size={24} />
       </button>
