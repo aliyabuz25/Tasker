@@ -371,28 +371,40 @@ html[data-theme="dark"],
   background: transparent;
 }
 .jarwis-chat .cs-message {
-  margin-top: 0.55rem;
+  margin-top: 0.75rem;
+  justify-content: flex-start;
+}
+.jarwis-chat .cs-message--outgoing,
+.jarwis-chat .cs-message--incoming {
+  margin-left: 0;
+  margin-right: 0;
+}
+.jarwis-chat .cs-message__content-wrapper {
+  align-items: flex-start;
+  max-width: 100%;
 }
 .jarwis-chat .cs-message--outgoing .cs-message__content {
-  background-color: var(--color-ink);
-  color: #ffffff;
-  border-radius: 18px 18px 4px 18px;
-  padding: 0.65rem 0.95rem;
-  font-size: 14px;
-  line-height: 1.5;
+  background: transparent;
+  color: var(--color-ink);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 .jarwis-chat .cs-message--incoming .cs-message__content {
-  background-color: color-mix(in srgb, var(--color-canvas) 82%, transparent);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line);
-  border-radius: 18px 18px 18px 4px;
-  padding: 0.65rem 0.95rem;
-  font-size: 14px;
-  line-height: 1.5;
+  background: transparent;
+  color: var(--color-ink-2);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
 }
 [data-theme="dark"] .jarwis-chat .cs-message--outgoing .cs-message__content {
-  background-color: #8a68ee;
-  color: #ffffff;
+  background: transparent;
+  color: var(--color-ink);
 }
 .jarwis-chat .cs-typing-indicator {
   position: relative;

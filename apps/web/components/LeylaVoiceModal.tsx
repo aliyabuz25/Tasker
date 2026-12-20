@@ -491,9 +491,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setBusy(true);
     setErr("");
     setThinkingLabel("Cavab hazırlanır…");
-    // Optimistically show user message in chat immediately
+    // Replace previous turn with the new message immediately
     const tempId = "temp-" + Date.now();
-    setMessages((prev) => [...prev, { id: tempId, sender_id: meId, body: sentPrompt, created_at: new Date().toISOString() }]);
+    setMessages([{ id: tempId, sender_id: meId, body: sentPrompt, created_at: new Date().toISOString() }]);
     const phaseTimer = window.setTimeout(() => setThinkingLabel("Vaxt blokları düzülür…"), 1400);
     try {
       const returned = await api<any[]>("POST", "/messages", {
@@ -501,9 +501,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         voice: false,
         ...(sentImg ? { image: { mime: sentImg.mime, data: sentImg.data } } : {}),
       });
-      setMessages((prev) => [...prev.filter((m) => m.id !== tempId), ...returned]);
+      setMessages(returned);
     } catch (e: any) {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setMessages([]);
       setText(sentPrompt);
       setErr(e?.message || "Xəta baş verdi");
     } finally {
