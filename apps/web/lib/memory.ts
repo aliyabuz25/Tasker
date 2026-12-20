@@ -89,10 +89,10 @@ export type Dict = {
 export const MEMORY_DICT: Record<LangCode, Dict> = {
   az: {
     board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
-    branches: "Filiallar", allBranches: "Bütün filiallar", search: "Tapşırıq axtar…",
+    branches: "Komandalar", allBranches: "Bütün komandalar", search: "Tapşırıq axtar…",
     done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
     editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
-    addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
+    addMember: "İşçi əlavə et", addBranch: "Komanda əlavə et", openTasks: "Açıq tapşırıq",
     avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
     darkMode: "Tünd rejim", lightMode: "İşıqlı rejim",
     exportCsv: "CSV ixrac et", focusTimer: "Fokus taymeri", start: "Başla", pause: "Fasilə", reset: "Sıfırla",
@@ -181,10 +181,10 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
   },
   de: {
     board: "Board", day: "Tagesplan", team: "Team", ai: "Einstellungen",
-    branches: "Filialen", allBranches: "Alle Filialen", search: "Aufgaben suchen…",
+    branches: "Teams", allBranches: "Alle Teams", search: "Aufgaben suchen…",
     done: "Erledigt", late: "Überfällig", all: "Alle", mine: "Meine", urgent: "Dringend",
     editProfile: "Profil bearbeiten", voiceReady: "Bereit für Spracherinnerungen", voiceTitle: "Sprachassistent",
-    addMember: "Mitglied hinzufügen", addBranch: "Filiale hinzufügen", openTasks: "Offene Aufgaben",
+    addMember: "Mitglied hinzufügen", addBranch: "Team hinzufügen", openTasks: "Offene Aufgaben",
     avatarPack: "Avatar wählen", fullName: "Vollständiger Name", language: "Sprache", close: "Schließen", save: "Speichern", logout: "Abmelden",
     darkMode: "Dunkelmodus", lightMode: "Hellmodus",
     exportCsv: "CSV exportieren", focusTimer: "Fokus-Timer", start: "Start", pause: "Pause", reset: "Reset",

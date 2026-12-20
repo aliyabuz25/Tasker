@@ -63,10 +63,10 @@ const fmtDate = (iso: string | null) => {
 const I18N = {
   az: {
     board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
-    branches: "Filiallar", allBranches: "Bütün filiallar", search: "Tapşırıq axtar…",
+    branches: "Komandalar", allBranches: "Bütün komandalar", search: "Tapşırıq axtar…",
     done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
     editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
-    addMember: "İşçi əlavə et", addBranch: "Filial əlavə et", openTasks: "Açıq tapşırıq",
+    addMember: "İşçi əlavə et", addBranch: "Komanda əlavə et", openTasks: "Açıq tapşırıq",
     avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
     darkMode: "Tünd rejim", lightMode: "İşıqlı rejim",
   },
@@ -1330,7 +1330,7 @@ export default function App() {
                     const mOpen = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === m.id));
                     const mLate = mOpen.filter((t) => t.due_at && new Date(t.due_at) < new Date()).length;
                     const maxLoad = Math.max(4, ...members.map((x) => tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === x.id)).length));
-                    const brName = branches.find((b) => b.id === m.branch_id)?.name || "Filialsız";
+                    const brName = branches.find((b) => b.id === m.branch_id)?.name || "Komandasız";
                     return (
                       <div key={m.id} className="clay flex items-center gap-3.5 rounded-[22px] bg-white p-4">
                         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-peach font-display text-[16px] font-bold text-peach-ink">
@@ -1747,17 +1747,17 @@ export default function App() {
       <Modal
         open={Boolean(addMode)}
         onOpenChange={(o) => { if (!o) setAddMode(null); }}
-        title={addMode === "branch" ? "Yeni filial" : "Yeni işçi"}
+        title={addMode === "branch" ? "Yeni komanda" : "Yeni işçi"}
         maxWidthClass="max-w-[400px]"
       >
         <form onSubmit={submitQuickAdd} className="flex flex-col gap-3">
               <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                {addMode === "branch" ? "Filial adı" : L.fullName}
+                {addMode === "branch" ? "Komanda adı" : L.fullName}
                 <input
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder={addMode === "branch" ? "Mərkəz filial" : "Rəşad Əliyev"}
+                  placeholder={addMode === "branch" ? "Mərkəz komanda" : "Rəşad Əliyev"}
                   className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-normal normal-case tracking-normal text-ink outline-none focus:border-lilac-deep"
                 />
               </label>
@@ -1790,7 +1790,7 @@ export default function App() {
                     />
                   </div>
                   <div className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                    <div className="mb-1.5">Filial</div>
+                    <div className="mb-1.5">Komanda</div>
                     <SelectMenu
                       value={newBranchId}
                       onChange={setNewBranchId}
