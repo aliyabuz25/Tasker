@@ -1,7 +1,7 @@
 "use client";
 
 import { Mic, Square, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ApiMember } from "@/lib/api";
 
 const LANGS = [
@@ -11,6 +11,8 @@ const LANGS = [
   { code: "en", bcp: "en-US", label: "EN" },
 ];
 
+type VoiceMode = "idle" | "listening" | "transcribing";
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -19,9 +21,22 @@ type Props = {
   onCreated: () => void;
 };
 
+function pickAudioMime() {
+  if (typeof window === "undefined" || !window.MediaRecorder?.isTypeSupported) return "";
+  for (const m of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"]) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return "";
+}
+
+function detectIOS() {
+  if (typeof navigator === "undefined") return false;
+  return /iP(hone|ad|od)/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Props) {
   const [langIdx, setLangIdx] = useState(0);
-  const [listening, setListening] = useState(false);
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>("idle");
   const [text, setText] = useState("");
   const [hint, setHint] = useState("Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
   const [err, setErr] = useState("");
@@ -35,55 +50,116 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   const [subtasksText, setSubtasksText] = useState("");
 
   const orbRef = useRef<HTMLButtonElement>(null);
+  const liveRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
+  const mediaRef = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; timer?: number }>({});
   const rafRef = useRef(0);
   const pulseRef = useRef(0);
+  const animGenRef = useRef(0);
   const audioRef = useRef<{ ctx?: AudioContext; stream?: MediaStream }>({});
+  const serverSttRef = useRef(false);
 
-  const isIOS = typeof navigator !== "undefined" && (/iP(hone|ad|od)/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const listening = voiceMode === "listening";
+  const transcribing = voiceMode === "transcribing";
 
-  function stopAnim() {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
-    audioRef.current.ctx?.close().catch(() => {});
-    audioRef.current.stream?.getTracks().forEach((t) => t.stop());
+  const stopAnim = useCallback(() => {
+    animGenRef.current += 1;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (audioRef.current.ctx) {
+      audioRef.current.ctx.close().catch(() => {});
+    }
+    if (audioRef.current.stream) {
+      audioRef.current.stream.getTracks().forEach((t) => t.stop());
+    }
     audioRef.current = {};
     if (orbRef.current) {
       orbRef.current.style.borderRadius = "";
       orbRef.current.style.transform = "";
     }
-  }
+  }, []);
 
-  function stopRec() {
-    try { recRef.current?.stop(); } catch {}
+  const stopAllCapture = useCallback(() => {
+    const rec = recRef.current;
     recRef.current = null;
+    if (rec) {
+      try { rec.abort?.(); } catch {}
+      try { rec.stop?.(); } catch {}
+    }
+    if (mediaRef.current.timer) {
+      window.clearTimeout(mediaRef.current.timer);
+      mediaRef.current.timer = undefined;
+    }
+    if (mediaRef.current.recorder && mediaRef.current.recorder.state !== "inactive") {
+      try { mediaRef.current.recorder.stop(); } catch {}
+    } else if (mediaRef.current.stream) {
+      mediaRef.current.stream.getTracks().forEach((t) => t.stop());
+      mediaRef.current.stream = undefined;
+    }
     stopAnim();
-    setListening(false);
-  }
+    setVoiceMode((m) => (m === "listening" ? "idle" : m));
+  }, [stopAnim]);
 
   useEffect(() => {
-    if (!open) stopRec();
-    return () => stopRec();
-  }, [open]);
+    if (!open) {
+      stopAllCapture();
+      setErr("");
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        stopAllCapture();
+        onClose();
+      }
+    };
+    const onVis = () => {
+      if (document.hidden) stopAllCapture();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onVis);
+      stopAllCapture();
+    };
+  }, [open, onClose, stopAllCapture]);
 
-  async function startAnim(useAnalyser: boolean) {
+  useEffect(() => {
+    if (liveRef.current) liveRef.current.scrollTop = liveRef.current.scrollHeight;
+  }, [text]);
+
+  async function startAnim(existingStream: MediaStream | null, useAnalyser: boolean) {
     stopAnim();
+    const myGen = animGenRef.current;
     let analyser: AnalyserNode | null = null;
-    if (useAnalyser && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+    if (useAnalyser && typeof navigator !== "undefined") {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const AC = window.AudioContext || (window as any).webkitAudioContext;
-        if (AC) {
-          const ctx = new AC();
-          analyser = ctx.createAnalyser();
-          analyser.fftSize = 128;
-          ctx.createMediaStreamSource(stream).connect(analyser);
-          audioRef.current = { ctx, stream };
+        const stream = existingStream || (await navigator.mediaDevices?.getUserMedia({ audio: true }));
+        if (myGen !== animGenRef.current) {
+          if (!existingStream && stream) stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (stream) {
+          const AC = window.AudioContext || (window as any).webkitAudioContext;
+          if (AC) {
+            const ctx = new AC();
+            if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 128;
+            ctx.createMediaStreamSource(stream).connect(analyser);
+            audioRef.current = { ctx, stream: existingStream ? undefined : stream };
+          } else if (!existingStream) {
+            audioRef.current = { stream };
+          }
         }
       } catch {}
     }
+    if (myGen !== animGenRef.current) return;
     const bins = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
     const tick = (t: number) => {
+      if (myGen !== animGenRef.current) return;
       let amp = 0.08 + pulseRef.current * 0.45;
       pulseRef.current *= 0.9;
       if (analyser && bins) {
@@ -107,14 +183,84 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     rafRef.current = requestAnimationFrame(tick);
   }
 
-  function toggleVoice(langOverride?: string) {
-    if (listening) return stopRec();
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) {
+  async function startRecorderFallback() {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       setErr("Bu brauzerdə səs tanıma yoxdur. Mətni aşağıya yaza bilərsiniz.");
       return;
     }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setErr("Mikrofona icazə verilməyib.");
+      return;
+    }
+    const chunks: Blob[] = [];
+    const mimeOpt = pickAudioMime();
+    const recorder = mimeOpt ? new MediaRecorder(stream, { mimeType: mimeOpt }) : new MediaRecorder(stream);
+    mediaRef.current = { recorder, stream };
+
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = async () => {
+      if (mediaRef.current.timer) window.clearTimeout(mediaRef.current.timer);
+      stream.getTracks().forEach((t) => t.stop());
+      mediaRef.current = {};
+      stopAnim();
+      if (!chunks.length) {
+        setVoiceMode("idle");
+        setErr("Səs yazısı boşdur, yenidən cəhd edin.");
+        return;
+      }
+      const mime = recorder.mimeType || mimeOpt || (detectIOS() ? "audio/mp4" : "audio/webm");
+      setVoiceMode("transcribing");
+      setHint("Mətnə çevrilir…");
+      try {
+        const blob = new Blob(chunks, { type: mime });
+        const b64 = await new Promise<string>((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
+          fr.onerror = () => reject(new Error("Səs faylı oxunmadı"));
+          fr.readAsDataURL(blob);
+        });
+        const r = await api<{ text: string }>("POST", "/transcribe", { audio: b64, mime, lang: LANGS[langIdx].code });
+        const next = (text.trim() ? text.trim() + " " : "") + (r.text || "").trim();
+        setText(next.trim());
+        setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
+      } catch (e: any) {
+        setErr(e?.message || "Səsi mətnə çevirmək olmadı.");
+      } finally {
+        setVoiceMode("idle");
+      }
+    };
+
+    recorder.start();
+    setVoiceMode("listening");
+    setHint("Yazılır… bitirəndə dairəyə basın");
+    startAnim(stream, true);
+    mediaRef.current.timer = window.setTimeout(() => {
+      if (mediaRef.current.recorder?.state !== "inactive") {
+        try { mediaRef.current.recorder?.stop(); } catch {}
+      }
+    }, 60_000);
+  }
+
+  function toggleVoice(langOverride?: string) {
+    if (transcribing) return;
+    if (listening) {
+      stopAllCapture();
+      setHint(text.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
+      return;
+    }
     setErr("");
+    const isIOS = detectIOS();
+    const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+    if (!SR || serverSttRef.current) {
+      startRecorderFallback();
+      return;
+    }
+
     const lang = langOverride || LANGS[langIdx].bcp;
     const base = text.trim() ? text.trim() + " " : "";
     let finalTxt = "";
@@ -122,7 +268,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
     rec.lang = lang;
     rec.interimResults = true;
     rec.continuous = !isIOS;
+
     rec.onresult = (e: any) => {
+      if (recRef.current !== rec) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -132,20 +280,48 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       pulseRef.current = 1;
       setText(base + finalTxt + interim);
     };
+
     rec.onerror = (e: any) => {
-      stopRec();
+      if (recRef.current !== rec) return;
+      recRef.current = null;
+      stopAnim();
+      setVoiceMode("idle");
+      if (e.error === "aborted") return;
       if (e.error === "language-not-supported" && isIOS && lang === "az-AZ") {
         setHint("iPhone-da TR səs tanıma ilə davam edilir…");
         return toggleVoice("tr-TR");
       }
-      setErr(e.error === "not-allowed" ? "Mikrofona icazə verilməyib." : "Səs tanıma xətası: " + e.error);
+      if (["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
+        serverSttRef.current = true;
+        return startRecorderFallback();
+      }
+      setErr(
+        e.error === "not-allowed"
+          ? "Mikrofona icazə verilməyib."
+          : e.error === "no-speech"
+            ? "Səs eşidilmədi, yenidən cəhd edin."
+            : "Səs tanıma xətası: " + e.error
+      );
     };
-    rec.onend = () => stopRec();
+
+    rec.onend = () => {
+      if (recRef.current !== rec) return;
+      recRef.current = null;
+      stopAnim();
+      setVoiceMode("idle");
+    };
+
     recRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+    } catch {
+      recRef.current = null;
+      setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
+      return;
+    }
+    setVoiceMode("listening");
     setHint("Dinləyirəm… bitirəndə dairəyə basın");
-    startAnim(!isIOS);
+    startAnim(null, !isIOS);
   }
 
   const toBakuInput = (iso?: string) => {
@@ -156,7 +332,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
 
   async function prepare() {
     if (!text.trim()) return setErr("Əvvəlcə danışın və ya mətn yazın.");
-    stopRec();
+    stopAllCapture();
     setBusy(true);
     setErr("");
     try {
@@ -174,7 +350,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
       setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e?.message || "Xəta baş verdi");
     } finally {
       setBusy(false);
     }
@@ -202,7 +378,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
       onCreated();
       onClose();
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e?.message || "Saxlama xətası");
     } finally {
       setBusy(false);
     }
@@ -216,21 +392,33 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-md" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-md"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          stopAllCapture();
+          onClose();
+        }
+      }}
+    >
       <div className="modal-card-3d ai-border w-full max-w-[430px] rounded-[28px] bg-sheet p-6 shadow-2xl">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display text-[17px] font-bold text-ink">JARWIS Structured AI</h3>
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={listening || transcribing}
               onClick={() => setLangIdx((i) => (i + 1) % LANGS.length)}
-              className="rounded-full border border-line-strong bg-canvas px-3 py-1 text-[12px] font-semibold text-ink hover:bg-line"
+              className="rounded-full border border-line-strong bg-canvas px-3 py-1 text-[12px] font-semibold text-ink hover:bg-line disabled:opacity-50"
             >
               {LANGS[langIdx].label}
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                stopAllCapture();
+                onClose();
+              }}
               aria-label="Bağla"
               className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-canvas text-ink-2 hover:bg-line hover:text-ink"
             >
@@ -244,9 +432,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
             <button
               ref={orbRef}
               type="button"
+              disabled={transcribing}
               onClick={() => toggleVoice()}
               aria-label="Səsli dinləmə"
-              className="grid h-32 w-32 place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_18px_42px_-10px_rgba(138,104,238,0.52)] transition-[border-radius,transform] duration-100"
+              className={`grid h-32 w-32 place-items-center rounded-[54%_46%_52%_48%/48%_54%_46%_52%] text-white shadow-[0_18px_42px_-10px_rgba(138,104,238,0.52)] transition-[border-radius,transform,opacity] duration-100 disabled:opacity-60 ${
+                listening ? "ring-8 ring-lilac-deep/20" : ""
+              }`}
               style={{
                 background: "radial-gradient(circle at 32% 28%, #ffd6c2 0%, #8a68ee 42%, #4f8fea 76%, #2f9a63 100%)",
               }}
@@ -254,7 +445,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
               {listening ? <Square size={28} /> : <Mic size={32} />}
             </button>
 
-            <div className="max-h-24 w-full overflow-auto rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-center text-[14px] font-medium text-ink">
+            <div
+              ref={liveRef}
+              className="max-h-24 w-full overflow-auto rounded-2xl border border-line bg-canvas px-3.5 py-2.5 text-center text-[14px] font-medium text-ink"
+            >
               {text.trim() || <span className="font-normal text-ink-3">Dairəyə basıb danışın… sözləriniz burada canlı görünəcək</span>}
             </div>
 
@@ -270,14 +464,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
             <div className="mt-1 flex w-full justify-end gap-2">
               <button
                 type="button"
+                disabled={transcribing}
                 onClick={() => toggleVoice()}
-                className="rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
+                className="rounded-xl border border-line bg-white px-4 py-2 text-[13.5px] font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
               >
-                {listening ? "Dayandır" : "Danış"}
+                {transcribing ? "Çevrilir…" : listening ? "Dayandır" : "Danış"}
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || transcribing}
                 onClick={prepare}
                 className="rounded-xl bg-ink px-4 py-2 text-[13.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
               >
@@ -367,7 +562,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, onCreated }: Pro
                 rows={2}
                 value={subtasksText}
                 onChange={(e) => setSubtasksText(e.target.value)}
-                placeholder="Məs: Rəfləri yoxla&#10;Hesabatı göndər"
+                placeholder={"Məs: Rəfləri yoxla\nHesabatı göndər"}
                 className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-lilac-deep"
               />
             </label>
