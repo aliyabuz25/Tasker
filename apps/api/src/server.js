@@ -1009,10 +1009,13 @@ app.post('/whatsapp/document', async req => {
   await requireAnyOwner(req);
   const ph = normPhone(req.body?.phone);
   const fileName = String(req.body?.fileName || 'report.txt').replace(/[^\w.\-]/g, '_');
-  const content = String(req.body?.content || '');
   const caption = String(req.body?.caption || '');
+  const mimetype = String(req.body?.mimetype || '');
+  const buf = req.body?.data
+    ? Buffer.from(String(req.body.data), 'base64')
+    : Buffer.from(String(req.body?.content || ''), 'utf8');
   if (ph.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
-  const sent = await wa.sendDocument(ph, Buffer.from(content, 'utf8'), fileName, caption);
+  const sent = await wa.sendDocument(ph, buf, fileName, caption, mimetype);
   if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
   return { ok: true, fileName };
 });

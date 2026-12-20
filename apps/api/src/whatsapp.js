@@ -97,14 +97,16 @@ export function createWhatsApp(authDir, log) {
     return true;
   }
 
-  async function sendDocument(rawPhone, buffer, fileName, caption = '') {
+  async function sendDocument(rawPhone, buffer, fileName, caption = '', mimetype = '') {
     if (status !== 'connected' || !sock) return false;
     const jid = toJid(rawPhone);
     if (!jid) return false;
+    const name = String(fileName || 'report.txt');
+    const mime = mimetype || (name.endsWith('.pdf') ? 'application/pdf' : 'text/plain; charset=utf-8');
     await sock.sendMessage(jid, {
       document: buffer,
-      mimetype: 'text/plain; charset=utf-8',
-      fileName: String(fileName || 'report.txt'),
+      mimetype: mime,
+      fileName: name,
       ...(caption ? { caption } : {}),
     });
     return true;
