@@ -647,7 +647,7 @@ export default function App() {
                         autoFocus
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="Valizada Group"
+                        placeholder="Şirkət adı"
                         className="mt-1 w-full border-0 border-b border-line-strong bg-transparent py-2.5 text-[21px] font-medium tracking-[-0.01em] text-ink transition-colors duration-200 focus:border-ink placeholder:text-ink-3/45"
                       />
                     </motion.label>
@@ -663,7 +663,7 @@ export default function App() {
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Ali Valizada"
+                        placeholder="Ad Soyad"
                         className="mt-1 w-full border-0 border-b border-line-strong bg-transparent py-2.5 text-[21px] font-medium tracking-[-0.01em] text-ink transition-colors duration-200 focus:border-ink placeholder:text-ink-3/45"
                       />
                     </motion.label>
