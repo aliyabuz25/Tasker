@@ -425,15 +425,64 @@ app.post('/tasks', async req => tx(req.uid, async c => {
     const par = (await c.query('select project_id from tasks where id=$1', [b.parent_task_id])).rows[0];
     if (!par || par.project_id !== b.project_id) throw fail(400, 'parent task must be in the same project');
   }
-  if (!b.title) throw fail(400, 'title required');
-  const t = (await c.query(`insert into tasks(id,company_id,project_id,parent_task_id,title,description,priority,due_at,created_by)
-     values ($1,$2,$3,$4,$5,$6,coalesce($7,'normal'),$8,$9) returning *`,
-     [uuid(), pr.company_id, b.project_id, b.parent_task_id || null, b.title, b.description || null, b.priority, b.due_at || null, req.uid])).rows[0];
-  for (const u of b.assignees || []) {
+  if (!b.title || !String(b.title).trim()) throw fail(400, 'title required');
+  const title = String(b.title).trim();
+  const assigneeIds = Array.isArray(b.assignees) ? b.assignees : (Array.isArray(b.assignee_ids) ? b.assignee_ids : []);
+  const validAssignees = [];
+  for (const u of [...new Set(assigneeIds)]) {
     await assertUserInCompany(c, pr.company_id, u);
-    await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4)', [uuid(), t.id, u, req.uid]);
+    validAssignees.push(u);
   }
-  return t;
+  const durationMin = cleanDuration(b.duration_min);
+  const status = ['todo', 'in_progress', 'review', 'done'].includes(b.status) ? b.status : 'todo';
+  const priority = ['low', 'normal', 'high', 'urgent'].includes(b.priority) ? b.priority : 'normal';
+  const subtasks = cleanSubtasks(b.subtasks);
+  const repeat = !b.parent_task_id ? cleanRepeat(b.repeat) : null;
+  const alarms = Array.isArray(b.alarms) ? b.alarms.slice(0, 6) : [];
+  const dueDates = (repeat && b.due_at) ? repeatTimes(b.due_at, repeat) : [b.due_at || null];
+  const created = [];
+
+  for (const dueIso of dueDates) {
+    const t = (await c.query(
+      `insert into tasks(id,company_id,project_id,parent_task_id,title,description,status,priority,due_at,duration_min,created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
+      [uuid(), pr.company_id, b.project_id, b.parent_task_id || null, title, b.description || null, status, priority, dueIso, durationMin, req.uid]
+    )).rows[0];
+    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'created',$3)", [t.id, req.uid, { title: t.title, duration_min: durationMin, repeat }]);
+    for (const u of validAssignees) {
+      await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4)', [uuid(), t.id, u, req.uid]);
+    }
+    for (const subTitle of subtasks) {
+      await c.query(
+        `insert into tasks(id,company_id,project_id,parent_task_id,title,status,priority,due_at,created_by)
+         values ($1,$2,$3,$4,$5,'todo','normal',$6,$7)`,
+        [uuid(), pr.company_id, b.project_id, t.id, subTitle, dueIso, req.uid]
+      );
+      await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'subtask_added',$3)", [t.id, req.uid, { title: subTitle }]);
+    }
+    if (dueIso && alarms.length) {
+      const targetUsers = validAssignees.length ? validAssignees : [req.uid];
+      const baseMs = new Date(dueIso).getTime();
+      const cutoffMs = Date.now() - 60e3;
+      for (const al of alarms) {
+        const offsetMin = Number(al?.offset_min);
+        if (!Number.isFinite(offsetMin) || offsetMin < -1440 || offsetMin > 1440) continue;
+        const remindMs = baseMs + offsetMin * 60e3;
+        if (remindMs <= cutoffMs) continue;
+        const remindIso = new Date(remindMs).toISOString();
+        const note = al?.label ? `${t.title} · ${String(al.label).slice(0, 60)}` : t.title;
+        for (const u of targetUsers) {
+          await c.query(
+            'insert into reminders(id,task_id,user_id,created_by,note,remind_at) values ($1,$2,$3,$4,$5,$6)',
+            [uuid(), t.id, u, req.uid, note, remindIso]
+          );
+        }
+      }
+      await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'reminder_set',$3)", [t.id, req.uid, { count: alarms.length }]);
+    }
+    created.push(t);
+  }
+  return created.length > 1 ? { ...created[0], created_count: created.length } : created[0];
 }));
 
 app.get('/tasks', async req => tx(req.uid, async c => {
@@ -465,10 +514,11 @@ app.patch('/tasks/:id', async req => tx(req.uid, async c => {
   const old = (await c.query('select * from tasks where id=$1', [req.params.id])).rows[0];
   const nextStatus = b.status ?? old.status;
   const nextDue = Object.prototype.hasOwnProperty.call(b, 'due_at') ? (b.due_at || null) : old.due_at;
+  const nextDuration = b.duration_min != null ? cleanDuration(b.duration_min) : null;
   const completedAt = nextStatus !== old.status ? (nextStatus === 'done' ? nowIso() : null) : old.completed_at;
   const t = (await c.query(`update tasks set title=coalesce($2,title), description=coalesce($3,description), status=coalesce($4,status),
-       priority=coalesce($5,priority), due_at=$6, updated_at=$7, completed_at=$8 where id=$1 returning *`,
-     [req.params.id, b.title, b.description, b.status, b.priority, nextDue, nowIso(), completedAt])).rows[0];
+       priority=coalesce($5,priority), due_at=$6, updated_at=$7, completed_at=$8, duration_min=coalesce($9,duration_min) where id=$1 returning *`,
+     [req.params.id, b.title, b.description, b.status, b.priority, nextDue, nowIso(), completedAt, nextDuration])).rows[0];
   if (t.status !== old.status) {
     await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [t.id, req.uid, { from: old.status, to: t.status }]);
     if (t.status === 'done' || t.status === 'cancelled') await c.query('delete from reminders where task_id=$1 and sent_at is null', [t.id]);

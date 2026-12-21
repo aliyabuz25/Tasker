@@ -29,7 +29,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
+import { QuickTaskModal } from "@/components/QuickTaskModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
+import { getTaskAlarmPref, playAlarmSound, type AlarmSound } from "@/lib/alarms";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { LanguageFab } from "@/components/ui/LanguageFab";
 import { Modal } from "@/components/ui/Modal";
@@ -119,7 +121,9 @@ export default function App() {
   const [tasks, setTasks] = useState<ApiTask[]>([]);
   const [toastErr, setToastErr] = useState("");
   const [notifPerm, setNotifPerm] = useState<string>("granted");
-  const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end" } | null>(null);
+  const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end"; sound?: AlarmSound; nagging?: boolean } | null>(null);
+  const [defaultProjectId, setDefaultProjectId] = useState("");
+  const [quickCreateStatus, setQuickCreateStatus] = useState<ApiTask["status"] | null>(null);
   const alertedRef = useRef<Set<string>>(new Set());
 
   const [view, setView] = useState<ViewId>("board");
@@ -212,14 +216,17 @@ export default function App() {
   }, []);
 
   const loadAll = useCallback(async (companyId: string) => {
-    const [b, m, t] = await Promise.all([
+    const [b, m, t, pr] = await Promise.all([
       api<ApiBranch[]>("GET", `/companies/${companyId}/branches`),
       api<ApiMember[]>("GET", `/companies/${companyId}/members`),
       api<ApiTask[]>("GET", "/tasks"),
+      api<Array<{ id: string }>>("GET", `/projects?company_id=${companyId}`).catch(() => []),
     ]);
     setBranches(b);
     setMembers(m);
     setTasks(t);
+    if (Array.isArray(pr) && pr[0]?.id) setDefaultProjectId(pr[0].id);
+    else if (t[0]?.project_id) setDefaultProjectId(t[0].project_id);
   }, []);
 
   const boot = useCallback(async () => {
@@ -314,30 +321,9 @@ export default function App() {
     };
   }, [me]);
 
-  // Live Alarm & Nudge Engine (chime + native Notification + Snooze banner)
+  // Live Alarm & Persistent Nagging Engine (custom offsets + synthesized audio + native Notification + Snooze banner)
   useEffect(() => {
     if (!me || !tasks.length) return;
-    const playChime = () => {
-      try {
-        const AC = window.AudioContext || (window as any).webkitAudioContext;
-        if (!AC) return;
-        const ctx = new AC();
-        const now = ctx.currentTime;
-        [587.33, 880].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + i * 0.14);
-          gain.gain.setValueAtTime(0.001, now + i * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.14);
-          osc.stop(now + i * 0.14 + 0.46);
-        });
-      } catch {}
-    };
     const pad = (n: number) => String(n).padStart(2, "0");
     const fmtRange = (iso: string, durMin?: number | null) => {
       const dur = durMin || 30;
@@ -346,33 +332,42 @@ export default function App() {
       const durLabel = dur < 60 ? `${dur} dəq` : dur % 60 ? `${Math.floor(dur / 60)} saat, ${dur % 60} dəq` : `${dur / 60} saat`;
       return `${pad(s.getUTCHours())}:${pad(s.getUTCMinutes())}–${pad(e.getUTCHours())}:${pad(e.getUTCMinutes())} (${durLabel})`;
     };
+    const labelForOffset = (off: number) => {
+      if (off === 9999) return "Müddət bitdi";
+      if (off === 0) return "İndi başlayır";
+      if (off <= -60) return `${Math.round(Math.abs(off) / 60)} saat sonra başlayır`;
+      return `${Math.abs(off)} dəq sonra başlayır`;
+    };
     const checkAlarms = () => {
       const now = Date.now();
       for (const t of tasks) {
         if (!t.due_at || t.status === "done" || t.status === "cancelled") continue;
+        const pref = getTaskAlarmPref(t.id);
         const startMs = new Date(t.due_at).getTime();
         const durMs = (t.duration_min || 30) * 60e3;
         const endMs = startMs + durMs;
         const range = fmtRange(t.due_at, t.duration_min);
-        const triggers: Array<{ phase: "before" | "start" | "end"; at: number; prefix: string }> = [
-          { phase: "before", at: startMs - 5 * 60e3, prefix: "5 dəq sonra başlayır" },
-          { phase: "start", at: startMs, prefix: "İndi başlayır" },
-          { phase: "end", at: endMs, prefix: "Müddət bitdi" },
-        ];
+        const offsets = pref.offsets.length ? pref.offsets : [-5, 0];
+        const triggers = offsets.map((off) => ({
+          phase: (off === 9999 ? "end" : off === 0 ? "start" : "before") as "before" | "start" | "end",
+          at: off === 9999 ? endMs : startMs + off * 60e3,
+          prefix: labelForOffset(off),
+          off,
+        }));
         for (const tr of triggers) {
           const diff = tr.at - now;
-          const key = `${t.id}:${t.due_at}:${tr.phase}`;
+          const key = `${t.id}:${t.due_at}:${tr.off}`;
           if (diff <= 30_000 && diff >= -60_000 && !alertedRef.current.has(key)) {
             alertedRef.current.add(key);
             const subtitle = `${tr.prefix} | ${range}`;
-            setActiveAlarm({ task: t, subtitle, phase: tr.phase });
-            playChime();
+            setActiveAlarm({ task: t, subtitle, phase: tr.phase, sound: pref.sound, nagging: pref.nagging });
+            playAlarmSound(pref.sound);
             if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
               try {
                 new Notification(t.title, {
                   body: subtitle,
                   tag: key,
-                  requireInteraction: tr.phase !== "before",
+                  requireInteraction: tr.phase !== "before" || pref.nagging,
                 });
               } catch {}
             }
@@ -386,6 +381,15 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [me, tasks]);
 
+  // Persistent nagging alarm re-ring (every 90s until dismissed, snoozed, or completed)
+  useEffect(() => {
+    if (!activeAlarm?.nagging) return;
+    const id = window.setInterval(() => {
+      playAlarmSound(activeAlarm.sound || "urgent");
+    }, 90_000);
+    return () => window.clearInterval(id);
+  }, [activeAlarm]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -398,6 +402,9 @@ export default function App() {
         setShortcutsOpen((o) => !o);
       } else if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "v") {
         setVoiceOpen(true);
+      } else if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setQuickCreateStatus("todo");
       } else if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "t") {
         toggleTheme();
       }
@@ -1199,7 +1206,19 @@ export default function App() {
                   const found = tasks.find((x) => x.id === id);
                   if (found) setEditTask(found);
                 }}
-                onAddTask={() => setVoiceOpen(true)}
+                onAddTask={(col) => {
+                  if (col) {
+                    const colMap: Record<ColumnId, ApiTask["status"]> = {
+                      backlog: "todo",
+                      progress: "in_progress",
+                      review: "review",
+                      done: "done",
+                    };
+                    setQuickCreateStatus(colMap[col] || "todo");
+                  } else {
+                    setVoiceOpen(true);
+                  }
+                }}
                 members={members}
                 meId={me.id}
                 plan={{
@@ -1271,7 +1290,7 @@ export default function App() {
                   tasks={filteredTasks}
                   onSelectTask={(t) => setEditTask(t)}
                   onToggleDone={(t) => advanceTask(t, t.status === "done" ? "todo" : "done")}
-                  onAddTask={() => setVoiceOpen(true)}
+                  onAddTask={() => setQuickCreateStatus("todo")}
                   onReplanOverdue={async (overdue) => {
                     const tomorrow = new Date(Date.now() + 864e5);
                     for (const t of overdue) {
@@ -1463,7 +1482,10 @@ export default function App() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-white/55">TIME SENSITIVE</span>
+              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-white/60">
+                {activeAlarm.nagging ? <span className="rounded bg-rose-deep px-1.5 py-0.5 text-[9.5px] text-white">İSRARLI</span> : null}
+                TIME SENSITIVE
+              </span>
               <span className="text-[11px] font-medium text-white/45">indi</span>
             </div>
             <div className="truncate font-display text-[15px] font-bold leading-snug text-white">
@@ -1472,19 +1494,32 @@ export default function App() {
             <div className="mt-0.5 text-[12.5px] leading-snug text-white/80 tabular">
               {activeAlarm.subtitle}
             </div>
-            <div className="mt-2 flex items-center gap-3 text-[11.5px] font-semibold">
-              <button
-                type="button"
-                onClick={async () => {
-                  const snoozed = new Date(Date.now() + 10 * 60e3).toISOString();
-                  await api("PATCH", `/tasks/${activeAlarm.task.id}`, { due_at: snoozed }).catch(() => {});
-                  setActiveAlarm(null);
-                  if (co) await loadAll(co.id);
-                }}
-                className="text-white/75 hover:text-white"
-              >
-                +10 dəq təxirə sal
-              </button>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              {[
+                [5, "+5 dəq"],
+                [15, "+15 dəq"],
+                [60, "+1 saat"],
+              ].map(([mins, lbl]) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={async () => {
+                    const t = activeAlarm.task;
+                    const snoozed = new Date(Date.now() + Number(mins) * 60e3).toISOString();
+                    await api("PATCH", `/tasks/${t.id}`, { due_at: snoozed }).catch(() => {});
+                    await api("POST", "/reminders", {
+                      task_id: t.id,
+                      note: `${t.title} · Təxirə salındı (${lbl})`,
+                      remind_at: snoozed,
+                    }).catch(() => {});
+                    setActiveAlarm(null);
+                    if (co) await loadAll(co.id);
+                  }}
+                  className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-white/85 transition hover:bg-white/20 hover:text-white"
+                >
+                  {lbl}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={async () => {
@@ -1714,6 +1749,18 @@ export default function App() {
         </form>
       </Modal>
       {/* Quick Add Member / Branch Modal */}
+      <QuickTaskModal
+        open={Boolean(quickCreateStatus)}
+        defaultStatus={quickCreateStatus || "todo"}
+        projectId={defaultProjectId || tasks[0]?.project_id || ""}
+        members={members}
+        meId={me.id}
+        tasks={tasks}
+        onClose={() => setQuickCreateStatus(null)}
+        onCreated={async () => {
+          if (co) await loadAll(co.id);
+        }}
+      />
       <TaskDetailModal
         task={editTask}
         members={members}
@@ -1731,6 +1778,7 @@ export default function App() {
       >
         <div className="flex flex-col gap-2 text-[13.5px]">
           {[
+            ["N", "Yeni tapşırıq və alarm"],
             ["⌘K / Ctrl+K", L.search],
             ["V", L.voiceTitle],
             ["T", `${L.darkMode} / ${L.lightMode}`],

@@ -1,10 +1,18 @@
 "use client";
 
-import { Check, History, Plus, Trash2, X } from "lucide-react";
+import { BellRing, Check, Clock, History, Plus, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
+import {
+  fromBakuInput,
+  getTaskAlarmPref,
+  playAlarmSound,
+  saveTaskAlarmPref,
+  toBakuInput,
+  type AlarmSound,
+} from "@/lib/alarms";
 
 type Props = {
   task: ApiTask | null;
@@ -29,18 +37,16 @@ const EVENT_LABEL: Record<string, string> = {
   reminder_set: "Xatırlatma quruldu",
 };
 
-const toBakuInput = (iso?: string | null) => {
-  if (!iso) return "";
-  const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
-  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
-};
-
 export function TaskDetailModal({ task, members, canManageAssignees, onClose, onChanged }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ApiTask["status"]>("todo");
   const [priority, setPriority] = useState<ApiTask["priority"]>("normal");
   const [due, setDue] = useState("");
+  const [durationMin, setDurationMin] = useState<number>(30);
+  const [alarmSound, setAlarmSound] = useState<AlarmSound>("nudge");
+  const [nagging, setNagging] = useState(false);
+  const [alarmMsg, setAlarmMsg] = useState("");
   const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSub, setNewSub] = useState("");
@@ -74,6 +80,11 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     setStatus(task.status);
     setPriority(task.priority);
     setDue(toBakuInput(task.due_at));
+    setDurationMin(task.duration_min || 30);
+    const pref = getTaskAlarmPref(task.id);
+    setAlarmSound(pref.sound);
+    setNagging(pref.nagging);
+    setAlarmMsg("");
     setAssignedIds(new Set(task.assignees.map((a) => a.user_id)));
     setSubtasks([]);
     setEvents([]);
@@ -98,7 +109,10 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
         status,
         priority,
         due_at: due ? new Date(due + ":00+04:00").toISOString() : null,
+        duration_min: durationMin,
       });
+      const prevPref = getTaskAlarmPref(task.id);
+      saveTaskAlarmPref(task.id, { ...prevPref, sound: alarmSound, nagging });
       await onChanged();
       onClose();
     } catch (e: any) {
@@ -189,6 +203,33 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     }
   }
 
+  async function addQuickReminder(offsetMin: number, label: string) {
+    if (!task) return;
+    const dueIso = fromBakuInput(due) || task.due_at;
+    if (!dueIso) {
+      setErr("Əvvəlcə son tarix seçin.");
+      return;
+    }
+    const remindMs = new Date(dueIso).getTime() + offsetMin * 60e3;
+    if (remindMs <= Date.now() - 30e3) {
+      setErr("Seçilən alarm vaxtı artıq keçib.");
+      return;
+    }
+    setErr("");
+    try {
+      await api("POST", "/reminders", {
+        task_id: task.id,
+        note: `${title.trim() || task.title} · ${label}`,
+        remind_at: new Date(remindMs).toISOString(),
+      });
+      setAlarmMsg(`Alarm əlavə olundu: ${label}`);
+      window.setTimeout(() => setAlarmMsg(""), 3000);
+      loadDetail(task.id);
+    } catch (e: any) {
+      setErr(e?.message || "Alarm əlavə edilmədi");
+    }
+  }
+
   const subDone = subtasks.filter((s) => s.status === "done").length;
 
   return (
@@ -267,6 +308,81 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
               <button type="button" onClick={() => setQuickDue(1, 10)} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink">Sabah 10:00</button>
               <button type="button" onClick={() => setQuickDue(1, 15)} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 hover:text-ink">Sabah 15:00</button>
             </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <Clock size={12} className="text-ink-3" />
+              {[
+                [15, "15d"],
+                [30, "30d"],
+                [45, "45d"],
+                [60, "1s"],
+                [90, "1.5s"],
+                [120, "2s"],
+              ].map(([m, lbl]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDurationMin(Number(m))}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    durationMin === Number(m) ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-2xl border border-line bg-canvas/55 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-3">
+                <BellRing size={12} /> Alarm və səs
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !nagging;
+                  setNagging(next);
+                  saveTaskAlarmPref(task.id, { ...getTaskAlarmPref(task.id), sound: alarmSound, nagging: next });
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                  nagging ? "border-rose-deep bg-rose-deep text-white" : "border-line bg-white text-ink-2 hover:text-ink"
+                }`}
+              >
+                İsrarlı: {nagging ? "Açıq" : "Bağlı"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Volume2 size={12} className="text-ink-3" />
+              {(
+                [
+                  ["nudge", "Yumşaq"],
+                  ["chime", "Zəng"],
+                  ["urgent", "Təcili"],
+                  ["silent", "Səssiz"],
+                ] as Array<[AlarmSound, string]>
+              ).map(([sVal, sLbl]) => (
+                <button
+                  key={sVal}
+                  type="button"
+                  onClick={() => {
+                    setAlarmSound(sVal);
+                    saveTaskAlarmPref(task.id, { ...getTaskAlarmPref(task.id), sound: sVal, nagging });
+                    playAlarmSound(sVal);
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    alarmSound === sVal ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink"
+                  }`}
+                >
+                  {sLbl}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button type="button" onClick={() => addQuickReminder(-5, "5 dəq sonra başlayır")} className="rounded-full border border-lilac-deep/40 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-lilac-ink hover:bg-lilac/30">+ 5 dəq əvvəl</button>
+              <button type="button" onClick={() => addQuickReminder(-15, "15 dəq sonra başlayır")} className="rounded-full border border-lilac-deep/40 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-lilac-ink hover:bg-lilac/30">+ 15 dəq əvvəl</button>
+              <button type="button" onClick={() => addQuickReminder(0, "İndi başlayır")} className="rounded-full border border-lilac-deep/40 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-lilac-ink hover:bg-lilac/30">+ Vaxtında</button>
+            </div>
+            {alarmMsg && <div className="text-[11.5px] font-semibold text-mint-ink">{alarmMsg}</div>}
           </div>
 
           <div>
