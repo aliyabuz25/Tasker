@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, BellRing, Calendar, Clock, Plus, Repeat, Sparkles, Volume2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, BellRing, Calendar, Clock, Mic, Plus, Repeat, Sparkles, Square, Volume2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
+import { buildSpeechGrammar, cleanSpokenTranscript, pickBestAlternative } from "@/lib/voice";
 import {
   findScheduleConflict,
   formatTimeRangeBaku,
@@ -80,9 +81,16 @@ export function QuickTaskModal({
   const [subDraft, setSubDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [dictating, setDictating] = useState(false);
+  const recRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      try { recRef.current?.abort?.(); } catch {}
+      recRef.current = null;
+      setDictating(false);
+      return;
+    }
     setRawInput("");
     setDescription("");
     setDueInput("");
@@ -226,6 +234,61 @@ export function QuickTaskModal({
     }
   }
 
+  function toggleDictation() {
+    if (dictating) {
+      try { recRef.current?.stop?.(); } catch {}
+      recRef.current = null;
+      setDictating(false);
+      return;
+    }
+    const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+    if (!SR) {
+      setErr("Bu brauzerdə canlı səs tanıma dəstəklənmir.");
+      return;
+    }
+    setErr("");
+    const base = rawInput.trim();
+    const startWith = (bcp: string) => {
+      const rec = new SR();
+      rec.lang = bcp;
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 5;
+      buildSpeechGrammar(rec, members);
+      let finalChunk = "";
+      let interimChunk = "";
+      rec.onresult = (e: any) => {
+        finalChunk = "";
+        interimChunk = "";
+        for (let i = 0; i < e.results.length; i++) {
+          const r = e.results[i];
+          const txt = cleanSpokenTranscript(pickBestAlternative(r, members), members);
+          if (!txt) continue;
+          if (r.isFinal) finalChunk += (finalChunk ? " " : "") + txt;
+          else interimChunk += (interimChunk ? " " : "") + txt;
+        }
+        setRawInput([base, finalChunk, interimChunk].filter(Boolean).join(" "));
+      };
+      rec.onerror = (e: any) => {
+        if (e.error === "language-not-supported" && bcp === "az-AZ") {
+          return startWith("tr-TR");
+        }
+        recRef.current = null;
+        setDictating(false);
+      };
+      rec.onend = () => {
+        const tail = cleanSpokenTranscript([finalChunk, interimChunk].filter(Boolean).join(" "), members);
+        if (tail) setRawInput([base, tail].filter(Boolean).join(" "));
+        recRef.current = null;
+        setDictating(false);
+      };
+      recRef.current = rec;
+      setDictating(true);
+      try { rec.start(); } catch { setDictating(false); }
+    };
+    startWith("az-AZ");
+  }
+
   return (
     <Modal
       open={open}
@@ -235,15 +298,28 @@ export function QuickTaskModal({
       maxWidthClass="max-w-[540px]"
     >
       <form onSubmit={submit} className="flex flex-col gap-3.5">
-        {/* Instant 0ms NLP Capture */}
+        {/* Instant 0ms NLP Capture with Live Dictation */}
         <div>
-          <input
-            autoFocus
-            value={rawInput}
-            onChange={(e) => setRawInput(e.target.value)}
-            placeholder="Məs: Sabah 14:30 45 dəq @Rəşad !təcili depo sayımı"
-            className="w-full rounded-2xl border border-line-strong bg-white px-4 py-3 text-[15px] font-semibold text-ink outline-none transition focus:border-lilac-deep"
-          />
+          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-white px-3.5 py-2 focus-within:border-lilac-deep">
+            <input
+              autoFocus
+              value={rawInput}
+              onChange={(e) => setRawInput(e.target.value)}
+              placeholder={dictating ? "Dinləyirəm…" : "Məs: Sabah 14:30 45 dəq @Rəşad !təcili depo sayımı"}
+              className="min-w-0 flex-1 bg-transparent py-1 text-[15px] font-semibold text-ink outline-none placeholder:text-ink-3"
+            />
+            <button
+              type="button"
+              onClick={toggleDictation}
+              aria-label="Səslə yaz"
+              title="Səslə diktə et"
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition active:scale-95 ${
+                dictating ? "bg-rose-deep text-white" : "bg-canvas text-ink-2 hover:text-ink"
+              }`}
+            >
+              {dictating ? <Square size={14} fill="currentColor" /> : <Mic size={17} />}
+            </button>
+          </div>
           {parsed.chips.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-lilac-deep">

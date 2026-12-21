@@ -5,12 +5,15 @@ import { io } from "socket.io-client";
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   BellRing,
   CalendarRange,
   Check,
   Download,
+  Inbox,
   KanbanSquare,
   Keyboard,
+  LayoutGrid,
   LogOut,
   Pause,
   Play,
@@ -39,6 +42,10 @@ import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ProgressRing } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
+import { AlarmsHub } from "@/components/views/AlarmsHub";
+import { AnalyticsView } from "@/components/views/AnalyticsView";
+import { EisenhowerMatrix } from "@/components/views/EisenhowerMatrix";
+import { SmartInbox } from "@/components/views/SmartInbox";
 import { StructuredTimeline } from "@/components/views/StructuredTimeline";
 import type { BoardFilter, ColumnId, PersonId, Task as KanboTask } from "@/lib/data";
 import { LANGUAGES, getSavedLang, saveLang, tMemory, type LangCode } from "@/lib/memory";
@@ -53,7 +60,7 @@ import {
   type ApiUser,
 } from "@/lib/api";
 
-type ViewId = "board" | "day" | "team" | "ai";
+type ViewId = "board" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "team" | "ai";
 
 const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
 const fmtDate = (iso: string | null) => {
@@ -124,6 +131,7 @@ export default function App() {
   const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end"; sound?: AlarmSound; nagging?: boolean } | null>(null);
   const [defaultProjectId, setDefaultProjectId] = useState("");
   const [quickCreateStatus, setQuickCreateStatus] = useState<ApiTask["status"] | null>(null);
+  const [remindersCount, setRemindersCount] = useState(0);
   const alertedRef = useRef<Set<string>>(new Set());
 
   const [view, setView] = useState<ViewId>("board");
@@ -216,15 +224,17 @@ export default function App() {
   }, []);
 
   const loadAll = useCallback(async (companyId: string) => {
-    const [b, m, t, pr] = await Promise.all([
+    const [b, m, t, pr, rems] = await Promise.all([
       api<ApiBranch[]>("GET", `/companies/${companyId}/branches`),
       api<ApiMember[]>("GET", `/companies/${companyId}/members`),
       api<ApiTask[]>("GET", "/tasks"),
       api<Array<{ id: string }>>("GET", `/projects?company_id=${companyId}`).catch(() => []),
+      api<any[]>("GET", "/reminders").catch(() => []),
     ]);
     setBranches(b);
     setMembers(m);
     setTasks(t);
+    setRemindersCount(Array.isArray(rems) ? rems.length : 0);
     if (Array.isArray(pr) && pr[0]?.id) setDefaultProjectId(pr[0].id);
     else if (t[0]?.project_id) setDefaultProjectId(t[0].project_id);
   }, []);
@@ -883,9 +893,15 @@ export default function App() {
   const focusMm = String(Math.floor(focusSec / 60)).padStart(2, "0");
   const focusSs = String(focusSec % 60).padStart(2, "0");
 
+  const inboxCount = filteredTasks.filter((t) => t.status !== "done" && (!t.due_at || new Date(t.due_at) < new Date())).length;
+
   const NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
     { id: "board", label: L.board, icon: <KanbanSquare size={16} />, count: openCount },
+    { id: "inbox", label: L.inbox, icon: <Inbox size={16} />, count: inboxCount || undefined },
     { id: "day", label: L.day, icon: <CalendarRange size={16} /> },
+    { id: "alarms", label: L.alarms, icon: <BellRing size={16} />, count: remindersCount || undefined },
+    { id: "matrix", label: L.matrix, icon: <LayoutGrid size={16} /> },
+    { id: "analytics", label: L.analytics, icon: <BarChart3 size={16} /> },
     { id: "team", label: L.team, icon: <Users size={16} />, count: members.length },
     { id: "ai", label: L.ai, icon: <Settings size={16} />, ownerOnly: true },
   ];
@@ -934,6 +950,16 @@ export default function App() {
             <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
           )}
         </label>
+
+        <button
+          type="button"
+          onClick={() => setQuickCreateStatus("todo")}
+          className="mt-2.5 flex h-9 items-center gap-2 rounded-xl bg-ink px-3 text-[13px] font-semibold text-white transition hover:opacity-90 active:scale-[0.98]"
+        >
+          <Plus size={15} strokeWidth={2.5} />
+          <span className="truncate">{L.newTask}</span>
+          <kbd className="ml-auto rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-white/85">N</kbd>
+        </button>
 
         <nav className="mt-3 flex flex-col gap-0.5">
           {NAV.filter((n) => !n.ownerOnly || co.role === "owner").map((n) => (
@@ -1117,6 +1143,28 @@ export default function App() {
               </label>
             )}
 
+            {/* Mobile quick view switcher pills */}
+            <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto md:hidden">
+              {(["inbox", "matrix", "analytics", "ai"] as ViewId[]).map((vid) => {
+                const n = NAV.find((x) => x.id === vid);
+                if (!n || (n.ownerOnly && co.role !== "owner")) return null;
+                const active = view === vid;
+                return (
+                  <button
+                    key={vid}
+                    type="button"
+                    onClick={() => switchView(vid)}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                      active ? "bg-ink text-white" : "bg-ink/[0.06] text-ink-2"
+                    }`}
+                  >
+                    {n.icon}
+                    <span>{n.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Mobile compact KPI + branch chips */}
             <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto md:hidden">
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink/[0.06] px-2.5 py-1 text-[11.5px] font-semibold text-ink-2 tabular">
@@ -1228,6 +1276,58 @@ export default function App() {
                   onDone: () => { setPlanRun(false); if (co) loadAll(co.id); },
                   onReplay: () => { setPlanKey((k) => k + 1); setPlanRun(true); },
                 }}
+              />
+            )}
+
+            {view === "inbox" && (
+              <SmartInbox
+                tasks={filteredTasks}
+                members={members}
+                meId={me.id}
+                projectId={defaultProjectId || tasks[0]?.project_id || ""}
+                onSelectTask={(t) => setEditTask(t)}
+                onRefresh={async () => {
+                  if (co) await loadAll(co.id);
+                }}
+              />
+            )}
+
+            {view === "alarms" && (
+              <AlarmsHub
+                tasks={filteredTasks}
+                onSelectTask={(t) => setEditTask(t)}
+                onRefresh={async () => {
+                  if (co) await loadAll(co.id);
+                }}
+              />
+            )}
+
+            {view === "matrix" && (
+              <EisenhowerMatrix
+                tasks={filteredTasks}
+                onSelectTask={(t) => setEditTask(t)}
+                onToggleDone={(t) => advanceTask(t, t.status === "done" ? "todo" : "done")}
+                onUpdateTask={async (id, patch) => {
+                  try {
+                    await api("PATCH", `/tasks/${id}`, patch);
+                    if (co) await loadAll(co.id);
+                  } catch (err) {
+                    showErr(err);
+                  }
+                }}
+              />
+            )}
+
+            {view === "analytics" && (
+              <AnalyticsView
+                tasks={filteredTasks}
+                members={members}
+                branches={branches}
+                focusSec={focusSec}
+                focusRun={focusRun}
+                onToggleFocus={() => setFocusRun((r) => !r)}
+                onResetFocus={() => { setFocusRun(false); setFocusSec(25 * 60); }}
+                onExportCsv={exportCsv}
               />
             )}
 
@@ -1597,7 +1697,7 @@ export default function App() {
           >
             <Sparkles size={21} />
           </button>
-          {(["team", "ai"] as ViewId[]).map((vid) => {
+          {(["alarms", "team"] as ViewId[]).map((vid) => {
             const n = NAV.find((x) => x.id === vid)!;
             if (n.ownerOnly && co.role !== "owner") {
               return <span key={vid} />;

@@ -17,9 +17,14 @@ export const LANGUAGES: LangMeta[] = [
 
 export type Dict = {
   board: string;
+  inbox: string;
   day: string;
+  alarms: string;
+  matrix: string;
+  analytics: string;
   team: string;
   ai: string;
+  newTask: string;
   branches: string;
   allBranches: string;
   search: string;
@@ -88,7 +93,7 @@ export type Dict = {
 
 export const MEMORY_DICT: Record<LangCode, Dict> = {
   az: {
-    board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
+    board: "Lövhə", inbox: "Gələnlər", day: "Gün planı", alarms: "Alarmlar", matrix: "Matris", analytics: "Analitika", team: "Komanda", ai: "Ayarlar", newTask: "Yeni tapşırıq",
     branches: "Komandalar", allBranches: "Bütün komandalar", search: "Tapşırıq axtar…",
     done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
     editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
@@ -111,11 +116,11 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
     },
   },
   tr: {
-    board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
-    branches: "Şubeler", allBranches: "Tüm şubeler", search: "Görev ara…",
+    board: "Pano", inbox: "Gelen Kutusu", day: "Gün Planı", alarms: "Alarmlar", matrix: "Matris", analytics: "Analitik", team: "Ekip", ai: "Ayarlar", newTask: "Yeni görev",
+    branches: "Takımlar", allBranches: "Tüm takımlar", search: "Görev ara…",
     done: "Tamamlandı", late: "Geciken", all: "Tümü", mine: "Benim", urgent: "Acil",
     editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
-    addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
+    addMember: "Üye ekle", addBranch: "Takım ekle", openTasks: "Açık görev",
     avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Kapat", save: "Kaydet", logout: "Çıkış",
     darkMode: "Koyu mod", lightMode: "Açık mod",
     exportCsv: "CSV dışa aktar", focusTimer: "Odak sayacı", start: "Başlat", pause: "Duraklat", reset: "Sıfırla",
@@ -134,11 +139,11 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
     },
   },
   en: {
-    board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
-    branches: "Branches", allBranches: "All branches", search: "Search tasks…",
+    board: "Board", inbox: "Inbox", day: "Day Plan", alarms: "Alarms", matrix: "Matrix", analytics: "Analytics", team: "Team", ai: "Settings", newTask: "New task",
+    branches: "Teams", allBranches: "All teams", search: "Search tasks…",
     done: "Completed", late: "Overdue", all: "All", mine: "Mine", urgent: "Urgent",
     editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
-    addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
+    addMember: "Add member", addBranch: "Add team", openTasks: "Open tasks",
     avatarPack: "Choose avatar", fullName: "Full name", language: "Language", close: "Close", save: "Save", logout: "Sign out",
     darkMode: "Dark mode", lightMode: "Light mode",
     exportCsv: "Export CSV", focusTimer: "Focus timer", start: "Start", pause: "Pause", reset: "Reset",
@@ -157,11 +162,11 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
     },
   },
   ru: {
-    board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
-    branches: "Филиалы", allBranches: "Все филиалы", search: "Поиск задач…",
+    board: "Доска", inbox: "Входящие", day: "План дня", alarms: "Будильники", matrix: "Матрица", analytics: "Аналитика", team: "Команда", ai: "Настройки", newTask: "Новая задача",
+    branches: "Команды", allBranches: "Все команды", search: "Поиск задач…",
     done: "Готово", late: "Просрочено", all: "Все", mine: "Мои", urgent: "Срочно",
     editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
-    addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
+    addMember: "Добавить участника", addBranch: "Добавить команду", openTasks: "Открытые задачи",
     avatarPack: "Выберите аватар", fullName: "Имя и фамилия", language: "Язык", close: "Закрыть", save: "Сохранить", logout: "Выход",
     darkMode: "Тёмная тема", lightMode: "Светлая тема",
     exportCsv: "Экспорт CSV", focusTimer: "Таймер фокуса", start: "Старт", pause: "Пауза", reset: "Сброс",
@@ -180,7 +185,7 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
     },
   },
   de: {
-    board: "Board", day: "Tagesplan", team: "Team", ai: "Einstellungen",
+    board: "Board", inbox: "Eingang", day: "Tagesplan", alarms: "Alarme", matrix: "Matrix", analytics: "Analytik", team: "Team", ai: "Einstellungen", newTask: "Neue Aufgabe",
     branches: "Teams", allBranches: "Alle Teams", search: "Aufgaben suchen…",
     done: "Erledigt", late: "Überfällig", all: "Alle", mine: "Meine", urgent: "Dringend",
     editProfile: "Profil bearbeiten", voiceReady: "Bereit für Spracherinnerungen", voiceTitle: "Sprachassistent",
@@ -203,11 +208,11 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
     },
   },
   fr: {
-    board: "Tableau", day: "Plan du jour", team: "Équipe", ai: "Paramètres",
-    branches: "Agences", allBranches: "Toutes les agences", search: "Rechercher…",
+    board: "Tableau", inbox: "Boîte", day: "Plan du jour", alarms: "Alarmes", matrix: "Matrice", analytics: "Analytique", team: "Équipe", ai: "Paramètres", newTask: "Nouvelle tâche",
+    branches: "Équipes", allBranches: "Toutes les équipes", search: "Rechercher…",
     done: "Terminé", late: "En retard", all: "Tous", mine: "Les miens", urgent: "Urgent",
     editProfile: "Modifier le profil", voiceReady: "Prêt pour les rappels vocaux", voiceTitle: "Assistant vocal",
-    addMember: "Ajouter un membre", addBranch: "Ajouter une agence", openTasks: "Tâches ouvertes",
+    addMember: "Ajouter un membre", addBranch: "Ajouter une équipe", openTasks: "Tâches ouvertes",
     avatarPack: "Choisir un avatar", fullName: "Nom complet", language: "Langue", close: "Fermer", save: "Enregistrer", logout: "Déconnexion",
     darkMode: "Mode sombre", lightMode: "Mode clair",
     exportCsv: "Exporter CSV", focusTimer: "Minuteur focus", start: "Démarrer", pause: "Pause", reset: "Réinitialiser",
