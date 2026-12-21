@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { QuickTaskModal } from "@/components/QuickTaskModal";
@@ -146,6 +147,7 @@ export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [lang, setLang] = useState<LangCode>("az");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [focusSec, setFocusSec] = useState(25 * 60);
   const [focusRun, setFocusRun] = useState(false);
 
@@ -406,7 +408,7 @@ export default function App() {
       const typing = tag === "INPUT" || tag === "TEXTAREA";
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
+        setCmdOpen((o) => !o);
       } else if (!typing && !e.metaKey && !e.ctrlKey && e.key === "?") {
         e.preventDefault();
         setShortcutsOpen((o) => !o);
@@ -947,7 +949,14 @@ export default function App() {
               <X size={13} />
             </button>
           ) : (
-            <kbd className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">⌘K</kbd>
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Əmr paneli"
+              className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3 transition hover:bg-ink/[0.12] hover:text-ink"
+            >
+              ⌘K
+            </button>
           )}
         </label>
 
@@ -1864,11 +1873,27 @@ export default function App() {
       <TaskDetailModal
         task={editTask}
         members={members}
+        meId={me.id}
         canManageAssignees={co.role !== "employee"}
         onClose={() => setEditTask(null)}
         onChanged={async () => {
           if (co) await loadAll(co.id);
         }}
+      />
+      <CommandPaletteModal
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        tasks={tasks}
+        isOwner={co.role === "owner"}
+        theme={theme}
+        focusRun={focusRun}
+        onNavigate={switchView}
+        onSelectTask={(t) => setEditTask(t)}
+        onNewTask={() => setQuickCreateStatus("todo")}
+        onOpenVoice={() => setVoiceOpen(true)}
+        onToggleFocus={() => setFocusRun((r) => !r)}
+        onToggleTheme={toggleTheme}
+        onExportCsv={exportCsv}
       />
       <Modal
         open={shortcutsOpen}
@@ -1879,7 +1904,7 @@ export default function App() {
         <div className="flex flex-col gap-2 text-[13.5px]">
           {[
             ["N", "Yeni tapşırıq və alarm"],
-            ["⌘K / Ctrl+K", L.search],
+            ["⌘K / Ctrl+K", "Əmr paneli (Command Palette)"],
             ["V", L.voiceTitle],
             ["T", `${L.darkMode} / ${L.lightMode}`],
             ["?", L.shortcuts],

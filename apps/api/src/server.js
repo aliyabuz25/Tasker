@@ -562,6 +562,18 @@ app.get('/tasks/:id/events', async req => tx(req.uid, async c => {
   return (await c.query(`select e.id, e.type, e.data, e.created_at, p.full_name as actor from task_events e left join profiles p on p.id=e.actor_id where e.task_id=$1 order by e.id`, [req.params.id])).rows;
 }));
 
+app.post('/tasks/:id/comments', async req => tx(req.uid, async c => {
+  await taskCompany(c, req.uid, req.params.id);
+  const body = String(req.body?.body || '').trim().slice(0, 1000);
+  if (!body) throw fail(400, 'comment body required');
+  const row = (await c.query(
+    "insert into task_events(task_id,actor_id,type,data) values ($1,$2,'comment',$3) returning id, type, data, created_at",
+    [req.params.id, req.uid, { text: body }],
+  )).rows[0];
+  const prof = (await c.query('select full_name from profiles where id=$1', [req.uid])).rows[0];
+  return { ...row, actor: prof?.full_name || null };
+}));
+
 app.post('/reminders', async req => tx(req.uid, async c => {
   const b = req.body || {};
   const co = b.task_id ? await taskCompany(c, req.uid, b.task_id) : await myCompany(c, req.uid);
@@ -573,6 +585,12 @@ app.post('/reminders', async req => tx(req.uid, async c => {
 }));
 app.get('/reminders', async req => tx(req.uid, async c =>
   (await c.query('select * from reminders where user_id=$1 and sent_at is null order by remind_at', [req.uid])).rows));
+
+app.delete('/reminders/:id', async req => tx(req.uid, async c => {
+  const r = await c.query('delete from reminders where id=$1 and user_id=$2', [req.params.id, req.uid]);
+  if (!r.rowCount) throw fail(404, 'reminder not found');
+  return { ok: true };
+}));
 
 const myCompany = async (c, uid) => {
   const co = (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [uid])).rows[0];

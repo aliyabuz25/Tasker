@@ -10,8 +10,9 @@ import {
   Mic,
   Plus,
   RotateCcw,
+  X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ApiTask } from "@/lib/api";
 
 type Props = {
@@ -44,6 +45,27 @@ const fmtDur = (min?: number | null) => {
 const DAY_NAMES = ["B", "B.e", "Ç.a", "Ç", "C.a", "C", "Ş"];
 const MONTH_NAMES = ["Yan", "Fev", "Mar", "Apr", "May", "İyn", "İyl", "Avq", "Sen", "Okt", "Noy", "Dek"];
 
+type HabitItem = { id: string; title: string; dates: string[] };
+const HABITS_KEY = "tasker_habits_v1";
+const QUICK_HABITS = ["Səhər planı (10 dəq)", "Su içmək", "Günün yekunu"];
+
+function shiftDayKey(key: string, deltaDays: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+}
+
+function calcStreak(dates: string[], refKey: string): number {
+  const set = new Set(dates);
+  let cursor = set.has(refKey) ? refKey : shiftDayKey(refKey, -1);
+  let streak = 0;
+  while (set.has(cursor)) {
+    streak += 1;
+    cursor = shiftDayKey(cursor, -1);
+  }
+  return streak;
+}
+
 export function StructuredTimeline({
   tasks,
   onSelectTask,
@@ -53,6 +75,53 @@ export function StructuredTimeline({
   voiceLabel,
 }: Props) {
   const [selectedKey, setSelectedKey] = useState(() => dayKey(new Date()));
+  const [habits, setHabits] = useState<HabitItem[]>([]);
+  const [newHabit, setNewHabit] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HABITS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setHabits(parsed);
+      }
+    } catch {}
+  }, []);
+
+  const persistHabits = (next: HabitItem[]) => {
+    setHabits(next);
+    try {
+      localStorage.setItem(HABITS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const addHabit = (title: string) => {
+    const clean = title.trim();
+    if (!clean) return;
+    if (habits.some((h) => h.title.toLowerCase() === clean.toLowerCase())) {
+      setNewHabit("");
+      return;
+    }
+    persistHabits([
+      ...habits,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: clean, dates: [] },
+    ]);
+    setNewHabit("");
+  };
+
+  const toggleHabit = (id: string) => {
+    persistHabits(
+      habits.map((h) => {
+        if (h.id !== id) return h;
+        const has = h.dates.includes(selectedKey);
+        return { ...h, dates: has ? h.dates.filter((d) => d !== selectedKey) : [...h.dates, selectedKey] };
+      }),
+    );
+  };
+
+  const removeHabit = (id: string) => {
+    persistHabits(habits.filter((h) => h.id !== id));
+  };
 
   // Build 7-day rolling strip centered around today (-2 .. +4 days)
   const weekDays = useMemo(() => {
@@ -169,6 +238,107 @@ export function StructuredTimeline({
             );
           })}
         </div>
+      </div>
+
+      {/* Daily Habits & Streaks Strip */}
+      <div className="rounded-[24px] border border-line bg-white/75 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-peach/45 text-peach-ink">
+              <Flame size={15} />
+            </span>
+            <div>
+              <h3 className="font-display text-[14.5px] font-bold text-ink">Gündəlik Vərdişlər</h3>
+              <p className="text-[11.5px] text-ink-3">Ardıcıl gün seriyası · {activeDay.num} {activeDay.month}</p>
+            </div>
+          </div>
+          {habits.length > 0 && (
+            <span className="rounded-full bg-mint/45 px-2.5 py-0.5 text-[11px] font-bold text-mint-ink tabular">
+              {habits.filter((h) => h.dates.includes(selectedKey)).length}/{habits.length}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {habits.map((h) => {
+            const done = h.dates.includes(selectedKey);
+            const streak = calcStreak(h.dates, selectedKey);
+            return (
+              <div
+                key={h.id}
+                className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1.5 pr-2 text-[12.5px] transition ${
+                  done
+                    ? "border-mint-deep/40 bg-mint/35 text-mint-ink"
+                    : "border-line bg-white text-ink hover:bg-canvas"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleHabit(h.id)}
+                  className="inline-flex items-center gap-2"
+                >
+                  <span
+                    className={`grid h-5 w-5 place-items-center rounded-full border transition ${
+                      done ? "border-mint-deep bg-mint-deep text-white" : "border-line-strong bg-white"
+                    }`}
+                  >
+                    {done && <Check size={11} strokeWidth={3} />}
+                  </span>
+                  <span className={done ? "font-semibold" : "font-medium"}>{h.title}</span>
+                  {streak > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-peach/45 px-1.5 py-0.5 text-[10.5px] font-bold text-peach-ink tabular">
+                      <Flame size={10} /> {streak} gün
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeHabit(h.id)}
+                  aria-label="Vərdişi sil"
+                  className="grid h-4 w-4 place-items-center rounded-full text-ink-3 hover:bg-rose/35 hover:text-rose-ink"
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            );
+          })}
+          {habits.length === 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {QUICK_HABITS.map((lbl) => (
+                <button
+                  key={lbl}
+                  type="button"
+                  onClick={() => addHabit(lbl)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong bg-canvas/50 px-2.5 py-1 text-[11.5px] font-medium text-ink-2 transition hover:border-ink/40 hover:bg-white hover:text-ink"
+                >
+                  <Plus size={11} /> {lbl}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addHabit(newHabit);
+          }}
+          className="mt-3 flex gap-2"
+        >
+          <input
+            value={newHabit}
+            onChange={(e) => setNewHabit(e.target.value)}
+            placeholder="Yeni gündəlik vərdiş…"
+            className="min-w-0 flex-1 rounded-xl border border-line bg-canvas/55 px-3 py-1.5 text-[12.5px] text-ink outline-none focus:border-lilac-deep focus:bg-white"
+          />
+          <button
+            type="submit"
+            disabled={!newHabit.trim()}
+            className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-ink transition hover:bg-canvas disabled:opacity-45"
+          >
+            <Plus size={13} /> Vərdiş
+          </button>
+        </form>
       </div>
 
       {/* Continuous Vertical Structured Timeline */}

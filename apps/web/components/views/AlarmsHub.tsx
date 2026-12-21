@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Clock, Plus, Volume2 } from "lucide-react";
+import { BellRing, Clock, Plus, Trash2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type ApiTask } from "@/lib/api";
 import {
@@ -97,6 +97,16 @@ export function AlarmsHub({ tasks, onRefresh, onSelectTask }: Props) {
       setMsg(ex?.message || "Alarm qurmaq olmadı.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function deleteReminder(id: string) {
+    try {
+      await api("DELETE", `/reminders/${id}`);
+      await loadReminders();
+      await onRefresh();
+    } catch (ex: any) {
+      setMsg(ex?.message || "Alarm silinmədi.");
     }
   }
 
@@ -214,6 +224,15 @@ export function AlarmsHub({ tasks, onRefresh, onSelectTask }: Props) {
                 <span className="rounded-full bg-lilac/40 px-2.5 py-0.5 text-[11px] font-bold text-lilac-ink tabular">
                   {fmtCountdown(r.remind_at)}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => deleteReminder(r.id)}
+                  aria-label="Alarmı sil"
+                  title="Alarmı sil"
+                  className="grid h-8 w-8 place-items-center rounded-xl border border-line bg-white text-ink-3 transition hover:border-rose hover:bg-rose/25 hover:text-rose-ink"
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
             ))}
           </div>

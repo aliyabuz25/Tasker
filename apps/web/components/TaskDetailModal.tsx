@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Check, Clock, History, Plus, Trash2, Volume2, X } from "lucide-react";
+import { ArrowRightLeft, BellRing, Check, Clock, History, MessageSquare, Plus, Send, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
@@ -17,6 +17,7 @@ import {
 type Props = {
   task: ApiTask | null;
   members: ApiMember[];
+  meId?: string;
   canManageAssignees: boolean;
   onClose: () => void;
   onChanged: () => Promise<void> | void;
@@ -35,9 +36,10 @@ const EVENT_LABEL: Record<string, string> = {
   subtask_added: "Alt addım əlavə edildi",
   due_changed: "Vaxt dəyişdi",
   reminder_set: "Xatırlatma quruldu",
+  comment: "Şərh",
 };
 
-export function TaskDetailModal({ task, members, canManageAssignees, onClose, onChanged }: Props) {
+export function TaskDetailModal({ task, members, meId, canManageAssignees, onClose, onChanged }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ApiTask["status"]>("todo");
@@ -51,6 +53,10 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSub, setNewSub] = useState("");
   const [events, setEvents] = useState<TaskEvent[]>([]);
+  const [commentText, setCommentText] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [handoffTo, setHandoffTo] = useState("");
+  const [handoffBusy, setHandoffBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,6 +95,10 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     setSubtasks([]);
     setEvents([]);
     setNewSub("");
+    setCommentText("");
+    setCommentBusy(false);
+    setHandoffTo("");
+    setHandoffBusy(false);
     setShowHistory(false);
     setConfirmDel(false);
     setErr("");
@@ -230,7 +240,53 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
     }
   }
 
+  async function addComment() {
+    if (!task || !commentText.trim() || commentBusy) return;
+    setCommentBusy(true);
+    setErr("");
+    try {
+      await api("POST", `/tasks/${task.id}/comments`, { body: commentText.trim() });
+      setCommentText("");
+      await loadDetail(task.id);
+    } catch (e: any) {
+      setErr(e?.message || "Şərh göndərilmədi");
+    } finally {
+      setCommentBusy(false);
+    }
+  }
+
+  async function handoffTask() {
+    if (!task || !handoffTo || handoffBusy) return;
+    setHandoffBusy(true);
+    setErr("");
+    try {
+      await api("POST", `/tasks/${task.id}/handoff`, { to: handoffTo });
+      setHandoffTo("");
+      await loadDetail(task.id);
+      await onChanged();
+    } catch (e: any) {
+      setErr(e?.message || "Tapşırıq ötürülmədi");
+    } finally {
+      setHandoffBusy(false);
+    }
+  }
+
   const subDone = subtasks.filter((s) => s.status === "done").length;
+  const comments = events.filter((ev) => ev.type === "comment");
+  const otherMembers = members.filter((m) => m.id !== meId && !assignedIds.has(m.id));
+  const canHandoff = Boolean(meId && assignedIds.has(meId) && otherMembers.length > 0);
+  const parseCommentText = (data: any): string => {
+    if (!data) return "";
+    if (typeof data === "string") {
+      try {
+        const parsed = JSON.parse(data);
+        return typeof parsed?.text === "string" ? parsed.text : data;
+      } catch {
+        return data;
+      }
+    }
+    return typeof data?.text === "string" ? data.text : "";
+  };
 
   return (
     <Modal
@@ -405,6 +461,31 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
                 );
               })}
             </div>
+            {canHandoff && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas/55 p-2.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-3">
+                  <ArrowRightLeft size={12} /> Tapşırığı ötür
+                </span>
+                <select
+                  value={handoffTo}
+                  onChange={(e) => setHandoffTo(e.target.value)}
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-ink outline-none focus:border-lilac-deep"
+                >
+                  <option value="">Üzv seçin…</option>
+                  {otherMembers.map((m) => (
+                    <option key={m.id} value={m.id}>{m.full_name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!handoffTo || handoffBusy}
+                  onClick={handoffTask}
+                  className="rounded-lg bg-ink px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-45"
+                >
+                  {handoffBusy ? "Ötürülür…" : "Ötür"}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-line bg-canvas/55 p-3">
@@ -465,6 +546,55 @@ export function TaskDetailModal({ task, members, canManageAssignees, onClose, on
                 className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-3 py-1.5 text-[12.5px] font-semibold text-ink disabled:opacity-45"
               >
                 <Plus size={13} /> Əlavə et
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-canvas/55 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
+                <MessageSquare size={12} /> Şərhlər
+              </span>
+              {comments.length > 0 && (
+                <span className="text-[11.5px] font-semibold text-ink-2 tabular">{comments.length}</span>
+              )}
+            </div>
+            {comments.length > 0 && (
+              <div className="mb-2 flex max-h-36 flex-col gap-1.5 overflow-y-auto">
+                {comments.map((ev) => (
+                  <div key={ev.id} className="rounded-xl bg-white px-3 py-2 text-[12.5px]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-3">
+                      <span className="font-semibold text-ink-2">{ev.actor || "Üzv"}</span>
+                      <span className="tabular">
+                        {new Date(ev.created_at).toLocaleString("az-AZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 whitespace-pre-wrap break-words text-ink">{parseCommentText(ev.data)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    addComment();
+                  }
+                }}
+                placeholder="Şərh yazın…"
+                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-1.5 text-[13px] outline-none focus:border-lilac-deep"
+              />
+              <button
+                type="button"
+                onClick={addComment}
+                disabled={!commentText.trim() || commentBusy}
+                className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-45"
+              >
+                <Send size={12} /> Göndər
               </button>
             </div>
           </div>
