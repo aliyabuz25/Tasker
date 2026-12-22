@@ -23,8 +23,13 @@ export function createWhatsApp(authDir, log) {
     return digits.length >= 7 ? `${digits}@s.whatsapp.net` : null;
   };
 
+  // a phone has been linked once, even if the connection is down at this moment
+  const isLinked = () => {
+    try { return Boolean(JSON.parse(fs.readFileSync(path.join(authDir, 'creds.json'), 'utf8')).me); } catch { return false; }
+  };
+
   async function connect() {
-    if (connecting || status === 'connected') return getStatus();
+    if (connecting || sock) return getStatus();   // one socket at a time: a second one would replace the QR being scanned
     connecting = true;
     lastError = null;
     try {
@@ -32,7 +37,7 @@ export function createWhatsApp(authDir, log) {
       const { state, saveCreds } = await useMultiFileAuthState(authDir);
       const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1015901307] }));
 
-      sock = makeWASocket({
+      const mine = sock = makeWASocket({
         version,
         auth: state,
         logger: silentLogger,
@@ -43,10 +48,12 @@ export function createWhatsApp(authDir, log) {
       sock.ev.on('creds.update', saveCreds);
 
       sock.ev.on('connection.update', async (update) => {
+        if (mine !== sock) return;   // an old socket, already replaced or unlinked
         const { connection, lastDisconnect, qr } = update;
         if (qr) {
           status = 'qr';
-          qrDataUrl = await QRCode.toDataURL(qr, { width: 260, margin: 1 }).catch(() => null);
+          const url = await QRCode.toDataURL(qr, { width: 260, margin: 1 }).catch(() => null);
+          if (mine === sock && status === 'qr') qrDataUrl = url;
         }
         if (connection === 'open') {
           status = 'connected';
@@ -80,8 +87,9 @@ export function createWhatsApp(authDir, log) {
   }
 
   async function disconnect() {
-    try { await sock?.logout(); } catch {}
+    const old = sock;
     sock = null;
+    try { await old?.logout(); } catch { try { old?.end(); } catch {} }
     status = 'disconnected';
     qrDataUrl = null;
     phone = null;
@@ -114,7 +122,7 @@ export function createWhatsApp(authDir, log) {
   }
 
   function getStatus() {
-    return { status, qr_data_url: qrDataUrl, phone, last_error: lastError };
+    return { status, linked: status === 'connected' || isLinked(), qr_data_url: qrDataUrl, phone, last_error: lastError };
   }
 
   // Auto-reconnect on boot if a previous session exists

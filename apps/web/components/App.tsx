@@ -31,6 +31,7 @@ import {
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { LeylaSettings } from "@/components/LeylaSettings";
+import { needsWhatsApp, WhatsAppStep } from "@/components/WhatsAppStep";
 import { LeylaVoiceModal } from "@/components/LeylaVoiceModal";
 import { QuickTaskModal } from "@/components/QuickTaskModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
@@ -215,6 +216,7 @@ export default function App() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [phone, setPhone] = useState("");
   const [setupStep, setSetupStep] = useState(1);
+  const [waStep, setWaStep] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [fullName, setFullName] = useState("");
@@ -276,6 +278,8 @@ export default function App() {
     }
     try {
       const r = await api<{ user: ApiUser; companies: ApiCompany[] }>("GET", "/me");
+      const askWa = await needsWhatsApp(r.companies[0]?.role);
+      setWaStep(askWa);
       setMe(r.user);
       // the choice on this device wins; a new device starts with the language of the profile
       const chosen = localStorage.getItem("jarwis_lang");
@@ -483,6 +487,7 @@ export default function App() {
       setToken(r.token);
       changeLang(lang);   // the app opens in the language of the sign-up screen
       setNeedsSetup(false);
+      setWaStep(true);
       setMe(r.user);
       setCo(r.company);
       await boot();
@@ -662,7 +667,7 @@ export default function App() {
     return (
       <AuthShell lang={lang} onLang={changeLang}>
         {needsSetup && setupStep === 1 && (
-          <AuthStep key="company" step={1} of={3} title={ui("Şirkətinizin adı nədir?")} hint={ui("İlk admin hesabını qururuq. Bu, yalnız bir dəfə edilir.")} action={ui("Davam et")} ready={Boolean(companyName.trim())} onSubmit={() => goSetup(2)}>
+          <AuthStep key="company" step={1} of={3} title={ui("Şirkətinizin adı nədir?")} hint={ui("İlk admin hesabını qururuq. Bunu kompüterdə edin: sonda ekrandakı QR kodu telefonla oxudacaqsınız.")} action={ui("Davam et")} ready={Boolean(companyName.trim())} onSubmit={() => goSetup(2)}>
             <AuthField label={ui("Şirkət adı")} autoFocus autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
           </AuthStep>
         )}
@@ -707,6 +712,8 @@ export default function App() {
       </AuthShell>
     );
   }
+
+  if (waStep) return <WhatsAppStep lang={lang} onLang={changeLang} onDone={() => setWaStep(false)} />;
 
   const L = tMemory(lang);
 

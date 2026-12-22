@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-const suites = process.argv.length > 2 ? process.argv.slice(2) : ['chat', 'isolation', 'structured', 'push', 'guard', 'create', 'voice', 'assign', 'invite', 'reminders', 'chats', 'changes', 'tasks'];
+const suites = process.argv.length > 2 ? process.argv.slice(2) : ['chat', 'isolation', 'structured', 'push', 'guard', 'create', 'voice', 'assign', 'invite', 'reminders', 'chats', 'changes', 'tasks', 'setup'];
 const base = +(process.env.E2E_PORT || 4400), mockPort = base + 50;
 // no AI or voice keys from the shell: the tests must never reach a real provider
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|OPENAI|LEYLA|AI|STT|GROQ)_/.test(k)));

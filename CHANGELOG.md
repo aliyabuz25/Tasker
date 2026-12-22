@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 (first setup with WhatsApp, and a way back in)
+- With no owner yet, the site asks for the company, name and phone, then shows the **WhatsApp QR**. It comes back for an owner until a phone is linked or "later" is chosen.
+- `docker exec leyla-api node src/owner-link.js [+phone "Name"]`: a one-hour, one-time sign-in link for an owner who is locked out because WhatsApp is not linked; it can also add an owner.
+- WhatsApp: only one connection at a time, so pressing "connect" again no longer replaces the QR on the screen.
+
 ## 2026-12-22 (no public sample secrets)
 - The API stops at start when `JWT_SECRET` or `AI_KEY_SECRET` still has the sample `change-me…` value, and says which one. `infra/portainer-stack.yml` has no default for them any more. **Set both in Portainer before the next deploy.**
 

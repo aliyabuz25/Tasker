@@ -422,8 +422,9 @@ app.post('/companies/:id/members/:userId/invite', async req => tx(req.uid, async
 // { token } shows whose link it is; { token, enter: true } signs in and uses the link up
 app.post('/auth/invite', async req => tx(null, async c => {
   const l = (await c.query('select * from login_links where hash=$1', [linkHash(req.body?.token)])).rows[0];
+  // a link by the person for themselves comes only from src/owner-link.js on the server (mayInvite refuses it here)
   // checked again now: the person may have been removed or promoted since the link was made
-  if (!l || new Date(l.expires_at) < new Date() || !(await mayInvite(c, l.created_by, l.company_id, l.user_id))) throw fail(403, 'Bu link artıq işləmir. Admindən yeni link istəyin.');
+  if (!l || new Date(l.expires_at) < new Date() || !(l.created_by === l.user_id ? (await memberOf(c, l.user_id, l.company_id))?.role === 'owner' : await mayInvite(c, l.created_by, l.company_id, l.user_id))) throw fail(403, 'Bu link artıq işləmir. Admindən yeni link istəyin.');
   const user = (await c.query('select * from profiles where id=$1', [l.user_id])).rows[0];
   if (req.body?.enter !== true) return { full_name: user.full_name, company: (await c.query('select name from companies where id=$1', [l.company_id])).rows[0]?.name };
   await c.query('delete from login_links where user_id=$1', [l.user_id]);

@@ -7,6 +7,12 @@
 2. `docker compose up -d --build`. The API and web app run on `127.0.0.1:3000`, Postgres on `127.0.0.1:5434`.
 3. Tunnel: `cloudflared tunnel --url http://localhost:3000` for a quick test, or a named tunnel with your own domain (the URL stays fixed).
 
+First start: open the site on a computer, make the admin account and scan the WhatsApp QR. Do it right after the deploy: until then the first visitor can become the admin.
+
+Locked out (no code arrives because WhatsApp is not linked), on the server:
+- `docker exec leyla-api node src/owner-link.js` makes a one-time link for the owner.
+- `docker exec leyla-api node src/owner-link.js +905321234567 "Ad Soyad"` adds this number as an owner and makes its link.
+
 Notes:
 - The api service reads secrets only through `env_file: .env`. A key exported in your shell is not passed in. Keep it that way.
 - Migrations run automatically only on an empty volume. Apply new ones by hand (see the root README).
