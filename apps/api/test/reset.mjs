@@ -1,4 +1,4 @@
-// Starting over: only with the server's token, once, and with a copy of what was there.
+// Starting over: only with the server's token, as often as asked, and with a copy of what was there.
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -35,5 +35,7 @@ ok(JSON.stringify((await call('GET', '/push/key')).body) === JSON.stringify(key)
 
 const b = await setup(2);
 ok(b.status === 200 && (await call('GET', '/me', null, b.body.token)).body.companies.length === 1, 'a new admin can start');
-ok((await reset(TOKEN)).status === 410 && (await call('GET', '/me', null, b.body.token)).body.companies.length === 1, 'the same token does not work twice');
-ok(backups().length === 1, 'and makes no second copy');
+const again = await reset(TOKEN);
+ok(again.status === 200 && (await call('GET', '/auth/setup-status')).body.needs_setup === true, 'the same token works again');
+ok(again.body.backup !== r.body.backup && backups().length === 2, 'with a copy of its own');
+ok((await setup(3)).status === 200 && (await reset('x')).status === 403 && (await call('GET', '/auth/setup-status')).body.needs_setup === false, 'a wrong token still does nothing');
