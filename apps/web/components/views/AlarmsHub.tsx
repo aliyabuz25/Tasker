@@ -137,7 +137,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
   return (
     <div className="flex flex-col gap-8">
       {/* Quick Alarm Studio */}
-      <form onSubmit={createAlarm} className="rounded-2xl bg-canvas p-4">
+      <form onSubmit={createAlarm} className="column rounded-[26px] bg-gradient-to-br from-lilac/70 via-peach/35 to-sky/50 p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div>

@@ -2,19 +2,22 @@
 
 import { Loader2 } from "lucide-react";
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useRef, useState } from "react";
+import { Backdrop } from "@/components/Sidebar";
+import { LogoMark } from "@/components/ui/Brand";
 import { LanguageFab } from "@/components/ui/LanguageFab";
 import type { LangCode } from "@/lib/memory";
 import { ui } from "@/lib/ui";
 
-export const AUTH_TITLE = "text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink [overflow-wrap:anywhere] sm:text-[32px]";
+export const AUTH_TITLE = "font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink [overflow-wrap:anywhere] sm:text-[32px]";
 export const AUTH_BUTTON = "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40";
 
 /** Sign-in, first setup and invitation: a plain sheet with one question on it, always in the light theme. */
 export function AuthShell({ lang, onLang, children }: { lang?: LangCode; onLang?: (code: LangCode) => void; children: ReactNode }) {
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-sheet text-ink">
+    <div className="relative isolate flex min-h-[100dvh] flex-col bg-canvas text-ink">
+      <div className="absolute inset-0 -z-10"><Backdrop /></div>
       <header className="flex h-16 shrink-0 items-center justify-between px-6 sm:px-8">
-        <span className="text-[18px] font-semibold tracking-[-0.02em]">Tasker</span>
+        <span className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-[-0.02em]"><LogoMark size={34} />Tasker</span>
         {lang && onLang && <LanguageFab lang={lang} onChange={onLang} />}
       </header>
       {/* the question hangs from a fixed line, so nothing jumps from step to step */}

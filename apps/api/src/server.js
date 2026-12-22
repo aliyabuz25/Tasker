@@ -14,7 +14,7 @@ import { cleanPhone, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
-import { suggestSteps, parseMessage, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
+import { suggestSteps, translateTexts, parseMessage, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
@@ -575,7 +575,8 @@ app.get('/tasks', async req => tx(req.uid, async c => {
     select t.*, k.no, sr.rule, coalesce((select json_group_array(json_object('user_id',a.user_id,'name',p.full_name))
                           from task_assignees a join profiles p on p.id=a.user_id where a.task_id=t.id and a.state='active'),'[]') as assignees,
            (select count(*) from tasks s where s.parent_task_id=t.id and s.status <> 'cancelled') as sub_total,
-           (select count(*) from tasks s where s.parent_task_id=t.id and s.status = 'done') as sub_done
+           (select count(*) from tasks s where s.parent_task_id=t.id and s.status = 'done') as sub_done,
+           (select count(*) from task_events e where e.task_id=t.id and e.type='comment') as comment_count
       from tasks t join members m on m.company_id=t.company_id and m.user_id=$1
       left join (select id, row_number() over (partition by company_id order by created_at, id) as no from tasks where parent_task_id is null) k on k.id=t.id
       left join task_series sr on sr.id=t.series_id and sr.ended=0
@@ -1291,6 +1292,27 @@ app.post('/ai/steps', async req => {
   if (!cfg) throw fail(400, 'Süni intellekt qoşulmayıb. Ayarlardan qoşun.');
   try { return { steps: await suggestSteps(cfg, { title, description: String(b.description || '').slice(0, 2000), hint: String(b.hint || '').slice(0, 500), have: cleanSubtasks(b.have) }, lang) }; }
   catch (e) { req.log.warn({ err: e?.message }, 'step suggestions failed'); throw fail(502, chatText(lang).aiDown.trim() + ' ' + explainError(e, cfg, lang).error); }
+});
+
+// texts in the language of the reader. { texts: [..40], lang } -> { texts: [translation or null] }; what was translated once comes from the table
+app.post('/translate', async req => {
+  const list = req.body?.texts, lang = chatLang(req.body?.lang);
+  if (!Array.isArray(list) || !list.length || list.length > 40 || list.some(t => typeof t !== 'string' || !t.trim() || t.length > 2000)) throw fail(400, 'texts required');
+  const co = await tx(req.uid, c => myCompany(c, req.uid)), hash = list.map(t => createHash('sha256').update(t).digest('hex'));
+  const known = new Map((await pool.query('select hash, text from translations where company_id=$1 and lang=$2 and hash in (select value from json_each($3))', [co, lang, JSON.stringify(hash)])).rows.map(r => [r.hash, r.text]));
+  const todo = [...new Set(hash)].filter(h => !known.has(h));
+  if (todo.length) {
+    const cfg = (await aiConfig(co)) || envConfig();
+    if (!cfg) throw fail(400, 'Süni intellekt qoşulmayıb. Ayarlardan qoşun.');
+    let out;
+    try { out = await translateTexts(cfg, todo.map(h => list[hash.indexOf(h)]), lang); }
+    catch (e) { req.log.warn({ err: e?.message }, 'translation failed'); throw fail(502, chatText(lang).aiDown.trim() + ' ' + explainError(e, cfg, lang).error); }
+    for (const [i, h] of todo.entries()) if (out[i]) {
+      known.set(h, out[i]);
+      await pool.query('insert into translations(company_id, lang, hash, text) values ($1,$2,$3,$4) on conflict do nothing', [co, lang, h, out[i]]);
+    }
+  }
+  return { texts: hash.map(h => known.get(h) ?? null) };
 });
 
 app.get('/push/key', async () => ({ publicKey: publicKey() }));

@@ -1,5 +1,6 @@
 "use client";
 
+import { Emoji } from "@/components/ui/Emoji";
 import { Check, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ReminderList } from "@/components/Reminders";
@@ -36,7 +37,7 @@ export function ChangeCard({ card, members, lang, busy, onApply, onDiscard, onSh
   if (set.duration_min) rows.push([ui("Müddət"), length(set.duration_min)]);
   if (set.no_date) rows.push([ui("Tarix"), ui("Tarixsiz")]);
   if (typeof set.all_day === "boolean") rows.push([ui("Vaxt"), set.all_day ? ui("Bütün gün") : ui("Saatlı")]);
-  if (set.icon) rows.push([ui("İkon"), set.icon]);
+  if (set.icon) rows.push([ui("İkon"), <Emoji key="i" e={set.icon} size={22} />]);
   if ("color" in set) rows.push([ui("Rəng"), set.color ? <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${DOT[set.color as Color]}`} />{ui(COLOR_NAME[set.color as Color])}</span> : "–"]);
   if (set.energy != null) rows.push([ui("Güc"), ui(ENERGY.find((e) => e.value === set.energy)?.label || "")]);
   if ("repeat" in set) rows.push([ui("Təkrarlama"), set.repeat ? ruleText(set.repeat) : ui("Dayandırılacaq")]);

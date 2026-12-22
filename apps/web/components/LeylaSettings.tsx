@@ -2,7 +2,7 @@
 
 import { PhoneField } from "@/components/ui/PhoneField";
 import { ui } from "@/lib/ui";
-import { Eye, EyeOff, MessageCircle, Mic, Sparkles } from "lucide-react";
+import { Eye, EyeOff, MessageCircle, Mic, Bot } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { tMemory } from "@/lib/memory";
@@ -126,7 +126,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
     <div>
       <div className="mb-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {[
-          { id: "llm" as const, label: L.tabAi, icon: <Sparkles size={14} /> },
+          { id: "llm" as const, label: L.tabAi, icon: <Bot size={14} /> },
           { id: "stt" as const, label: L.tabStt, icon: <Mic size={14} /> },
           { id: "wa" as const, label: L.tabWa, icon: <MessageCircle size={14} /> },
         ].map((t) => (

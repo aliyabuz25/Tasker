@@ -22,6 +22,7 @@ http.createServer((req, res) => {
       const t = (title, subtasks = []) => ({ title, subtasks, assignee_ids: ids, due_at: null, remind_at: null, priority: 'normal' });
       return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [t('Süd al'), t('Anbarı say', ['un', 'şəkər']), t('Banka zəng et')] }) } }] } }] }));
     }
+    if (sys.startsWith('You translate short')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: '', tasks: [{ title: 'translation', assignee_ids: [], subtasks: user.split('\n').filter(l => !l.includes('#skip')).map(l => l.replace('| ', '| XX ')).reverse() }] }) } }] } }] }));
     if (sys.startsWith('You break one job')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: 'Olur.', tasks: [{ title: 'x', subtasks: ['Yer ayırt', 'Listeyi çıkar', 'Malzemeyi topla'] }] }) } }] } }] }));
     globalThis.hits = (globalThis.hits || 0) + 1;
     if (user.includes('#down')) { res.statusCode = 503; return res.end('{"error":"overloaded"}'); }        // always failing provider

@@ -74,8 +74,9 @@ await patch(s.id, { repeat: { every: 'day', interval: 2, count: 3 } });
 ok((await named('Kira')).map(x => loc(x.due_at).slice(0, 10)).join() === [3, 5, 7].map(key).join(), 'an ordinary task starts to repeat');
 ok((await call('POST', '/tasks', { project_id: pr.id, title: 'x', due_at: at(3), repeat: { every: 'day', until: key(1) } }, a)).status === 400, 'an end before the start is refused');
 s = await make('Səhər', { due_at: at(-3), repeat: { every: 'day' } });
+await make('Dünən', { due_at: at(-1) });   // late at any hour, so there is always a card
 const card = (await call('POST', '/messages', { body: 'gecikenler', lang: 'tr' }, a)).body.find(m => m.proposal);
-ok(card.proposal.items.filter(x => x.title === 'Səhər').length <= 1, 'missed days of one repeating task are asked about once');
+ok(card.proposal.items.some(x => x.title === 'Dünən') && card.proposal.items.filter(x => x.title === 'Səhər').length <= 1, 'missed days of one repeating task are asked about once');
 
 // copies and pushing
 let c = await call('POST', '/tasks/copy', { ids: [t.id, k[2].id], days: [key(10), key(11)] }, a);
@@ -118,3 +119,9 @@ ok(m.proposal.all_day && !m.proposal.duration_min && /tüm gün/.test(m.body) &&
 const st = await call('POST', '/ai/steps', { title: 'Fuar standı hazırla', have: ['Yer ayırt'], lang: 'tr' }, a);
 ok(st.status === 200 && st.body.steps.join() === 'Listeyi çıkar,Malzemeyi topla', 'steps are suggested, those already there are left out');
 ok((await call('POST', '/ai/steps', { title: ' ' }, a)).status === 400 && (await call('POST', '/ai/steps', { title: 'x' })).status === 401, 'no title or no sign-in: no suggestion');
+const tl = (texts, lang = 'en', who = a) => call('POST', '/translate', { texts, lang }, who);
+const tr1 = await tl(['Süd al', 'Bir\nİki', 'Süd al', '#skip']);
+ok(tr1.status === 200 && JSON.stringify(tr1.body.texts) === JSON.stringify(['XX Süd al', 'XX Bir\nİki', 'XX Süd al', null]), 'texts are translated in order, line breaks stay, a missing one is null');
+ok((await tl(['Süd al'])).body.texts[0] === 'XX Süd al' && (await tl([])).status === 400 && (await tl(Array(41).fill('x'))).status === 400 && (await tl(['x'.repeat(2001)])).status === 400 && (await tl(['x'], 'en', null)).status === 401, 'the second time it is remembered; too much or no sign-in is refused');
+await call('POST', `/tasks/${one.id}/comments`, { body: 'Salam' }, a);
+ok((await named('Bir'))[0].comment_count === 1, 'the list says how many comments a task has');

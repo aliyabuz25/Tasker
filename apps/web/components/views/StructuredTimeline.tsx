@@ -1,5 +1,6 @@
 "use client";
 
+import { Emoji } from "@/components/ui/Emoji";
 import { BatteryMedium, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, FastForward, GripVertical, ListChecks, MoreHorizontal, Plus, Repeat, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Habits } from "@/components/Habits";
@@ -180,7 +181,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
   /** a task as one short line: all-day row, inbox */
   const line = (t: ApiTask) => (
     <div key={t.id} style={drag?.id === t.id ? { transform: `translateY(${drag.y}px)` } : undefined} className={`flex items-center gap-2.5 py-1.5 ${drag?.id === t.id ? "pointer-events-none relative z-20 opacity-80" : ""}`}>
-      <span onPointerDown={(e) => startDrag(e, t)} aria-hidden="true" className={`grid h-8 w-8 shrink-0 cursor-grab touch-none select-none place-items-center rounded-full text-[14px] ${FILL[colorOf(t)]}`}>{t.icon || <GripVertical size={14} />}</span>
+      <span onPointerDown={(e) => startDrag(e, t)} aria-hidden="true" className={`grid h-8 w-8 shrink-0 cursor-grab touch-none select-none place-items-center rounded-full text-[14px] ${FILL[colorOf(t)]}`}>{t.icon ? <Emoji e={t.icon} size={22} /> : <GripVertical size={14} />}</span>
       <button type="button" onClick={() => open(t)} className="min-w-0 flex-1 py-1 text-left">
         <span className={`block truncate text-[14px] font-medium text-ink ${t.status === "done" ? "line-through opacity-50" : ""}`}>{t.title}</span>
         <span className="block truncate text-[12.5px] text-ink-3">{drag?.id === t.id && drag.label ? drag.label : names(t)}</span>
@@ -284,7 +285,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
               <div className="flex min-w-0 flex-col gap-0.5">
                 {(byDay.get(k) || []).map((t) => (
                   <div key={t.id} style={drag?.id === t.id ? { transform: `translateY(${drag.y}px)` } : undefined} className={`flex min-h-9 items-center gap-2 ${drag?.id === t.id ? "pointer-events-none relative z-20 opacity-80" : ""}`}>
-                    <span onPointerDown={(e) => startDrag(e, t)} aria-hidden="true" className={`grid h-7 w-7 shrink-0 cursor-grab touch-none select-none place-items-center rounded-full text-[13px] ${FILL[colorOf(t)]}`}>{t.icon || <GripVertical size={12} />}</span>
+                    <span onPointerDown={(e) => startDrag(e, t)} aria-hidden="true" className={`grid h-7 w-7 shrink-0 cursor-grab touch-none select-none place-items-center rounded-full text-[13px] ${FILL[colorOf(t)]}`}>{t.icon ? <Emoji e={t.icon} size={18} /> : <GripVertical size={12} />}</span>
                     <button type="button" onClick={() => open(t)} className="flex min-w-0 flex-1 items-baseline gap-2 py-1 text-left text-[13.5px]">
                       <span className="shrink-0 text-ink-3 tabular">{drag?.id === t.id && drag.label ? drag.label : t.all_day ? ui("Bütün gün") : hm(t.due_at!)}</span>
                       <span className={`truncate font-medium text-ink ${isOpen(t) ? "" : "line-through opacity-50"}`}>{t.title}</span>
@@ -356,7 +357,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
                           style={{ height: Math.min(136, Math.max(46, Math.round(dur * 1.05))) }}
                           className={`grid w-10 shrink-0 touch-none select-none place-items-center rounded-full text-[17px] ${done ? "bg-canvas opacity-70" : FILL[colorOf(t)]} ${isOpen(t) ? "cursor-grab active:cursor-grabbing" : ""}`}
                         >
-                          {t.icon || <GripVertical size={15} />}
+                          {t.icon ? <Emoji e={t.icon} size={24} /> : <GripVertical size={15} />}
                         </button>
                         <button type="button" onClick={() => open(t)} className="min-w-0 flex-1 py-1 text-left">
                           <span className={`flex items-center gap-1.5 text-[12.5px] tabular ${held ? "font-semibold text-lilac-ink" : "text-ink-3"}`}>

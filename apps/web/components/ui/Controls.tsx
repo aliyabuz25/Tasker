@@ -13,6 +13,7 @@ export function Segmented<T extends string>({
   counts,
   size = "md",
   label,
+  names,
 }: {
   options: readonly T[];
   value: T;
@@ -20,6 +21,8 @@ export function Segmented<T extends string>({
   counts?: Partial<Record<T, number>>;
   size?: "sm" | "md";
   label: string;
+  /** what is shown instead of the option itself */
+  names?: Partial<Record<T, string>>;
 }) {
   const id = useId();
   const reduce = useReducedMotion();
@@ -45,7 +48,7 @@ export function Segmented<T extends string>({
                 transition={reduce ? { duration: 0 } : JELLY}
               />
             ) : null}
-            <span className="relative">{o}</span>
+            <span className="relative whitespace-nowrap">{names?.[o] ?? o}</span>
             {counts && counts[o] !== undefined ? (
               <span className={`relative tabular text-[11px] ${active ? "text-ink-2" : "text-ink-3"}`}>{counts[o]}</span>
             ) : null}

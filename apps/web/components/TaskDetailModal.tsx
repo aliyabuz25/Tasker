@@ -1,5 +1,7 @@
 "use client";
 
+import { EmojiText } from "@/components/ui/Emoji";
+import { useTranslated } from "@/lib/translate";
 import { ui, uiLang } from "@/lib/ui";
 import { ArrowRightLeft, Bell, BellRing, Check, Clock, Copy, History, MessageSquare, Plus, Send, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -42,6 +44,19 @@ const EVENT_LABEL: Record<string, string> = {
   due_changed: "Vaxt dəyişdi",
   reminder_set: "Xatırlatma quruldu",
   comment: "Şərh",
+};
+
+const parseCommentText = (data: any): string => {
+  if (!data) return "";
+  if (typeof data === "string") {
+    try {
+      const parsed = JSON.parse(data);
+      return typeof parsed?.text === "string" ? parsed.text : data;
+    } catch {
+      return data;
+    }
+  }
+  return typeof data?.text === "string" ? data.text : "";
 };
 
 export function TaskDetailModal({ task, members, meId, canManageAssignees, onClose, onChanged }: Props) {
@@ -124,6 +139,9 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
     loadDetail(task.id);
   }, [task, loadDetail]);
 
+  const inMine = useTranslated(task ? [task.title, task.description, ...subtasks.map((s) => s.title), ...events.filter((ev) => ev.type === "comment").map((ev) => parseCommentText(ev.data))] : [], uiLang());
+  /** the translation, only when it differs from what was written */
+  const inOther = (t?: string | null) => (t && inMine(t).trim() !== t.trim() ? inMine(t) : "");
   if (!task) return null;
   const serial = Boolean(task.series_id && task.rule);
 
@@ -319,18 +337,6 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
   const comments = events.filter((ev) => ev.type === "comment");
   const otherMembers = members.filter((m) => m.id !== meId && !assignedIds.has(m.id));
   const canHandoff = Boolean(meId && assignedIds.has(meId) && otherMembers.length > 0);
-  const parseCommentText = (data: any): string => {
-    if (!data) return "";
-    if (typeof data === "string") {
-      try {
-        const parsed = JSON.parse(data);
-        return typeof parsed?.text === "string" ? parsed.text : data;
-      } catch {
-        return data;
-      }
-    }
-    return typeof data?.text === "string" ? data.text : "";
-  };
 
   return (
     <Modal
@@ -357,6 +363,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
               onChange={(e) => setTitle(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
             />
+            {inOther(task?.title) && <span className="mt-1 block px-1 text-[12.5px] text-ink-2">{inOther(task?.title)}</span>}
           </label>
           </div>
 
@@ -369,6 +376,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
               placeholder={ui("Əlavə qeydlər…")}
               className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep"
             />
+            {inOther(task?.description) && <span className="mt-1 block whitespace-pre-line px-1 font-normal text-ink-2">{inOther(task?.description)}</span>}
           </label>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -591,7 +599,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
                     >
                       {s.status === "done" && <Check size={11} strokeWidth={3} />}
                     </span>
-                    <span className={`truncate ${s.status === "done" ? "text-ink-3 line-through" : "font-medium text-ink"}`}>{s.title}</span>
+                    <span className={`truncate ${s.status === "done" ? "text-ink-3 line-through" : "font-medium text-ink"}`}>{inMine(s.title)}</span>
                   </button>
                   <button
                     type="button"
@@ -649,7 +657,8 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
                         {new Date(ev.created_at).toLocaleString(uiLang() === "az" ? "tr" : uiLang(), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Baku" })}
                       </span>
                     </div>
-                    <div className="mt-0.5 whitespace-pre-wrap break-words text-ink">{parseCommentText(ev.data)}</div>
+                    <div className="mt-0.5 whitespace-pre-wrap break-words text-ink"><EmojiText text={parseCommentText(ev.data)} /></div>
+                    {inOther(parseCommentText(ev.data)) && <div className="mt-0.5 whitespace-pre-wrap break-words text-ink-2">{inOther(parseCommentText(ev.data))}</div>}
                   </div>
                 ))}
               </div>

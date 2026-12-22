@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-22 (new look, 3D emojis, timeline, translated tasks)
+- **Look:** pastel glow behind a floating page, raised cards, tinted columns, tabs with a sliding line, a sidebar with every team's real progress. Light, dark, desktop and phone. Every number on the screen is counted from real tasks. No decorative status badges.
+- **3D emojis:** task signs, the picker (66 signs), comments and chat show Microsoft Fluent 3D emojis from jsDelivr; without the network the plain sign is shown.
+- **Timeline:** two or four weeks, person by person; with a mouse, dragging a bar moves the due date.
+- **Tasks in the reader's language:** `POST /translate` turns titles, notes, steps and comments into the language of the profile with the AI connected in Settings. Each text is translated once and kept in the `translations` table; the original never changes. It can be switched off in the profile.
+- Every message of the server is now readable in all six languages.
+- Finishing a task sends up a few emojis and offers "undo" for six seconds; cards show how many comments they have.
+- The team page counts a repeating task once, like the other pages.
+
 ## 2026-12-22 (sidebar)
 - The desktop sidebar is light pink and flush left; its two right corners curve inwards around the page, which sits on it like a raised tab, in the light and the dark theme.
 

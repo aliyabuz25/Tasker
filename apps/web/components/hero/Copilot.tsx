@@ -1,248 +1,127 @@
 "use client";
 
-import { ui } from "@/lib/ui";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, CornerDownLeft, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { CopilotOrb, type OrbMode } from "@/components/hero/CopilotOrb";
-import { JELLY } from "@/components/motion";
-import { Modal } from "@/components/ui/Modal";
-import { api, type ApiMember } from "@/lib/api";
-import { getSavedLang } from "@/lib/memory";
+import { CornerDownLeft } from "lucide-react";
+import { CopilotOrb } from "@/components/hero/CopilotOrb";
+import { BOUNCY, CountUp, JELLY } from "@/components/motion";
+import { Emoji } from "@/components/ui/Emoji";
+import { ui } from "@/lib/ui";
 
-type Props = {
-  onDone: () => void;
-  members?: ApiMember[];
-  meId?: string;
-  placeholder?: string;
-  onOpenChat?: () => void;
+export type Facts = {
+  /** work due this week */
+  week: { done: number; total: number };
+  /** what comes next */
+  next: { id: string; title: string; when: string; icon?: string | null }[];
 };
 
-const toBakuInput = (iso?: string | null) => {
-  if (!iso) return "";
-  const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
-  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 16);
-};
+type Props = { facts: Facts; placeholder: string; weekLabel: string; planLabel: string; onOpenChat: () => void; onPlan: () => void; onOpenTask: (id: string) => void };
 
-export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenChat }: Props) {
+/** The assistant's band on the board: where a request is written, and how the week stands. */
+export function Copilot({ facts, placeholder, weekLabel, planLabel, onOpenChat, onPlan, onOpenTask }: Props) {
   const reduce = useReducedMotion();
-  const [prompt, setPrompt] = useState("");
-  const [mode, setMode] = useState<OrbMode>("idle");
-  const [reply, setReply] = useState("");
-  const [pending, setPending] = useState<any>(null);
-  const [title, setTitle] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [dueInput, setDueInput] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState("");
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const body = prompt.trim();
-    if (!body || mode === "thinking") return;
-    setMode("thinking");
-    setErr("");
-    setReply("");
-    setPending(null);
-    try {
-      const msgs = await api<any[]>("POST", "/messages", { body, lang: getSavedLang(), chat_id: "new" });
-      const card = msgs.find((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
-      const last = msgs[msgs.length - 1];
-      if (card) {
-        setPending(card);
-        setTitle(card.proposal.title || body);
-        setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : meId ? [meId] : []));
-        setDueInput(toBakuInput(card.proposal.due_at || card.proposal.remind_at));
-      } else {
-        setReply(last?.body || "");
-      }
-      setMode("done");
-      setPrompt("");
-    } catch (e: any) {
-      setErr(e.message || ui("Xəta baş verdi"));
-      setMode("idle");
-    }
-  }
-
-  async function confirmPending() {
-    if (!pending || !title.trim() || !selected.size) return;
-    setSaving(true);
-    setErr("");
-    try {
-      const due_at = dueInput ? new Date(dueInput + ":00+04:00").toISOString() : null;
-      await api("POST", `/messages/${pending.id}/confirm`, {
-        title: title.trim(),
-        assignee_ids: [...selected],
-        ...(pending.proposal?.kind === "reminder" ? {} : { due_at }),
-        lang: getSavedLang(),
-      });
-      setPending(null);
-      setReply(ui("Tapşırıq təsdiqləndi və lövhəyə əlavə olundu."));
-      setMode("done");
-      onDone();
-    } catch (e: any) {
-      setErr(e.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function rejectPending() {
-    if (pending) await api("POST", `/messages/${pending.id}/reject`).catch(() => {});
-    setPending(null);
-    setMode("idle");
-  }
-
-  const thinking = mode === "thinking";
-
   return (
-    <>
-      <motion.section
-        aria-label="Tasker Copilot"
-        initial={reduce ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-2xl border-[1.5px] border-lilac-deep/35 bg-white transition-colors focus-within:border-lilac-deep hover:border-lilac-deep/70"
-      >
-        <div
-          onClick={onOpenChat ? () => onOpenChat() : undefined}
-          role={onOpenChat ? "button" : undefined}
-          tabIndex={onOpenChat ? 0 : undefined}
-          onKeyDown={onOpenChat ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenChat(); } } : undefined}
-          className={`relative flex flex-row items-center gap-3 py-2.5 pl-3 pr-2.5 ${onOpenChat ? "cursor-pointer" : ""}`}
-        >
-          {thinking && (
-            <div
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-lilac/40 to-transparent"
-              style={{ animation: "shimmer 1.4s ease-in-out infinite" }}
-            />
-          )}
+    <motion.section
+      aria-label="Tasker AI"
+      initial={reduce ? false : { opacity: 0, y: 26, scaleY: 0.82 }}
+      animate={{ opacity: 1, y: 0, scaleY: 1 }}
+      transition={{ ...JELLY, delay: 0.1, opacity: { duration: 0.3, delay: 0.1 } }}
+      style={{ originY: 0 }}
+      className="clay-panel relative overflow-hidden rounded-[24px] border border-white/90 md:rounded-[30px]"
+    >
+      <div aria-hidden="true" className="mesh-copilot absolute inset-0" />
+      <div aria-hidden="true" className="grain absolute inset-0 opacity-[0.35]" />
 
-          <div className="shrink-0 overflow-hidden rounded-full">
-            <CopilotOrb mode={mode} size={36} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            {onOpenChat ? (
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-[15.5px] text-ink-2">
-                  {placeholder || ui("Kimə, nə, nə vaxt…")}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lilac-deep text-white"
-                >
-                  <CornerDownLeft size={16} />
-                </span>
-              </div>
-            ) : (
-            <form onSubmit={submit} className="flex items-center gap-2">
-              <input
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder={placeholder || ui("Kimə, nə, nə vaxt…")}
-                className="min-w-0 flex-1 border-0 bg-transparent text-[14.5px] font-medium text-ink placeholder:text-ink-3"
-              />
-              <button
-                type="submit"
-                disabled={thinking || !prompt.trim()}
-                aria-label={ui("Göndər")}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lilac-deep text-white transition hover:opacity-90 disabled:opacity-35"
-              >
-                <CornerDownLeft size={16} />
-              </button>
-            </form>
-            )}
-
-            {thinking && <p className="mt-1 text-[11.5px] font-medium text-ink-3">{ui("Hazırlanır…")}</p>}
-            {err && !pending && <p className="mt-1.5 text-[12.5px] font-semibold text-rose-ink">{err}</p>}
-            {reply && !pending && <p className="mt-1.5 text-[13px] font-medium text-ink-2">{reply}</p>}
-          </div>
+      <div className="relative flex items-stretch gap-4 p-3">
+        <div className="relative -my-2 -ml-1 hidden h-[196px] w-[196px] shrink-0 place-items-center lg:grid">
+          <CopilotOrb size={196} mode="idle" />
         </div>
-      </motion.section>
 
-      {/* Radix Dialog Confirmation Modal */}
-      <Modal
-        open={Boolean(pending)}
-        onOpenChange={(o) => { if (!o) rejectPending(); }}
-        title={ui("Tapşırığı təsdiqləyin")}
-        description={ui("Məlumatları yoxlayın, icraçıları seçin və təsdiqləyin.")}
-        maxWidthClass="max-w-[450px]"
-      >
-        <div className="flex flex-col gap-3.5">
-              <label className="block text-[12.5px] font-medium text-ink-3">
-                {ui("Tapşırıq")}
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] font-semibold text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
+        <div className="min-w-0 flex-1 px-0.5 lg:py-2">
+          <div className="flex items-center gap-2">
+            <span className="-my-1 overflow-hidden rounded-full lg:hidden"><CopilotOrb size={36} mode="idle" /></span>
+            <span className="font-display text-[17px] font-bold tracking-[-0.01em]">Tasker AI</span>
+          </div>
 
-              <div>
-                <div className="mb-1.5 text-[12.5px] font-medium text-ink-3">{ui("İcraçılar")}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {members.map((m) => {
-                    const on = selected.has(m.id);
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => {
-                          const next = new Set(selected);
-                          if (on) next.delete(m.id);
-                          else next.add(m.id);
-                          setSelected(next);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
-                          on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
-                        }`}
-                      >
-                        <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${on ? "bg-white/25 text-white" : "bg-peach text-peach-ink"}`}>
-                          {m.full_name.slice(0, 1).toUpperCase()}
-                        </span>
-                        {m.full_name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="group mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-[18px] border border-white bg-white/85 pl-3.5 pr-1.5 text-left shadow-[inset_0_-2px_0_rgba(35,33,43,.04),0_10px_24px_-16px_rgba(90,60,194,.55)] hover:bg-white"
+          >
+            <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink-3">{placeholder}</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[13px] bg-ink text-white transition-transform group-hover:scale-105">
+              <CornerDownLeft size={16} strokeWidth={2.4} />
+            </span>
+          </button>
 
-              <label className="block text-[12.5px] font-medium text-ink-3">
-                {ui("Vaxt")}
-                <input
-                  type="datetime-local"
-                  value={dueInput}
-                  onChange={(e) => setDueInput(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-[13.5px] text-ink outline-none focus:border-lilac-deep"
-                />
-              </label>
+          {facts.next.length > 0 && (
+            <>
+              <h3 className="mt-3.5 text-[12.5px] font-semibold text-ink-2">{ui("Növbəti iş")}</h3>
+              <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2 2xl:grid-cols-3">
+                {facts.next.map((n, i) => (
+                  <motion.li key={n.id} className={i > 0 ? `hidden ${i === 1 ? "sm:block" : "2xl:block"}` : ""} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...BOUNCY, delay: 0.3 + i * 0.07 }}>
+                    <button type="button" onClick={() => onOpenTask(n.id)} className="flex w-full items-center gap-2.5 rounded-[16px] bg-white/70 px-3 py-2 text-left hover:bg-white">
+                      <Emoji e={n.icon || "📌"} size={26} />
+                      <span className="min-w-0 leading-tight">
+                        <span className="block truncate text-[13px] font-semibold">{n.title}</span>
+                        <span className="block truncate text-[12px] text-ink-2 tabular">{n.when}</span>
+                      </span>
+                    </button>
+                  </motion.li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
 
-              {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
+        <Gauge {...facts.week} label={weekLabel} action={planLabel} onAction={onPlan} />
+      </div>
+    </motion.section>
+  );
+}
 
-              <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-3.5">
-                <span className="text-[13px] font-semibold text-ink-2">{ui("Əlavə etməyə əminsinizmi?")}</span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={rejectPending}
-                    className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
-                  >
-                    {ui("İmtina")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving || !title.trim() || !selected.size}
-                    onClick={confirmPending}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-45"
-                  >
-                    <Check size={14} />
-                    {saving ? ui("Yaradılır…") : ui("Bəli, təsdiqlə")}
-                  </button>
-                </div>
-              </div>
-            </div>
-      </Modal>
-    </>
+/** How much of this week's work is done. */
+function Gauge({ done, total, label, action, onAction }: { done: number; total: number; label: string; action: string; onAction: () => void }) {
+  const reduce = useReducedMotion();
+  const pct = total ? (done / total) * 100 : 0;
+  const r = 78;
+  const arc = `M ${100 - r} 96 A ${r} ${r} 0 0 1 ${100 + r} 96`;
+  return (
+    <motion.div
+      initial={reduce ? false : { opacity: 0, x: 30, rotate: 3 }}
+      animate={{ opacity: 1, x: 0, rotate: 0 }}
+      transition={{ ...JELLY, delay: 0.25 }}
+      className="relative hidden w-[248px] shrink-0 overflow-hidden rounded-[24px] bg-gradient-to-br from-[#8465e6] via-[#7552da] to-[#6C4FDB] p-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),inset_0_-4px_0_rgba(40,20,110,.25),0_18px_34px_-18px_rgba(90,60,194,.9)] xl:block"
+    >
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 -left-8 h-32 w-32 rounded-full bg-[#FFD6C2]/20" />
+      <div className="relative text-[12px] font-semibold text-white/90">{label}</div>
+      <div className="relative mx-auto mt-1 h-[92px] w-[184px]">
+        <svg viewBox="0 0 200 104" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="gauge-g" x1="0" x2="1">
+              <stop offset="0%" stopColor="#FFF1B8" />
+              <stop offset="60%" stopColor="#FFD6C2" />
+              <stop offset="100%" stopColor="#FFFFFF" />
+            </linearGradient>
+          </defs>
+          <path d={arc} fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="16" strokeLinecap="round" />
+          {Array.from({ length: 11 }).map((_, i) => {
+            const a = Math.PI - (i / 10) * Math.PI;
+            return <line key={i} x1={100 + Math.cos(a) * 60} y1={96 - Math.sin(a) * 60} x2={100 + Math.cos(a) * 64} y2={96 - Math.sin(a) * 64} stroke="rgba(255,255,255,.45)" strokeWidth="2" strokeLinecap="round" />;
+          })}
+          {pct > 0 && <motion.path d={arc} fill="none" stroke="url(#gauge-g)" strokeWidth="16" strokeLinecap="round" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: pct / 100 }} transition={{ type: "spring", stiffness: 70, damping: 14 }} />}
+        </svg>
+        <div className="absolute inset-x-0 bottom-0 text-center leading-none">
+          <span className="font-display text-[36px] font-bold tracking-[-0.03em] tabular"><CountUp value={pct} duration={1.1} format={(v) => `${Math.round(v)}`} /></span>
+          <span className="font-display text-[18px] font-bold text-white/80">%</span>
+        </div>
+      </div>
+      <div className="relative mt-2.5 flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-white/90 tabular">{done} / {total}</span>
+        <button type="button" onClick={onAction} className="h-8 truncate rounded-[12px] bg-[#fff] px-3 text-[12px] font-bold text-[#5a3cc2] shadow-[inset_0_-2px_0_rgba(90,60,194,.18),0_6px_12px_-6px_rgba(40,20,110,.6)]">
+          {action}
+        </button>
+      </div>
+    </motion.div>
   );
 }

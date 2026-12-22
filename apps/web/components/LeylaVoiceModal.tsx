@@ -1,5 +1,6 @@
 "use client";
 
+import { EmojiText } from "@/components/ui/Emoji";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, History, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, SquarePen, Users, Volume2, VolumeX, X } from "lucide-react";
@@ -909,7 +910,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         {/* the assistant has just said it in its own words */}
                         {!(m.proposal?.kind === "edit" && m.proposal.source === "ai") && (
                         <div className="cs-message__content">
-                          <div className="cs-message__text">{m.body}</div>
+                          <div className="cs-message__text"><EmojiText text={m.body || ""} size={20} /></div>
                         </div>
                         )}
                         {m.proposal?.kind === "edit" && <ChangeCard card={m} members={members} lang={appLang} busy={busy} onApply={(choice) => applyChange(m, choice)} onDiscard={() => discardCard(m)} onShow={onShowTask} />}

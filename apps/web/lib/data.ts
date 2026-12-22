@@ -96,6 +96,8 @@ export type Task = {
   icon?: string;
   color?: "lilac" | "sky" | "mint" | "butter" | "peach" | "rose";
   repeats?: boolean;
+  /** the team of the people on it */
+  labels?: { text: string; tone: Tone }[];
 };
 
 export const TASKS: Task[] = [

@@ -111,6 +111,15 @@ CREATE TABLE IF NOT EXISTS task_events (
 );
 CREATE INDEX IF NOT EXISTS idx_task_events_task ON task_events(task_id, id);
 
+-- texts of the company in other languages: each is translated once
+CREATE TABLE IF NOT EXISTS translations (
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (company_id, lang, hash)
+);
+
 CREATE TABLE IF NOT EXISTS reminders (
   id TEXT PRIMARY KEY,
   task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,

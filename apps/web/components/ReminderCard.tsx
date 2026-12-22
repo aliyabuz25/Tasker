@@ -7,6 +7,7 @@ import { ReminderFields, ReminderList } from "@/components/Reminders";
 import { type ApiMember } from "@/lib/api";
 import { tChat } from "@/lib/chat";
 import { remindersOf } from "@/lib/reminders";
+import { Emoji } from "@/components/ui/Emoji";
 import { ui } from "@/lib/ui";
 
 type Props = {
@@ -54,7 +55,7 @@ export function ReminderCard({ card, members, lang, busy, waiting, onAccept, onM
           className="mt-1.5 w-full border-0 border-b border-line-strong bg-transparent pb-1 font-display text-[15px] font-semibold text-ink outline-none focus:border-lilac-deep" />
       ) : (
         <h4 className="mt-1.5 font-display text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
-          {p.icon && p.icon !== "🔔" && <span className="mr-1.5" aria-hidden="true">{p.icon}</span>}
+          {p.icon && p.icon !== "🔔" && <Emoji e={p.icon} size={20} className="mr-1.5 align-[-0.25em]" />}
           {p.title || card.body}
         </h4>
       )}

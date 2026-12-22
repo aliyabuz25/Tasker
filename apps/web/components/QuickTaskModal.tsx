@@ -1,7 +1,8 @@
 "use client";
 
+import { Emoji } from "@/components/ui/Emoji";
 import { ui, uiLang } from "@/lib/ui";
-import { ChevronDown, AlertTriangle, BellRing, Calendar, Clock, Mic, Plus, Sparkles, Square, Volume2, X } from "lucide-react";
+import { ChevronDown, AlertTriangle, BellRing, Calendar, Clock, Mic, Plus, Square, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
@@ -339,7 +340,6 @@ export function QuickTaskModal({
       open={open}
       onOpenChange={(o) => { if (!o) onClose(); }}
       title={ui("Yeni tapşırıq və alarm")}
-      description={ui("Təbii dildə yazın — tarix, müddət, icraçı və vaciblik avtomatik tanınır.")}
       maxWidthClass="max-w-[540px]"
     >
       <form onSubmit={submit} className="flex flex-col gap-3.5">
@@ -372,7 +372,7 @@ export function QuickTaskModal({
             <div className="mt-1.5 flex flex-col" role="group" aria-label={ui("Əvvəlki tapşırıqlardan")}>
               {earlier.map((t) => (
                 <button key={t.id} type="button" onClick={() => takeOver(t)} className="flex min-h-9 items-center gap-2 rounded-xl px-2.5 text-left text-[13px] text-ink-2 hover:bg-canvas hover:text-ink">
-                  <span aria-hidden="true" className="w-5 text-center">{t.icon || "·"}</span><span className="truncate">{t.title}</span>
+                  <span aria-hidden="true" className="grid w-5 place-items-center">{t.icon ? <Emoji e={t.icon} size={18} /> : "·"}</span><span className="truncate">{t.title}</span>
                 </button>
               ))}
             </div>
@@ -380,7 +380,7 @@ export function QuickTaskModal({
           {parsed.chips.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-lilac-deep">
-                <Sparkles size={11} /> {ui("Tanındı:")}
+                {ui("Tanındı:")}
               </span>
               {parsed.chips.map((ch, idx) => (
                 <span

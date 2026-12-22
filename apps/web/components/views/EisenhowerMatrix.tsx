@@ -4,6 +4,8 @@ import { ui } from "@/lib/ui";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ApiTask } from "@/lib/api";
+import { TONE, type Tone } from "@/lib/data";
+import { PeopleStack } from "@/components/ui/Stats";
 
 type Props = {
   tasks: ApiTask[];
@@ -53,15 +55,15 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
     }
   }
 
-  const meta: Array<{ id: QuadId; title: string; sub: string; items: ApiTask[]; dot: string }> = [
-    { id: "q1", title: ui("İndi et"), sub: ui("Təcili və Vacib"), items: quads.q1, dot: "bg-rose-deep" },
-    { id: "q2", title: ui("Planlaşdır"), sub: ui("Vacib, təcili deyil"), items: quads.q2, dot: "bg-lilac-deep" },
-    { id: "q3", title: ui("Həvalə et"), sub: ui("Vaxtlı, normal vaciblik"), items: quads.q3, dot: "bg-sky-deep" },
-    { id: "q4", title: ui("Gözlət / Sonra"), sub: ui("Vaxtsız və aşağı prioritet"), items: quads.q4, dot: "bg-mint-deep" },
+  const meta: Array<{ id: QuadId; title: string; sub: string; items: ApiTask[]; tone: Tone }> = [
+    { id: "q1", title: ui("İndi et"), sub: ui("Təcili və Vacib"), items: quads.q1, tone: "rose" },
+    { id: "q2", title: ui("Planlaşdır"), sub: ui("Vacib, təcili deyil"), items: quads.q2, tone: "lilac" },
+    { id: "q3", title: ui("Həvalə et"), sub: ui("Vaxtlı, normal vaciblik"), items: quads.q3, tone: "sky" },
+    { id: "q4", title: ui("Gözlət / Sonra"), sub: ui("Vaxtsız və aşağı prioritet"), items: quads.q4, tone: "mint" },
   ];
 
   return (
-    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       {meta.map((q) => (
         <section
           key={q.id}
@@ -76,18 +78,18 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
             e.preventDefault();
             handleDrop(q.id, e.dataTransfer.getData("text/plain"));
           }}
-          className={`flex min-h-[180px] flex-col rounded-2xl p-3 transition lg:min-h-[240px] ${
-            dragOver === q.id ? "bg-canvas ring-2 ring-lilac-deep/50" : "bg-canvas"
+          className={`column flex min-h-[180px] flex-col rounded-[26px] p-2.5 ${TONE[q.tone].col} lg:min-h-[240px] ${
+            dragOver === q.id ? "outline-2 outline-lilac-deep/60" : ""
           }`}
         >
-          <div className="mb-2.5 flex items-baseline gap-2 px-1">
-            <span aria-hidden="true" className={`h-2 w-2 shrink-0 self-center rounded-full ${q.dot}`} />
-            <h3 className="text-[14px] font-semibold text-ink">{q.title}</h3>
-            <span className="text-[13px] text-ink-3 tabular">{q.items.length}</span>
-            <p className="ml-auto truncate text-[12.5px] text-ink-3">{q.sub}</p>
+          <div className="mb-2.5 flex items-center gap-2 px-1.5 pt-1">
+            <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]"><span className={`h-2.5 w-2.5 rounded-full ${TONE[q.tone].dot}`} /></span>
+            <h3 className="shrink-0 font-display text-[15.5px] font-semibold tracking-[-0.01em] text-ink">{q.title}</h3>
+            <span className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-white/90 px-1.5 font-display text-[12px] font-bold text-ink-2 tabular">{q.items.length}</span>
+            <p className="ml-auto truncate pr-1 text-[12.5px] text-ink-2">{q.sub}</p>
           </div>
 
-          <div className="flex flex-1 flex-col gap-1.5">
+          <div className="flex flex-1 flex-col gap-2">
             {q.items.map((t) => (
               <div
                 key={t.id}
@@ -96,7 +98,7 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
                   e.dataTransfer.setData("text/plain", t.id);
                   e.dataTransfer.effectAllowed = "move";
                 }}
-                className="flex cursor-grab items-center gap-2.5 rounded-xl border border-line bg-white px-3 py-2.5 transition-colors hover:border-line-strong active:cursor-grabbing"
+                className="flex cursor-grab items-center gap-2.5 clay rounded-[18px] border border-white bg-white px-3 py-3 active:cursor-grabbing"
               >
                 <button
                   type="button"
@@ -107,17 +109,18 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
                   <Check size={11} strokeWidth={3} />
                 </button>
                 <button type="button" onClick={() => onSelectTask(t)} className="min-w-0 flex-1 text-left">
-                  <div className="truncate text-[14px] font-medium text-ink">{t.title}</div>
+                  <div className="truncate text-[14px] font-semibold text-ink">{t.title}</div>
                   {t.assignees.length > 0 && (
                     <div className="truncate text-[12.5px] text-ink-3">
                       {t.assignees.map((a) => a.name).join(", ")}
                     </div>
                   )}
                 </button>
+                <PeopleStack names={t.assignees.map((a) => a.name)} max={3} />
               </div>
             ))}
             {q.items.length === 0 && (
-              <div className="grid flex-1 place-items-center py-6 text-[13px] text-ink-3">
+              <div className="grid flex-1 place-items-center rounded-[18px] border-2 border-dashed border-ink/10 py-6 text-[13px] font-medium text-ink-2">
                 {ui("Tapşırığı bura sürüşdürün")}
               </div>
             )}

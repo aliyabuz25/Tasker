@@ -1,15 +1,16 @@
 "use client";
 
 import * as Popover from "@radix-ui/react-popover";
-import { Check, Plus, Repeat, Sparkles, X } from "lucide-react";
+import { Check, Plus, Repeat, X } from "lucide-react";
 import { useState } from "react";
+import { Emoji } from "@/components/ui/Emoji";
 import { api } from "@/lib/api";
 import { addDays, COLOR_NAME, COLORS, dayDate, dayKey, DOT, ENERGY, FILL, ruleText, weekdayShort, type Color, type Rule, type Scope } from "@/lib/tasks";
 import { ui, uiLang } from "@/lib/ui";
 
 const chip = (on: boolean) => `h-8 rounded-full border px-3 text-[12.5px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink"}`;
 const field = "h-9 rounded-xl border border-line bg-white px-2.5 text-[13px] text-ink outline-none focus:border-lilac-deep";
-const ICONS = ["📋", "💼", "📞", "✉️", "👥", "📊", "💰", "🧾", "📦", "🛒", "🚚", "🔧", "🧹", "💻", "📝", "🎯", "🎨", "📣", "📸", "🎂", "🎓", "📚", "🩺", "💊", "🏃", "🧘", "🍽️", "☕", "✈️", "🚗", "🏠", "🔑", "🌱", "🐾", "⭐", "🔥"];
+const ICONS = ["📋", "💼", "📞", "✉️", "👥", "📊", "💰", "🧾", "📦", "🛒", "🚚", "🔧", "🧹", "💻", "📝", "🎯", "🎨", "📣", "📸", "🎂", "🎓", "📚", "🩺", "💊", "🏃", "🧘", "🍽️", "☕", "✈️", "🚗", "🏠", "🔑", "🌱", "🐾", "⭐", "🔥", "🚀", "💡", "🤝", "🎉", "🏆", "📅", "🗂️", "🖨️", "🔒", "💳", "📈", "🎬", "🎵", "🎮", "⚽", "🏋️", "🚴", "🛌", "🧠", "❤️", "🍕", "🍎", "🎁", "👶", "🐶", "🌍", "☀️", "⚡", "💎", "💪"];
 
 /** The round icon of a task: a tap opens icons and colours together. */
 export function LookPicker({ icon, color, onIcon, onColor }: { icon: string; color: Color | null; onIcon: (v: string) => void; onColor: (v: Color | null) => void }) {
@@ -17,7 +18,7 @@ export function LookPicker({ icon, color, onIcon, onColor }: { icon: string; col
     <Popover.Root>
       <Popover.Trigger asChild>
         <button type="button" aria-label={ui("İkon və rəng")} title={ui("İkon və rəng")} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[19px] transition hover:opacity-80 ${FILL[color || "lilac"]}`}>
-          {icon || <Plus size={16} />}
+          {icon ? <Emoji e={icon} size={28} /> : <Plus size={16} />}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -30,9 +31,9 @@ export function LookPicker({ icon, color, onIcon, onColor }: { icon: string; col
               </button>
             ))}
           </div>
-          <div className="mt-3 grid max-h-[180px] grid-cols-7 gap-0.5 overflow-y-auto" role="group" aria-label={ui("İkon")}>
+          <div className="mt-3 grid max-h-[220px] grid-cols-7 gap-0.5 overflow-y-auto" role="group" aria-label={ui("İkon")}>
             {ICONS.map((i) => (
-              <button key={i} type="button" aria-label={i} aria-pressed={icon === i} onClick={() => onIcon(i)} className={`grid h-9 place-items-center rounded-lg text-[18px] transition ${icon === i ? "bg-lilac" : "hover:bg-canvas"}`}>{i}</button>
+              <button key={i} type="button" aria-label={i} aria-pressed={icon === i} onClick={() => onIcon(i)} className={`grid h-9 place-items-center rounded-lg transition hover:scale-110 ${icon === i ? "bg-lilac" : "hover:bg-canvas"}`}><Emoji e={i} size={26} /></button>
             ))}
           </div>
         </Popover.Content>
@@ -171,7 +172,7 @@ export function AiSteps({ title, description, have, onAdd }: { title: string; de
           </>
         )}
         <button type="button" disabled={busy || !title.trim()} onClick={ask} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold text-lilac-ink transition hover:bg-lilac/50 disabled:opacity-50">
-          <Sparkles size={14} /> {busy ? ui("Hazırlanır…") : steps.length ? ui("Yenə təklif et") : ui("AI ilə addımlara böl")}
+          {busy ? ui("Hazırlanır…") : steps.length ? ui("Yenə təklif et") : ui("AI ilə addımlara böl")}
         </button>
       </div>
       {err && <p className="mt-1.5 text-[12.5px] text-rose-ink">{err}</p>}

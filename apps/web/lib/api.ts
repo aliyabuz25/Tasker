@@ -91,6 +91,8 @@ export interface ApiTask {
   duration_min: number | null;
   created_by: string;
   created_at: string;
+  completed_at?: string | null;
+  comment_count?: number;
   assignees: { user_id: string; name: string }[];
   sub_total: number;
   /** its number in the company, in the order the tasks were made */

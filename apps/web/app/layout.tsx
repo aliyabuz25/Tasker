@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Onest } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans, Onest } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
 // Fonts are wired into Tailwind in app/globals.css (@theme → --font-sans / --font-display).
-// One family for all six languages: it has ə (Azerbaijani) and Cyrillic, which most display faces lack.
-const body = Onest({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-onest", display: "swap" });
+// DM Sans has every Latin letter we need, ə included; Bricolage lacks only ə and takes it from DM Sans. Onest is there for Cyrillic.
+const body = DM_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-dm", display: "swap" });
+const display = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-brico", display: "swap" });
+const cyrillic = Onest({ subsets: ["cyrillic"], variable: "--font-onest", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: "Tasker",
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={body.variable} suppressHydrationWarning>
+    <html lang="en" className={`${body.variable} ${display.variable} ${cyrillic.variable}`} suppressHydrationWarning>
       <head>
         <link
           rel="stylesheet"

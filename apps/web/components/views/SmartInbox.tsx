@@ -163,7 +163,7 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
 
   return (
     <div className="flex flex-col gap-7">
-      <form onSubmit={submitQuick} className="rounded-2xl border border-line bg-white p-2.5 pl-4 focus-within:border-lilac-deep">
+      <form onSubmit={submitQuick} className="clay rounded-[20px] border border-white bg-white p-2.5 pl-4 focus-within:border-lilac-deep">
         <div className="flex items-center gap-2.5">
           <Plus size={18} className="shrink-0 text-ink-3" />
           <input

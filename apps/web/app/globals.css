@@ -2,26 +2,26 @@
 
 /* ───────────────────────── Kanbo design tokens ───────────────────────── */
 @theme {
-  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-onest), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-dm), var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-brico), var(--font-dm), var(--font-onest), ui-sans-serif, sans-serif;
 
   /* surfaces */
-  --color-canvas: #f4f4f7; /* sidebar, columns, quiet fills */
-  --color-sheet: #ffffff; /* main panel */
+  --color-canvas: #f3edf5; /* cream with a hint of lilac */
+  --color-sheet: #fffdf9; /* main panel */
   --color-card: #ffffff;
-  --color-line: #eae9ee;
-  --color-line-strong: #dbd9e2;
+  --color-line: #ebe4ef;
+  --color-line-strong: #ddd4e3;
 
   /* ink */
-  --color-ink: #1d1b24;
-  --color-ink-2: #55525f;
-  --color-ink-3: #75717f;
+  --color-ink: #23212b;
+  --color-ink-2: #5d5869;
+  --color-ink-3: #706a7e; /* darker than in the design, so small text stays readable */
 
   /* pastels (fills) */
   --color-peach: #ffd6c2;
   --color-mint: #cdefd9;
   --color-sky: #cfe3ff;
-  --color-lilac: #ebe6ff;
+  --color-lilac: #e2d9ff;
   --color-butter: #fff1b8;
   --color-rose: #ffd3dd;
 
@@ -29,7 +29,7 @@
   --color-peach-deep: #f08b5e;
   --color-mint-deep: #2f9a63;
   --color-sky-deep: #4f8fea;
-  --color-lilac-deep: #6b4ce0;
+  --color-lilac-deep: #7a57e4;
   --color-butter-deep: #d9a62b;
   --color-rose-deep: #e0466e;
 
@@ -138,30 +138,42 @@
 @media (prefers-reduced-motion: reduce) {
   .modal-card-3d { animation: none; }
 }
-/* a surface that lies on the page: a hairline, no shadow. Only things that float above the page get one. */
-.clay { border: 1px solid var(--color-line); }
-
-/* Desktop: the blush sidebar sits flush left and runs behind the page. The page's rounded left corners leave the sidebar with
-   two inward curves, top right and bottom right, that hold the page like a tab; its shadow falls on the sidebar. */
-@media (min-width: 768px) {
-  .side-shell { background: linear-gradient(180deg, #fef5f7 0%, #fbeaee 100%); }
-  .side-sheet {
-    border-radius: 24px 0 0 24px;
-    box-shadow:
-      -1px 0 0 rgba(190, 110, 132, 0.16),
-      -4px 0 8px -2px rgba(120, 50, 72, 0.12),
-      -14px 0 28px -10px rgba(120, 50, 72, 0.2);
-  }
-  [data-theme="dark"] .side-shell { background: linear-gradient(180deg, #21171b 0%, #2a1c21 100%); }
-  [data-theme="dark"] .side-sheet {
-    box-shadow:
-      -1px 0 0 rgba(255, 220, 230, 0.1),
-      -4px 0 8px -2px rgba(0, 0, 0, 0.5),
-      -14px 0 28px -8px rgba(0, 0, 0, 0.6);
-  }
+/* clay: things that lie on the page have a lit top edge, a thick bottom one and a soft shadow */
+.clay {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -3px 0 rgba(35, 33, 43, 0.035),
+    0 1px 1px rgba(35, 33, 43, 0.04),
+    0 4px 8px -4px rgba(70, 50, 110, 0.12),
+    0 16px 30px -18px rgba(70, 50, 110, 0.42);
 }
-.side-tab { --color-ink-3: #6b6674; } /* small text stays readable on the pink */
-[data-theme="dark"] .side-tab { --color-ink-3: #968c90; }
+.sheet {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, 1), rgba(255, 253, 249, 0) 60%),
+    #fffdf9;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 rgba(35, 33, 43, 0.03),
+    0 40px 80px -40px rgba(70, 40, 120, 0.35),
+    0 12px 24px -16px rgba(70, 40, 120, 0.15);
+}
+.clay-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -4px 0 rgba(70, 50, 110, 0.05),
+    0 2px 4px rgba(35, 33, 43, 0.04),
+    0 30px 50px -30px rgba(70, 50, 110, 0.45);
+}
+.column { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.today-card { background: linear-gradient(135deg, #fff1b8, #ffe9d9 50%, #e2d9ff); }
+[data-theme="dark"] .clay { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 16px 30px -18px rgba(0, 0, 0, 0.8); }
+[data-theme="dark"] .clay-panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 30px 50px -30px rgba(0, 0, 0, 0.9); }
+[data-theme="dark"] .sheet { background: var(--color-sheet); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 40px 80px -40px rgba(0, 0, 0, 0.9); }
+[data-theme="dark"] .column { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+[data-theme="dark"] .today-card { background: linear-gradient(135deg, #2b2616, #2b1f18 50%, #241f38); }
+[data-theme="dark"] .glow { opacity: 0.16; }
+[data-theme="dark"] .dark-dim { opacity: 0.12; }
+[data-theme="dark"] .grain { opacity: 0.15; }
 /* what lies behind an open window: black in both themes (the ink token turns white in the dark one) */
 .dim { background: rgba(20, 20, 24, 0.4); }
 [data-theme="dark"] .dim { background: rgba(0, 0, 0, 0.7); }

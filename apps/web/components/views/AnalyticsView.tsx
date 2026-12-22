@@ -62,29 +62,29 @@ export function AnalyticsView({
   }, [tasks, members, branches, uiLang()]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end md:gap-4">
         {[
           [`${stats.completionPct}%`, ui("Tamamlanma"), `${stats.done}/${stats.active} ${ui("tapşırıq")}`],
           [`${stats.onTimePct}%`, ui("Vaxtında icra"), `${stats.overdue} ${ui("gecikən")}`],
           [ui(`${stats.totalHours} saat`), ui("Planlı iş yükü"), ui("Açıq tapşırıqlar")],
-        ].map(([value, label, more]) => (
-          <div key={label}>
-            <div className="text-[13px] text-ink-2">{label}</div>
-            <div className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular">{value}</div>
-            <div className="text-[12.5px] text-ink-3 tabular">{more}</div>
+        ].map(([value, label, more], i) => (
+          <div key={label} className={`column rounded-[24px] p-4 ${["bg-peach/60", "bg-mint/60", "bg-sky/60 col-span-2 md:col-span-1"][i]}`}>
+            <div className="text-[13px] font-semibold text-ink-2">{label}</div>
+            <div className="font-display text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink tabular">{value}</div>
+            <div className="text-[12.5px] text-ink-2 tabular">{more}</div>
           </div>
         ))}
-        <button type="button" onClick={onExportCsv} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-medium text-ink hover:bg-canvas sm:ml-auto">
+        <button type="button" onClick={onExportCsv} className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-[13px] border border-line bg-white px-3 text-[13px] font-semibold text-ink hover:border-line-strong md:col-span-1">
           <Download size={15} /> {ui("CSV ixrac et")}
         </button>
       </div>
 
       {/* 7-day SVG activity + Status distribution */}
-      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <section className="min-w-0">
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-[15px] font-semibold text-ink">{ui("Son 7 Günlük Aktivlik")}</h3>
+            <h3 className="font-display text-[16px] font-semibold text-ink">{ui("Son 7 Günlük Aktivlik")}</h3>
             <div className="flex items-center gap-3 text-[12.5px] text-ink-3">
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-lilac-deep" /> {ui("Yaradılan")}</span>
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-mint-deep" /> {ui("Bitirilən")}</span>
@@ -97,8 +97,8 @@ export function AnalyticsView({
               const h2 = Math.max(2, Math.round((d.completed / stats.maxDay) * 112));
               return (
                 <g key={d.label}>
-                  <rect x={x} y={124 - h1} width="16" height={h1} rx="3" className="fill-lilac-deep" />
-                  <rect x={x + 20} y={124 - h2} width="16" height={h2} rx="3" className="fill-mint-deep" />
+                  <rect x={x} y={124 - h1} width="16" height={h1} rx="6" className="fill-lilac-deep" />
+                  <rect x={x + 20} y={124 - h2} width="16" height={h2} rx="6" className="fill-mint-deep" />
                   <text x={x + 18} y="144" textAnchor="middle" fontSize="10.5" fill="currentColor" opacity="0.55">
                     {d.label}
                   </text>
@@ -108,8 +108,8 @@ export function AnalyticsView({
           </svg>
         </section>
 
-        <section className="min-w-0">
-          <h3 className="mb-3 text-[15px] font-semibold text-ink">{ui("Status Bölgüsü")}</h3>
+        <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
+          <h3 className="mb-3 font-display text-[16px] font-semibold text-ink">{ui("Status Bölgüsü")}</h3>
           <div className="flex flex-col gap-3">
             {stats.statusBars.map((b) => {
               const pct = stats.active ? Math.round((b.count / stats.active) * 100) : 0;
@@ -119,7 +119,7 @@ export function AnalyticsView({
                     <span className="text-ink-2">{b.label}</span>
                     <span className="text-ink tabular">{b.count}</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]">
+                  <div className="h-2 overflow-hidden rounded-full bg-ink/[0.07]">
                     <div className={`h-full rounded-full ${b.cls}`} style={{ width: `${pct}%` }} />
                   </div>
                 </div>
@@ -130,8 +130,8 @@ export function AnalyticsView({
       </div>
 
       {/* Team completion leaderboard */}
-      <section className="min-w-0">
-        <h3 className="mb-3 text-[15px] font-semibold text-ink">{ui("Komanda Məhsuldarlıq Cədvəli")}</h3>
+      <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
+        <h3 className="mb-3 font-display text-[16px] font-semibold text-ink">{ui("Komanda Məhsuldarlıq Cədvəli")}</h3>
         <table className="w-full text-left text-[14px] tabular">
           <thead className="text-[12.5px] text-ink-3">
             <tr>

@@ -14,7 +14,7 @@ import {
   Plus,
   Search,
   Settings,
-  Sparkles,
+  MessageCircle,
   Sun,
   Timer,
   Users,
@@ -115,7 +115,7 @@ export function CommandPaletteModal({
         label: ui("Tasker AI Çat"),
         meta: ui("Səsli və yazılı planlayıcı"),
         shortcut: "V",
-        icon: <Sparkles size={15} />,
+        icon: <MessageCircle size={15} />,
         run: wrap(onOpenVoice),
       },
       {

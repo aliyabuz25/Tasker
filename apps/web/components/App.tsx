@@ -2,14 +2,13 @@
 
 import { InviteDialog, InviteWelcome, useInviteToken } from "@/components/InviteScreens";
 import { UpdateNotice } from "@/components/UpdateNotice";
-import { fold, setUiLang, ui, uiMonth } from "@/lib/ui";
+import { dateText, fold, setUiLang, ui, uiMonth } from "@/lib/ui";
 import { io } from "socket.io-client";
 import {
   BarChart3,
   BellRing,
   CalendarRange,
   Check,
-  ChevronDown,
   Inbox,
   KanbanSquare,
   LayoutGrid,
@@ -21,14 +20,15 @@ import {
   RotateCcw,
   Search,
   Settings,
-  Sparkles,
+  MessageCircle,
+  ChartGantt,
   Timer,
   Trash2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { needsWhatsApp, WhatsAppStep } from "@/components/WhatsAppStep";
@@ -37,7 +37,7 @@ import { QuickTaskModal } from "@/components/QuickTaskModal";
 import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { FocusTimer } from "@/components/FocusTimer";
 import { useFocusTimer } from "@/lib/focus";
-import { colorOf, dueText, foldSeries } from "@/lib/tasks";
+import { addDays, colorOf, dayKey, dueText, foldSeries, isLate, isOpen, mondayOf } from "@/lib/tasks";
 import { getTaskAlarmPref, playAlarmSound, type AlarmSound } from "@/lib/alarms";
 import { AuthField, AuthShell, AuthStep } from "@/components/AuthScreen";
 import { PhoneField } from "@/components/ui/PhoneField";
@@ -45,13 +45,22 @@ import { phoneReady, prettyPhone } from "@/lib/phone";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { Backdrop, Sidebar } from "@/components/Sidebar";
+import { BounceText, CountUp } from "@/components/motion";
+import { BlobTabs } from "@/components/ui/BlobTabs";
+import { LogoMark, PingDot } from "@/components/ui/Brand";
+import { InkButton, Segmented, Switch } from "@/components/ui/Controls";
+import { PeopleStack, ProgressRing, Stat } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
+import { Timeline } from "@/components/views/Timeline";
+import { Celebrate, type Finished } from "@/components/Celebrate";
+import { forgetTranslations, setTranslate, translateOn, useTranslated } from "@/lib/translate";
 import { AlarmsHub } from "@/components/views/AlarmsHub";
 import { AnalyticsView } from "@/components/views/AnalyticsView";
 import { EisenhowerMatrix } from "@/components/views/EisenhowerMatrix";
 import { SmartInbox } from "@/components/views/SmartInbox";
 import { StructuredTimeline } from "@/components/views/StructuredTimeline";
-import type { BoardFilter, ColumnId, Task as KanboTask } from "@/lib/data";
+import { TONE, type BoardFilter, type ColumnId, type Task as KanboTask, type Tone } from "@/lib/data";
 import { LANGUAGES, getSavedLang, saveLang, tMemory, type LangCode } from "@/lib/memory";
 import {
   api,
@@ -64,52 +73,13 @@ import {
   type ApiUser,
 } from "@/lib/api";
 
-type ViewId = "board" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "team" | "ai";
+type ViewId = "board" | "timeline" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "team" | "ai";
 
 const fmtDate = (iso: string | null) => {
   if (!iso) return ui("Tarixsiz");
   const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
   return `${d.getUTCDate()} ${uiMonth(d)}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 };
-
-const I18N = {
-  az: {
-    board: "Lövhə", day: "Gün planı", team: "Komanda", ai: "Ayarlar",
-    branches: "Komandalar", allBranches: "Bütün komandalar", search: "Tapşırıq axtar…",
-    done: "Tamamlandı", late: "Gecikir", all: "Hamısı", mine: "Mənim", urgent: "Təcili",
-    editProfile: "Profili redaktə et", voiceReady: "Səsli xatırlatma üçün hazırdır", voiceTitle: "Səsli asistan",
-    addMember: "İşçi əlavə et", addBranch: "Komanda əlavə et", openTasks: "Açıq tapşırıq",
-    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Bağla", save: "Yadda saxla", logout: "Çıxış",
-    darkMode: "Tünd rejim", lightMode: "İşıqlı rejim",
-  },
-  tr: {
-    board: "Pano", day: "Gün Planı", team: "Ekip", ai: "Ayarlar",
-    branches: "Şubeler", allBranches: "Tüm şubeler", search: "Görev ara…",
-    done: "Tamamlandı", late: "Geciken", all: "Tümü", mine: "Benim", urgent: "Acil",
-    editProfile: "Profili düzenle", voiceReady: "Sesli hatırlatma için hazır", voiceTitle: "Sesli asistan",
-    addMember: "Üye ekle", addBranch: "Şube ekle", openTasks: "Açık görev",
-    avatarPack: "Avatar paketi seçin", fullName: "Ad Soyad", language: "Dil", close: "Kapat", save: "Kaydet", logout: "Çıkış",
-    darkMode: "Koyu mod", lightMode: "Açık mod",
-  },
-  en: {
-    board: "Board", day: "Day Plan", team: "Team", ai: "Settings",
-    branches: "Branches", allBranches: "All branches", search: "Search tasks…",
-    done: "Completed", late: "Overdue", all: "All", mine: "Mine", urgent: "Urgent",
-    editProfile: "Edit profile", voiceReady: "Ready for voice reminders", voiceTitle: "Voice assistant",
-    addMember: "Add member", addBranch: "Add branch", openTasks: "Open tasks",
-    avatarPack: "Choose avatar", fullName: "Full name", language: "Language", close: "Close", save: "Save", logout: "Sign out",
-    darkMode: "Dark mode", lightMode: "Light mode",
-  },
-  ru: {
-    board: "Доска", day: "План дня", team: "Команда", ai: "Настройки",
-    branches: "Филиалы", allBranches: "Все филиалы", search: "Поиск задач…",
-    done: "Готово", late: "Просрочено", all: "Все", mine: "Мои", urgent: "Срочно",
-    editProfile: "Редактировать профиль", voiceReady: "Готов к голосовым задачам", voiceTitle: "Голосовой ассистент",
-    addMember: "Добавить участника", addBranch: "Добавить филиал", openTasks: "Открытые задачи",
-    avatarPack: "Выберите аватар", fullName: "Имя и фамилия", language: "Язык", close: "Закрыть", save: "Сохранить", logout: "Выход",
-    darkMode: "Тёмная тема", lightMode: "Светлая тема",
-  },
-} as const;
 
 const AVATAR_PACK = [
   { id: "elif", src: "/avatars/elif-demir.svg", label: "Avatar 1" },
@@ -122,24 +92,8 @@ const AVATAR_PACK = [
   { id: "sam", src: "/avatars/sam-rivera.svg", label: "Avatar 8" },
 ];
 
-const REST: ViewId[] = ["matrix", "analytics", "team", "ai"];   // looked at now and then: behind "more", as on the phone
 
-function SideItem({ on, onClick, icon, label, count }: { on: boolean; onClick: () => void; icon: React.ReactNode; label: string; count?: number }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={on ? "page" : undefined}
-      className={`flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] transition-colors ${
-        on ? "bg-ink/[0.07] font-semibold text-ink" : "font-medium text-ink-2 hover:bg-ink/[0.04] hover:text-ink"
-      }`}
-    >
-      <span className={on ? "text-lilac-deep" : "text-ink-3"}>{icon}</span>
-      {label}
-      {count ? <span className="ml-auto text-[12px] font-normal text-ink-3 tabular">{count}</span> : null}
-    </button>
-  );
-}
+const TEAM_TONES: Tone[] = ["mint", "sky", "lilac", "butter", "rose"];
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -149,6 +103,8 @@ export default function App() {
   const [members, setMembers] = useState<ApiMember[]>([]);
   const [tasks, setTasks] = useState<ApiTask[]>([]);
   const [toastErr, setToastErr] = useState("");
+  const [finished, setFinished] = useState<Finished | null>(null);
+  useEffect(() => { if (!finished) return; const h = setTimeout(() => setFinished(null), 6000); return () => clearTimeout(h); }, [finished]);
   const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
   const [removing, setRemoving] = useState<ApiMember | null>(null);
   const [saving, setSaving] = useState(false);
@@ -235,12 +191,11 @@ export default function App() {
 
   // Profile edit + PFP pack modal
   const [moreOpen, setMoreOpen] = useState(false);
-  const [navMore, setNavMore] = useState(false);
-  useEffect(() => { if (REST.includes(view)) setNavMore(true); }, [view]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profName, setProfName] = useState("");
   const [profLang, setProfLang] = useState("az");
   const [profPfp, setProfPfp] = useState("");
+  const [profTr, setProfTr] = useState(true);
   const [myPfp, setMyPfp] = useState("");
 
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -536,14 +491,17 @@ export default function App() {
     }
   }
 
-  async function advanceTask(t: ApiTask, nextStatus: string) {
+  async function setStatus(id: string, status: string) {
+    const was = tasks.find((t) => t.id === id);
     try {
-      await api("PATCH", `/tasks/${t.id}`, { status: nextStatus });
+      await api("PATCH", `/tasks/${id}`, { status });
+      if (status === "done" && was && was.status !== "done") setFinished({ key: Date.now(), id, title: inMine(was.title), from: was.status });
       if (co) await loadAll(co.id);
     } catch (err) {
       showErr(err);
     }
   }
+  const advanceTask = (t: ApiTask, nextStatus: string) => setStatus(t.id, nextStatus);
 
   async function submitQuickAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -582,15 +540,20 @@ export default function App() {
 
   const memberBranchMap = useMemo(() => new Map(members.map((m) => [m.id, m.branch_id])), [members]);
 
+  // the lists show what people wrote in the reader's language; the edit window gets the task as it was written
+  const inMine = useTranslated(tasks.map((t) => t.title), lang);
+  const shownTasks = useMemo(() => tasks.map((t) => { const title = inMine(t.title); return title === t.title ? t : { ...t, title }; }), [tasks, inMine]);
+  const openTask = (id: string) => { const t = tasks.find((x) => x.id === id); if (t) setEditTask(t); };
+
   const filteredTasks = useMemo(() => {
-    const q = fold(search.trim());
-    return tasks.filter((t) => {
+    const q = fold(search.trim()), written = new Map(q ? tasks.map((t) => [t.id, t.title]) : []);
+    return shownTasks.filter((t) => {
       if (t.status === "cancelled") return false;
       if (branchFilter && !t.assignees.some((a) => memberBranchMap.get(a.user_id) === branchFilter)) return false;
-      if (q && !fold(t.title).includes(q)) return false;
+      if (q && !fold(t.title).includes(q) && !fold(written.get(t.id) || "").includes(q)) return false;
       return true;
     });
-  }, [tasks, branchFilter, search, memberBranchMap]);
+  }, [tasks, shownTasks, branchFilter, search, memberBranchMap]);
 
   // a repeating task is one line everywhere but in the day plan
   const foldedTasks = useMemo(() => foldSeries(filteredTasks), [filteredTasks]);
@@ -616,42 +579,25 @@ export default function App() {
       color: t.color ? colorOf(t) : undefined,
       repeats: Boolean(t.rule),
       due: dueText(t),
-      dueTone: t.due_at && t.status !== "done" && new Date(t.due_at) < new Date() ? "late" : undefined,
+      dueTone: isLate(t) ? "late" : t.due_at && dayKey(t.due_at) === dayKey() ? "today" : undefined,
+      labels: branches.filter((b) => t.assignees.some((a) => memberBranchMap.get(a.user_id) === b.id)).slice(0, 2).map((b) => ({ text: b.name, tone: TEAM_TONES[branches.indexOf(b) % TEAM_TONES.length] })),
       assignees: [],
       people: t.assignees.map((a) => a.name),
-      comments: 0,
+      comments: t.comment_count || 0,
       attachments: 0,
       checklist: [t.sub_done || 0, t.sub_total || 0] as [number, number],
       estimate: t.duration_min ? ui(`${t.duration_min} dəq`) : undefined,
     }));
-  }, [visibleBoardTasks, lang]);
+  }, [visibleBoardTasks, lang, branches, memberBranchMap]);
 
-  const handleKanboDrop = useCallback(async (id: string, col: ColumnId) => {
-    const colToStatus: Record<ColumnId, string> = { backlog: "todo", progress: "in_progress", review: "review", done: "done" };
-    const nextStatus = colToStatus[col];
+  const hop = (id: string, status?: string) => {
     const t = tasks.find((x) => x.id === id);
-    if (!t || t.status === nextStatus) return;
+    if (!t || !status || t.status === status) return;
     setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
-    try {
-      await api("PATCH", `/tasks/${id}`, { status: nextStatus });
-      if (co) await loadAll(co.id);
-    } catch (err) {
-      showErr(err);
-    }
-  }, [tasks, co, loadAll, showErr]);
-
-  const handleKanboAdvance = useCallback(async (id: string) => {
-    const t = tasks.find((x) => x.id === id);
-    if (!t) return;
-    const nextMap: Record<string, string> = { todo: "in_progress", in_progress: "review", review: "done", done: "todo" };
-    setHops((h) => ({ ...h, [id]: (h[id] || 0) + 1 }));
-    try {
-      await api("PATCH", `/tasks/${id}`, { status: nextMap[t.status] || "in_progress" });
-      if (co) await loadAll(co.id);
-    } catch (err) {
-      showErr(err);
-    }
-  }, [tasks, co, loadAll, showErr]);
+    setStatus(id, status);
+  };
+  const handleKanboDrop = (id: string, col: ColumnId) => hop(id, { backlog: "todo", progress: "in_progress", review: "review", done: "done" }[col]);
+  const handleKanboAdvance = (id: string) => hop(id, ({ todo: "in_progress", in_progress: "review", review: "done", done: "todo" } as Record<string, string>)[tasks.find((x) => x.id === id)?.status || ""]);
 
   const doneCount = foldedTasks.filter((t) => t.status === "done").length;
   const openCount = foldedTasks.length - doneCount;
@@ -741,6 +687,7 @@ export default function App() {
 
   const ALL_NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
     { id: "board", label: L.board, icon: <KanbanSquare size={16} />, count: openCount },
+    { id: "timeline", label: ui("Zaman xətti"), icon: <ChartGantt size={16} /> },
     { id: "day", label: L.day, icon: <CalendarRange size={16} /> },
     { id: "alarms", label: L.alarms, icon: <BellRing size={16} />, count: remindersCount || undefined },
     { id: "inbox", label: L.inbox, icon: <Inbox size={16} />, count: inboxCount || undefined },
@@ -750,201 +697,195 @@ export default function App() {
     { id: "ai", label: L.ai, icon: <Settings size={16} />, ownerOnly: true },
   ];
   const NAV = ALL_NAV.filter((n) => !n.ownerOnly || co.role === "owner");
-  const pageWidth = view === "board" || view === "matrix" ? "max-w-[1280px]" : "max-w-[860px]";
+  const pageWidth = ["board", "timeline", "matrix", "team", "analytics"].includes(view) ? "max-w-[1600px]" : "max-w-[900px]";
   const openProfile = () => {
     setProfName(me.full_name);
     setProfLang(lang);
     setProfPfp(myPfp);
+    setProfTr(translateOn());
     setProfileOpen(true);
   };
 
+  const today = dayKey(), monday = mondayOf(today);
+  const tally = (list: ApiTask[]) => ({ done: list.filter((t) => t.status === "done").length, total: list.length });
+  const alive = shownTasks.filter((t) => t.status !== "cancelled");
+  const mineToday = tally(alive.filter((t) => t.due_at && dayKey(t.due_at) === today && t.assignees.some((a) => a.user_id === me.id)));
+  const allToday = tally(filteredTasks.filter((t) => t.due_at && dayKey(t.due_at) === today));
+  const week = tally(filteredTasks.filter((t) => t.due_at && dayKey(t.due_at) >= monday && dayKey(t.due_at) <= addDays(monday, 6)));
+  const nextTasks = foldedTasks.filter((t) => isOpen(t) && t.due_at && !isLate(t)).sort((a, b) => +new Date(a.due_at!) - +new Date(b.due_at!)).slice(0, 3);
+  const shipped = Array.from({ length: 8 }, (_, i) => addDays(today, i - 7)).map((d) => filteredTasks.filter((t) => t.status === "done" && t.completed_at && dayKey(t.completed_at) === d).length);
+  const everything = foldSeries(alive);
+  const teams = [
+    { id: null as string | null, name: L.allBranches, tone: "peach" as Tone, ...tally(everything) },
+    ...branches.map((b, i) => ({ id: b.id as string | null, name: b.name, tone: TEAM_TONES[i % TEAM_TONES.length], ...tally(everything.filter((t) => t.assignees.some((a) => memberBranchMap.get(a.user_id) === b.id))) })),
+  ];
+  const team = teams.find((b) => b.id === branchFilter) || teams[0];
+  const TABS: ViewId[] = ["board", "timeline", "day", "alarms", "team", "inbox"];
+  const here = NAV.find((n) => n.id === view)!;
+  // on a tab the title says whose work this is; the other pages have no tab, so there it is the page's own name
+  const title = TABS.includes(view) ? (branchFilter ? team.name : co.name) : here.label;
+  const progress = Math.round((doneCount / Math.max(1, openCount + doneCount)) * 100);
+  const canInvite = co.role !== "employee";
+  const roleName = ui(co.role === "owner" ? "Admin / Sahib" : co.role === "manager" ? "Menecer" : "İşçi");
+  const pickTeam = (id: string | null) => setBranchFilter(id);
+  const searchFor = (v: string) => { setSearch(v); if (view !== "board") switchView("board"); };
+  const photo = (size: string) => (
+    <span className={`grid ${size} place-items-center overflow-hidden rounded-full bg-peach text-[13px] font-bold text-peach-ink ring-2 ring-white`}>
+      {myPfp ? <img src={myPfp} alt="" className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+
   return (
-    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink side-shell md:h-screen md:overflow-hidden">
-      {/* Desktop Sidebar (07-kanbo) */}
-      <aside className="side-tab relative z-20 hidden h-screen w-[232px] shrink-0 flex-col overflow-hidden px-3 pb-3 pt-5 md:sticky md:top-0 md:flex">
-        <div className="px-2.5">
-          <div className="text-[18px] font-semibold tracking-[-0.02em] text-ink">Tasker</div>
-          <div className="truncate text-[12.5px] text-ink-3">{co.name}</div>
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-canvas text-ink md:h-screen md:flex-row md:overflow-hidden">
+      <Backdrop />
+      <Sidebar
+        company={co.name}
+        search={search}
+        onSearch={searchFor}
+        searchRef={searchRef}
+        searchLabel={L.search}
+        closeLabel={L.close}
+        onCommand={() => setCmdOpen(true)}
+        links={[
+          { id: "chat", label: "Tasker AI", icon: <MessageCircle size={16} />, on: false, go: () => setVoiceOpen(true) },
+          ...NAV.filter((n) => !TABS.includes(n.id)).map((n) => ({ id: n.id, label: n.label, icon: n.icon, count: n.count, on: view === n.id, go: () => switchView(n.id) })),
+        ]}
+        teamsLabel={L.branches}
+        teams={teams}
+        team={branchFilter}
+        onTeam={pickTeam}
+        onAddTeam={canInvite ? () => setAddMode("branch") : undefined}
+        addTeamLabel={L.addBranch}
+        today={mineToday}
+        onToday={() => switchView("day")}
+        me={{ name: me.full_name, role: roleName, photo: myPfp }}
+        onProfile={openProfile}
+        profileLabel={L.editProfile}
+      />
+
+      {/* Mobile: brand, search, profile and the teams */}
+      <div className="relative z-10 px-4 pb-3 pt-3 md:hidden">
+        <div className="flex items-center gap-2.5">
+          <LogoMark size={34} />
+          <span className="font-display text-[20px] font-bold tracking-[-0.02em]">Tasker</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink-2">{co.name}</span>
+          <button type="button" onClick={() => setMobileSearchOpen((o) => !o)} aria-label={L.search} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/60 text-ink-2">
+            {mobileSearchOpen ? <X size={18} /> : <Search size={18} />}
+          </button>
+          <button type="button" onClick={openProfile} aria-label={L.editProfile} className="shrink-0">{photo("h-9 w-9")}</button>
         </div>
-
-        <label className="mt-5 flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-2.5 text-[13px] text-ink-3 focus-within:border-lilac-deep">
-          <Search size={15} />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (view !== "board") switchView("board");
-            }}
-            placeholder={L.search}
-            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label={L.close}
-              className="grid h-5 w-5 place-items-center rounded-md text-ink-3 hover:bg-ink/[0.08] hover:text-ink"
-            >
-              <X size={13} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              aria-label={ui("Əmr paneli")}
-              className="rounded-md px-1 py-0.5 text-[12.5px] text-ink-3 transition hover:text-ink"
-            >
-              ⌘K
-            </button>
-          )}
-        </label>
-
-        <button
-          type="button"
-          onClick={() => setQuickCreateStatus("todo")}
-          className="mt-2 flex h-9 items-center gap-2 rounded-xl bg-ink px-2.5 text-[13px] font-medium text-white transition hover:opacity-90"
-        >
-          <Plus size={16} />
-          <span className="truncate">{L.newTask}</span>
-        </button>
-
-        <div className="no-scrollbar mt-4 min-h-0 flex-1 overflow-y-auto">
-          <nav className="flex flex-col gap-0.5">
-            {NAV.filter((n) => !REST.includes(n.id)).map((n) => (
-              <Fragment key={n.id}>
-                <SideItem on={view === n.id} onClick={() => switchView(n.id)} icon={n.icon} label={n.label} count={n.count} />
-                {n.id === "day" && <SideItem on={false} onClick={() => setVoiceOpen(true)} icon={<Sparkles size={16} className="text-lilac-deep" />} label="Tasker AI" />}
-              </Fragment>
+        {mobileSearchOpen && (
+          <label className="mt-3 flex h-11 items-center gap-2 rounded-2xl border border-white/70 bg-white/80 px-3 text-[16px] text-ink-3">
+            <Search size={15} />
+            <input autoFocus value={search} onChange={(e) => searchFor(e.target.value)} placeholder={L.search} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3" />
+            {search && (
+              <button type="button" onClick={() => setSearch("")} aria-label={L.close} className="grid h-6 w-6 place-items-center rounded-lg text-ink-3">
+                <X size={14} />
+              </button>
+            )}
+          </label>
+        )}
+        {branches.length > 0 && (
+          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+            {teams.map((b) => (
+              <button key={b.id || "all"} type="button" onClick={() => pickTeam(b.id)} aria-pressed={b.id === branchFilter} className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-[13px] font-semibold ${b.id === branchFilter ? "clay bg-white text-ink" : "bg-white/50 text-ink-2"}`}>
+                <span className={`h-2.5 w-2.5 rounded-full ${TONE[b.tone].dot}`} />
+                {b.name}
+                <span className="font-medium text-ink-3 tabular">{Math.round((b.done / Math.max(1, b.total)) * 100)}%</span>
+              </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setNavMore((o) => !o)}
-              aria-expanded={navMore}
-              className="mt-3 flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-[13.5px] font-medium text-ink-3 transition-colors hover:bg-ink/[0.04] hover:text-ink"
-            >
-              <ChevronDown size={16} className={`transition-transform ${navMore ? "" : "-rotate-90"}`} />
-              {ui("Daha çox")}
-            </button>
-            {navMore && NAV.filter((n) => REST.includes(n.id)).map((n) => (
-              <SideItem key={n.id} on={view === n.id} onClick={() => switchView(n.id)} icon={n.icon} label={n.label} count={n.count} />
-            ))}
-          </nav>
+          </div>
+        )}
+      </div>
 
-          {branches.length > 0 && (
-            <div className="mt-5 flex flex-col gap-0.5">
-              <div className="px-2.5 pb-1 text-[12.5px] text-ink-3">{L.branches}</div>
-              {[{ id: null as string | null, name: L.allBranches }, ...branches].map((b) => (
-                <button
-                  key={b.id || "all"}
-                  type="button"
-                  onClick={() => setBranchFilter(b.id)}
-                  aria-pressed={branchFilter === b.id}
-                  className={`shrink-0 truncate rounded-xl px-2.5 py-1.5 text-left text-[13px] font-medium ${
-                    branchFilter === b.id ? "bg-ink/[0.07] text-ink" : "text-ink-2 hover:bg-ink/[0.04]"
-                  }`}
-                >
-                  {b.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={openProfile}
-          title={L.editProfile}
-          className="mt-3 flex h-11 shrink-0 items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-ink/[0.04]"
-        >
-          <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-lilac text-[13px] font-semibold text-lilac-ink">
-            {myPfp ? <img src={myPfp} alt="" className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{me.full_name}</span>
-        </button>
-      </aside>
-
-      {/* Main Floating Sheet (07-kanbo) */}
-      <main className="side-sheet relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:overflow-hidden">
-        <div className="flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:h-full md:min-h-0">
-          {/* Header */}
-          <header className="px-4 pt-4 pb-1 md:px-8 md:pt-8">
-            <div className={`mx-auto ${pageWidth}`}>
-            <div className="flex items-center justify-between gap-3">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:py-3 md:pr-3">
+        <div className="sheet flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] border border-white/90 md:rounded-[30px]">
+          {/* whose work this is, and how it stands */}
+          <header className="flex items-center gap-4 px-4 pt-4 md:px-7 md:pt-[18px]">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <span className={`grid h-[46px] w-[46px] shrink-0 -rotate-6 place-items-center rounded-[16px] border-2 border-ink text-ink shadow-[3px_3px_0_var(--color-ink)] md:h-[50px] md:w-[50px] [&_svg]:h-5 [&_svg]:w-5 ${TONE[team.tone].chip}`}>
+                {here.icon}
+              </span>
               <div className="min-w-0">
-                <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] text-ink md:text-[24px]">
-                  {NAV.find((n) => n.id === view)?.label}
-                </h1>
-                {view !== "ai" && (
-                  <p className="truncate text-[13px] text-ink-3 tabular">
-                    {branchFilter ? `${branches.find((b) => b.id === branchFilter)?.name}: ` : ""}
-                    {ui(`${openCount} açıq`)}, {ui(`${doneCount} bitib`)}
-                    {lateCount ? <span className="font-medium text-rose-ink">, {ui(`${lateCount} gecikir`)}</span> : null}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1 md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileSearchOpen((s) => !s)}
-                  aria-label={L.search}
-                  className="grid h-10 w-10 place-items-center rounded-xl text-ink-2 hover:bg-canvas md:hidden"
-                >
-                  {mobileSearchOpen ? <X size={19} /> : <Search size={19} />}
-                </button>
-                <button type="button" onClick={openProfile} aria-label={L.editProfile} className="grid h-10 w-10 place-items-center md:hidden">
-                  <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-lilac text-[13px] font-semibold text-lilac-ink">
-                    {myPfp ? <img src={myPfp} alt="" className="h-full w-full object-cover" /> : me.full_name.slice(0, 1).toUpperCase()}
-                  </span>
-                </button>
+                <div className="flex items-center gap-x-1.5 whitespace-nowrap text-[12.5px] font-medium text-ink-3">
+                  <span className="hidden font-semibold text-ink-2 sm:inline">{dateText({ weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Baku" }, new Date())}</span>
+                  <span className="font-semibold text-ink-2 sm:hidden">{ui(`${openCount} açıq`)}</span>
+                  {lateCount > 0 && <span className="ml-1 rounded-full bg-rose px-2 py-px text-[11px] font-semibold text-rose-ink">{ui(`${lateCount} gecikir`)}</span>}
+                </div>
+                <h1 className="mt-1 truncate font-display text-[26px] font-bold leading-[1.15] tracking-[-0.025em] md:hidden">{here.label}</h1>
+                <BounceText key={title} text={title} className="mt-1 hidden truncate font-display text-[31px] font-bold leading-[1.1] tracking-[-0.025em] md:block" />
               </div>
             </div>
 
-            {/* Mobile expandable search */}
-            {mobileSearchOpen && (
-              <label className="mt-3 flex h-11 items-center gap-2 rounded-xl border border-line bg-white px-3 text-[16px] text-ink-3 focus-within:border-lilac-deep md:hidden">
-                <Search size={15} />
-                <input
-                  autoFocus
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    if (view !== "board") switchView("board");
-                  }}
-                  placeholder={L.search}
-                  className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
-                />
-                {search && (
-                  <button type="button" onClick={() => setSearch("")} aria-label={L.close} className="grid h-6 w-6 place-items-center rounded-lg text-ink-3">
-                    <X size={14} />
-                  </button>
-                )}
-              </label>
-            )}
-
-            {view === "board" && (
-              <div className="mt-4 flex gap-1" role="group" aria-label={L.board}>
-                {(["All", "Mine", "Urgent"] as BoardFilter[]).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setBoardFilter(f)}
-                    aria-pressed={boardFilter === f}
-                    className={`h-9 rounded-xl px-3 text-[13px] font-medium transition-colors md:h-8 ${
-                      boardFilter === f ? "bg-ink/[0.07] text-ink" : "text-ink-3 hover:text-ink"
-                    }`}
-                  >
-                    {f === "All" ? L.all : f === "Mine" ? L.mine : L.urgent}
-                  </button>
-                ))}
+            <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+              <div className="hidden items-center gap-2.5 xl:flex">
+                <Stat delay={0.2}>
+                  <span className="relative grid place-items-center">
+                    <ProgressRing value={progress} />
+                    <span className="absolute font-display text-[10.5px] font-bold tabular">{progress}</span>
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] font-medium text-ink-3">{ui("İrəliləyiş")}</span>
+                    <span className="block font-display text-[16px] font-bold tabular"><CountUp value={doneCount} duration={0.9} /><span className="text-ink-3">/{openCount + doneCount}</span></span>
+                  </span>
+                </Stat>
+                <Stat delay={0.26}>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] font-medium text-ink-3">{ui("Bu gün")}</span>
+                    <span className="block font-display text-[16px] font-bold tabular"><CountUp value={allToday.done} duration={0.9} /><span className="text-ink-3">/{allToday.total}</span></span>
+                  </span>
+                  {allToday.total > 0 && (
+                    <span className="grid grid-flow-col grid-rows-2 gap-[3px]" aria-hidden="true">
+                      {Array.from({ length: Math.min(allToday.total, 10) }).map((_, i) => (
+                        <span key={i} className={`h-[9px] w-[9px] rounded-[3px] ${i < Math.round((allToday.done / allToday.total) * Math.min(allToday.total, 10)) ? "bg-ink" : "bg-ink/10"}`} />
+                      ))}
+                    </span>
+                  )}
+                </Stat>
+                <span className="mx-1 h-7 w-px bg-line" />
               </div>
-            )}
+              <button type="button" onClick={() => switchView("alarms")} aria-label={L.alarms} className="relative grid h-9 w-9 place-items-center rounded-[13px] border border-line bg-white text-ink-2 hover:text-ink">
+                <BellRing size={17} />
+                {remindersCount ? <PingDot className="absolute right-[7px] top-[7px]" /> : null}
+              </button>
+              <button type="button" onClick={() => switchView("team")} aria-label={L.team} className="hidden lg:block">
+                <PeopleStack names={members.map((m) => m.full_name)} max={5} size={32} />
+              </button>
+              {canInvite && (
+                <InkButton onClick={() => setAddMode("member")}>
+                  <UserPlus size={15} strokeWidth={2.4} />
+                  {ui("Dəvət et")}
+                </InkButton>
+              )}
             </div>
           </header>
 
+          {/* tabs, and what the open one can be narrowed to */}
+          <div className={`mt-2 items-end gap-3 border-b border-line px-4 md:flex md:px-7 ${view === "board" ? "flex pb-2 md:pb-0" : "hidden"}`}>
+            <div className="no-scrollbar -mx-1 hidden min-w-0 flex-1 overflow-x-auto px-1 pb-[3px] md:block">
+              <BlobTabs
+                label={ui("Bölmələr")}
+                tabs={TABS.map((id) => { const n = NAV.find((x) => x.id === id)!; return { id, label: n.label, icon: n.icon, badge: id === "inbox" ? n.count : undefined }; })}
+                value={view}
+                onChange={switchView}
+                introDelay={0.2}
+              />
+            </div>
+            {view === "board" && (
+              <div className="shrink-0 md:pb-1.5">
+                <Segmented label={L.board} options={["All", "Mine", "Urgent"] as BoardFilter[]} names={{ All: L.all, Mine: L.mine, Urgent: L.urgent } as Partial<Record<BoardFilter, string>>} value={boardFilter} onChange={setBoardFilter} />
+              </div>
+            )}
+            <div className="hidden shrink-0 pb-1.5 md:block">
+              <InkButton onClick={() => setQuickCreateStatus("todo")}>
+                <Plus size={15} strokeWidth={2.6} />
+                <span className="sr-only xl:not-sr-only">{L.newTask}</span>
+              </InkButton>
+            </div>
+          </div>
+
           {/* Body */}
-          <div ref={bodyRef} className="flex-1 overflow-y-auto px-4 pt-3 pb-28 md:px-8 md:pt-4 md:pb-10">
+          <div ref={bodyRef} className="flex-1 overflow-y-auto px-4 pt-4 pb-28 md:px-7 md:pb-8">
             <div className={`mx-auto ${pageWidth}`}>
             {view === "board" && (
               <Board
@@ -957,22 +898,25 @@ export default function App() {
                   const found = tasks.find((x) => x.id === id);
                   if (found) setEditTask(found);
                 }}
-                onAddTask={(col) => {
-                  if (col) {
-                    const colMap: Record<ColumnId, ApiTask["status"]> = {
-                      backlog: "todo",
-                      progress: "in_progress",
-                      review: "review",
-                      done: "done",
-                    };
-                    setQuickCreateStatus(colMap[col] || "todo");
-                  } else {
-                    setVoiceOpen(true);
-                  }
-                }}
+                onAddTask={(col) => setQuickCreateStatus(({ backlog: "todo", progress: "in_progress", review: "review", done: "done" } as Record<ColumnId, ApiTask["status"]>)[col])}
+                facts={{ week, next: nextTasks.map((t) => ({ id: t.id, title: t.title, when: dueText(t), icon: t.icon })) }}
+                shipped={shipped}
+                onOpenChat={() => setVoiceOpen(true)}
+                onPlan={() => switchView("day")}
+              />
+            )}
+
+            {view === "timeline" && (
+              <Timeline
+                tasks={foldedTasks}
                 members={members}
-                meId={me.id}
-                onDone={() => { if (co) loadAll(co.id); }}
+                onSelectTask={(t) => openTask(t.id)}
+                onShiftDays={async (t, days) => {
+                  try {
+                    await api("PATCH", `/tasks/${t.id}`, { due_at: new Date(+new Date(t.due_at!) + days * 864e5).toISOString() });
+                    if (co) await loadAll(co.id);
+                  } catch (err) { showErr(err); }
+                }}
               />
             )}
 
@@ -982,7 +926,7 @@ export default function App() {
                 members={members}
                 meId={me.id}
                 projectId={defaultProjectId || tasks[0]?.project_id || ""}
-                onSelectTask={(t) => setEditTask(t)}
+                onSelectTask={(t) => openTask(t.id)}
                 onRefresh={async () => {
                   if (co) await loadAll(co.id);
                 }}
@@ -994,7 +938,7 @@ export default function App() {
                 tasks={foldedTasks}
                 members={members}
                 meId={me.id}
-                onSelectTask={(t) => setEditTask(t)}
+                onSelectTask={(t) => openTask(t.id)}
                 onRefresh={async () => {
                   if (co) await loadAll(co.id);
                 }}
@@ -1004,7 +948,7 @@ export default function App() {
             {view === "matrix" && (
               <EisenhowerMatrix
                 tasks={foldedTasks}
-                onSelectTask={(t) => setEditTask(t)}
+                onSelectTask={(t) => openTask(t.id)}
                 onToggleDone={(t) => advanceTask(t, t.status === "done" ? "todo" : "done")}
                 onUpdateTask={async (id, patch) => {
                   try {
@@ -1035,7 +979,7 @@ export default function App() {
                   onEnergyLimit={async (energy_limit) => {
                     try { setMe(await api<ApiUser>("PATCH", "/me", { energy_limit })); } catch (err) { showErr(err); }
                   }}
-                  onSelectTask={(t) => setEditTask(t)}
+                  onSelectTask={(t) => openTask(t.id)}
                   onToggleDone={(t) => advanceTask(t, t.status === "done" ? "todo" : "done")}
                   onAddTask={(day, time) => { setQuickWhen(`${day}T${time || ""}`); setQuickCreateStatus("todo"); }}
                   onMove={async (t, to) => {
@@ -1078,51 +1022,52 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAddMode("member")}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[13px] font-medium text-white"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-ink px-3.5 text-[13px] font-semibold text-white"
                   >
                     <UserPlus size={15} /> {L.addMember}
                   </button>
                   <button
                     type="button"
                     onClick={() => setAddMode("branch")}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-[13px] font-medium text-ink hover:bg-canvas"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-line bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-canvas"
                   >
                     <Plus size={15} /> {L.addBranch}
                   </button>
                 </div>
 
-                <div className="flex flex-col divide-y divide-line">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 md:gap-4">
                   {members.map((m) => {
-                    const mOpen = tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === m.id));
+                    const mOpen = everything.filter((t) => t.status !== "done" && t.assignees.some((a) => a.user_id === m.id));
                     const mLate = mOpen.filter((t) => t.due_at && new Date(t.due_at) < new Date()).length;
-                    const maxLoad = Math.max(4, ...members.map((x) => tasks.filter((t) => t.status !== "done" && t.status !== "cancelled" && t.assignees.some((a) => a.user_id === x.id)).length));
+                    const maxLoad = Math.max(4, ...members.map((x) => everything.filter((t) => t.status !== "done" && t.assignees.some((a) => a.user_id === x.id)).length));
                     const brName = branches.find((b) => b.id === m.branch_id)?.name || ui("Komandasız");
                     return (
-                      <div key={m.id} className="flex items-start gap-3 py-3.5 sm:items-center">
-                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-canvas text-[14px] font-semibold text-ink-2">
-                          {m.full_name.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
-                          <div className="min-w-0 sm:flex-1">
-                            <div className="truncate text-[14px] font-medium text-ink">{m.full_name}</div>
-                            <div className="text-[12.5px] text-ink-3 tabular sm:truncate">{[ui(m.role === "owner" ? "Admin / Sahib" : m.role === "manager" ? "Menecer" : "İşçi"), branches.length ? brName : "", m.phone].filter(Boolean).join(", ")}</div>
+                      <div key={m.id} className="clay flex min-w-0 flex-col gap-3 rounded-[24px] border border-white bg-white p-4">
+                        <div className="flex items-center gap-3">
+                          <PeopleStack names={[m.full_name]} max={1} size={42} />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-display text-[16px] font-semibold text-ink">{m.full_name}</div>
+                            <div className="truncate text-[12.5px] text-ink-3 tabular">{[ui(m.role === "owner" ? "Admin / Sahib" : m.role === "manager" ? "Menecer" : "İşçi"), m.phone].filter(Boolean).join(", ")}</div>
                           </div>
-                          <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-ink-3 tabular sm:mt-0 sm:w-[190px]">
-                            <span aria-hidden="true" className="flex h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-ink/[0.07]">
-                              <span className="bg-lilac-deep" style={{ width: `${((mOpen.length - mLate) / maxLoad) * 100}%` }} />
-                              <span className="bg-rose-deep" style={{ width: `${(mLate / maxLoad) * 100}%` }} />
-                            </span>
-                            <span>{ui(`${mOpen.length} açıq`)}{mLate ? <span className="font-medium text-rose-ink">, {ui(`${mLate} gecikir`)}</span> : null}</span>
-                          </div>
+                          {m.branch_id && branches.some((b) => b.id === m.branch_id) && (
+                            <span className={`max-w-[110px] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[TEAM_TONES[branches.findIndex((b) => b.id === m.branch_id) % TEAM_TONES.length]].chip}`}>{brName}</span>
+                          )}
                         </div>
-                        <div className="flex shrink-0 items-center sm:min-w-[170px] sm:justify-end">
+                        <div className="flex items-center gap-2.5 text-[12.5px] font-medium text-ink-2 tabular">
+                          <span aria-hidden="true" className="flex h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.07]">
+                            <span className="bg-lilac-deep" style={{ width: `${((mOpen.length - mLate) / maxLoad) * 100}%` }} />
+                            <span className="bg-rose-deep" style={{ width: `${(mLate / maxLoad) * 100}%` }} />
+                          </span>
+                          <span>{ui(`${mOpen.length} açıq`)}{mLate ? <span className="text-rose-ink">, {ui(`${mLate} gecikir`)}</span> : null}</span>
+                        </div>
+                        <div className="-mb-1 -ml-2 mt-auto flex items-center justify-between">
                           {m.id !== me.id && (co.role === "owner" || (co.role === "manager" && m.role === "employee")) && (
                             <button type="button" onClick={() => setInviting(m)} className="inline-flex h-9 items-center rounded-lg px-2 text-[13px] font-medium text-lilac-ink hover:bg-lilac/50">
                               {ui("Giriş linki")}
                             </button>
                           )}
                             {co.role === "owner" && (
-                              <div className="flex shrink-0 items-center gap-1">
+                              <div className="ml-auto flex shrink-0 items-center gap-1">
                                 <button
                                   type="button"
                                   title={ui("Test bildirişi göndər")}
@@ -1286,6 +1231,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <Celebrate done={finished} onUndo={(d) => { setFinished(null); setStatus(d.id, d.from); }} />
       {toastErr && (
         <div role="alert" className="fixed left-1/2 top-4 z-[90] -translate-x-1/2 rounded-2xl border border-rose bg-rose px-4 py-2.5 text-[13px] font-semibold text-rose-ink shadow-lg">
           {toastErr}
@@ -1332,12 +1278,12 @@ export default function App() {
       {/* Native Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sheet px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 rounded-t-[24px] border-t border-line bg-sheet shadow-[0_-12px_30px_-18px_rgba(70,40,120,.4)] px-2 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="mx-auto grid max-w-[460px] grid-cols-5">
           {([
             ...(["board", "day"] as ViewId[]).map((id) => ({ ...NAV.find((x) => x.id === id)!, on: view === id, go: () => switchView(id) })),
-            { id: "chat", label: "Tasker AI", icon: <Sparkles size={16} />, count: 0, on: false, go: () => setVoiceOpen(true) },
+            { id: "chat", label: "Tasker AI", icon: <MessageCircle size={16} />, count: 0, on: false, go: () => setVoiceOpen(true) },
             { ...NAV.find((x) => x.id === "alarms")!, on: view === "alarms", go: () => switchView("alarms") },
             { id: "more", label: ui("Daha çox"), icon: <MoreHorizontal size={16} />, count: inboxCount, on: moreOpen || !["board", "day", "alarms"].includes(view), go: () => setMoreOpen(true) },
           ]).map((n) => (
@@ -1422,6 +1368,7 @@ export default function App() {
             });
             setMe(updated);
             changeLang((profLang as LangCode) || "az");
+            setTranslate(profTr);
             setMyPfp(profPfp);
             if (profPfp) localStorage.setItem(`jarwis_pfp_${me.id}`, profPfp);
             else localStorage.removeItem(`jarwis_pfp_${me.id}`);
@@ -1494,6 +1441,11 @@ export default function App() {
                 />
               </div>
 
+              <div>
+                <Switch checked={profTr} onChange={setProfTr} label={ui("Tapşırıqları mənim dilimə çevir")} />
+                <p className="mt-1 px-1.5 text-[12.5px] leading-snug text-ink-2">{ui("Başqa dildə yazılmış adlar və qeydlər sizin dilinizdə görünür. Əsli dəyişmir.")}</p>
+              </div>
+
               <div className="flex items-center justify-between rounded-2xl border border-line bg-canvas/60 px-3.5 py-2.5">
                 <span className="text-[12.5px] font-semibold text-ink-2">
                   {theme === "dark" ? L.darkMode : L.lightMode}
@@ -1504,7 +1456,7 @@ export default function App() {
               <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-3">
                 <button
                   type="button"
-                  onClick={() => { setProfileOpen(false); setToken(""); setMe(null); setCo(null); }}
+                  onClick={() => { setProfileOpen(false); forgetTranslations(); setToken(""); setMe(null); setCo(null); }}
                   className="mr-auto inline-flex items-center gap-1.5 rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink hover:bg-rose/40"
                 >
                   <LogOut size={14} />
@@ -1546,12 +1498,12 @@ export default function App() {
       <CommandPaletteModal
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
-        tasks={tasks}
+        tasks={shownTasks}
         isOwner={co.role === "owner"}
         theme={theme}
         focusRun={focusTimer.running}
         onNavigate={switchView}
-        onSelectTask={(t) => setEditTask(t)}
+        onSelectTask={(t) => openTask(t.id)}
         onNewTask={() => setQuickCreateStatus("todo")}
         onOpenVoice={() => setVoiceOpen(true)}
         onToggleFocus={focusTimer.toggle}

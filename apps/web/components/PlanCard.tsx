@@ -8,6 +8,7 @@ import { ReminderAdder, ReminderList } from "@/components/Reminders";
 import { tChat } from "@/lib/chat";
 import { remindersOf, type Reminder } from "@/lib/reminders";
 import { DOT, ENERGY, ruleText, type Color } from "@/lib/tasks";
+import { Emoji } from "@/components/ui/Emoji";
 import { ui } from "@/lib/ui";
 import { clock, dayText } from "@/lib/when";
 
@@ -77,7 +78,7 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
           <div className="text-[12px] font-medium text-ink-3">{start ? dayText(start, lang) : C.noTime}</div>
           <h4 className="mt-1 font-display text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
             {p.color && <span aria-hidden="true" className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${DOT[p.color as Color]}`} />}
-            {p.icon && p.icon !== "✅" && <span className="mr-1.5" aria-hidden="true">{p.icon}</span>}
+            {p.icon && p.icon !== "✅" && <Emoji e={p.icon} size={20} className="mr-1.5 align-[-0.25em]" />}
             {p.title || card.body}
           </h4>
         </div>
