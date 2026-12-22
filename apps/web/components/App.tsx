@@ -759,9 +759,9 @@ export default function App() {
   };
 
   return (
-    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink md:h-screen md:overflow-hidden">
+    <div className="relative flex min-h-screen overflow-x-hidden bg-canvas text-ink side-shell md:h-screen md:overflow-hidden">
       {/* Desktop Sidebar (07-kanbo) */}
-      <aside className="side-tab relative z-20 mx-2.5 mb-3.5 hidden h-[calc(100vh-14px)] w-[232px] shrink-0 flex-col overflow-hidden px-3 pb-3 pt-5 md:sticky md:top-0 md:flex">
+      <aside className="side-tab relative z-20 hidden h-screen w-[232px] shrink-0 flex-col overflow-hidden px-3 pb-3 pt-5 md:sticky md:top-0 md:flex">
         <div className="px-2.5">
           <div className="text-[18px] font-semibold tracking-[-0.02em] text-ink">Tasker</div>
           <div className="truncate text-[12.5px] text-ink-3">{co.name}</div>
@@ -865,7 +865,7 @@ export default function App() {
       </aside>
 
       {/* Main Floating Sheet (07-kanbo) */}
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:overflow-hidden">
+      <main className="side-sheet relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:overflow-hidden">
         <div className="flex min-h-screen flex-1 flex-col overflow-hidden bg-sheet md:h-full md:min-h-0">
           {/* Header */}
           <header className="px-4 pt-4 pb-1 md:px-8 md:pt-8">

@@ -141,31 +141,27 @@
 /* a surface that lies on the page: a hairline, no shadow. Only things that float above the page get one. */
 .clay { border: 1px solid var(--color-line); }
 
-/* The desktop sidebar: a blush tab that hangs from the top edge. The inset lines are its lit and shaded rims, the solid step under it its thickness. */
-.side-tab {
-  --side-rim: #efd5dc;
-  --color-ink-3: #6b6674; /* small text stays readable on the pink */
-  border-radius: 0 0 16px 16px;
-  background: linear-gradient(180deg, #fef7f8 0%, #fceff2 100%);
-  box-shadow:
-    inset 1px 0 0 rgba(255, 255, 255, 0.9),
-    inset -1px 0 0 rgba(190, 110, 132, 0.12),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.85),
-    0 3px 0 var(--side-rim),
-    0 6px 10px -3px rgba(120, 50, 72, 0.16),
-    0 14px 28px -10px rgba(120, 50, 72, 0.2);
+/* Desktop: the blush sidebar sits flush left and runs behind the page. The page's rounded left corners leave the sidebar with
+   two inward curves, top right and bottom right, that hold the page like a tab; its shadow falls on the sidebar. */
+@media (min-width: 768px) {
+  .side-shell { background: linear-gradient(180deg, #fef5f7 0%, #fbeaee 100%); }
+  .side-sheet {
+    border-radius: 24px 0 0 24px;
+    box-shadow:
+      -1px 0 0 rgba(190, 110, 132, 0.16),
+      -4px 0 8px -2px rgba(120, 50, 72, 0.12),
+      -14px 0 28px -10px rgba(120, 50, 72, 0.2);
+  }
+  [data-theme="dark"] .side-shell { background: linear-gradient(180deg, #21171b 0%, #2a1c21 100%); }
+  [data-theme="dark"] .side-sheet {
+    box-shadow:
+      -1px 0 0 rgba(255, 220, 230, 0.1),
+      -4px 0 8px -2px rgba(0, 0, 0, 0.5),
+      -14px 0 28px -8px rgba(0, 0, 0, 0.6);
+  }
 }
-[data-theme="dark"] .side-tab {
-  --side-rim: #110b0d;
-  --color-ink-3: #948a8e;
-  background: linear-gradient(180deg, #1f1619 0%, #271a1f 100%);
-  box-shadow:
-    inset 1px 0 0 rgba(255, 220, 230, 0.07),
-    inset -1px 0 0 rgba(255, 220, 230, 0.04),
-    inset 0 -1px 0 rgba(255, 220, 230, 0.12),
-    0 3px 0 var(--side-rim),
-    0 14px 28px -8px rgba(0, 0, 0, 0.7);
-}
+.side-tab { --color-ink-3: #6b6674; } /* small text stays readable on the pink */
+[data-theme="dark"] .side-tab { --color-ink-3: #968c90; }
 /* what lies behind an open window: black in both themes (the ink token turns white in the dark one) */
 .dim { background: rgba(20, 20, 24, 0.4); }
 [data-theme="dark"] .dim { background: rgba(0, 0, 0, 0.7); }

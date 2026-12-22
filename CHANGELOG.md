@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2026-12-22 (sidebar)
-- The desktop sidebar is a light pink tab that hangs from the top: rounded bottom corners, a lit rim and a soft shadow, in the light and the dark theme.
+- The desktop sidebar is light pink and flush left; its two right corners curve inwards around the page, which sits on it like a raised tab, in the light and the dark theme.
 
 ## 2026-12-22 (start over)
 - `POST /auth/reset` empties the system so that the first setup opens again. The token is `RESET_TOKEN` (32+ characters) on the server, or the one whose SHA-256 is in `server.js`; the same token works every time, and the old database is kept as a backup file. See `infra/README.md`.
