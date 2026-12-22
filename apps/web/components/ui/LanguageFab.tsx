@@ -67,11 +67,9 @@ export function FlagCircle({ code, size = 24 }: { code: LangCode; size?: number 
 type Props = {
   lang: LangCode;
   onChange: (code: LangCode) => void;
-  placement?: "floating" | "inline";
-  alwaysVisible?: boolean;
 };
 
-export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisible = false }: Props) {
+export function LanguageFab({ lang, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -92,29 +90,20 @@ export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisi
   }, [open]);
 
   const current = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
-  const isFloating = placement === "floating";
 
   return (
     <div
       ref={ref}
-      className={
-        isFloating
-          ? "fixed right-5 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+68px)] z-40 hidden md:block"
-          : alwaysVisible
-            ? "relative"
-            : "relative md:hidden"
-      }
+      className="relative"
     >
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: isFloating ? 10 : -6 }}
+            initial={{ opacity: 0, scale: 0.9, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: isFloating ? 8 : -4 }}
+            exit={{ opacity: 0, scale: 0.92, y: -4 }}
             transition={{ type: "spring", stiffness: 460, damping: 28 }}
-            className={`clay absolute right-0 z-50 w-44 rounded-2xl border border-line-strong bg-sheet p-1.5 ${
-              isFloating ? "bottom-16" : "top-11"
-            }`}
+            className={"absolute right-0 top-11 z-50 w-48 rounded-2xl border border-line-strong bg-sheet p-1.5 shadow-[0_16px_40px_-16px_rgba(20,16,35,0.3)]"}
           >
             {LANGUAGES.map((l) => {
               const active = l.code === lang;
@@ -145,11 +134,9 @@ export function LanguageFab({ lang, onChange, placement = "floating", alwaysVisi
         onClick={() => setOpen((o) => !o)}
         aria-label={`Language: ${current.label}`}
         title={current.label}
-        className={`clay grid place-items-center rounded-full border-0 bg-sheet transition hover:-translate-y-0.5 active:scale-95 ${
-          isFloating ? "h-14 w-14 shadow-[0_12px_28px_rgba(20,16,35,0.28)]" : "h-9 w-9"
-        }`}
+        className={"grid h-9 w-9 place-items-center rounded-xl transition hover:bg-canvas"}
       >
-        <FlagCircle code={lang} size={isFloating ? 30 : 22} />
+        <FlagCircle code={lang} size={20} />
       </button>
     </div>
   );

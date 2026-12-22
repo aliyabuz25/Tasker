@@ -81,3 +81,8 @@ test('explainError maps statuses to Azerbaijani hints', () => {
   assert.match(e(429), /Limit/);
   assert.match(explainError(Object.assign(new Error('x'), { status: 403, body: 'IP not authorized' })).error, /IP/);
 });
+test('a word starting with "de" after the time keeps its first letters', async () => {
+  const { parseMessage } = await import('../../src/parse.js');
+  for (const [msg, title] of [['sabah 11:00-da depo sayımını bitir', /^depo sayımını/i], ['sabah saat 11-də dəftər al', /^dəftər/i]])
+    assert.match((await parseMessage(msg, [], 'u1', null, null))[0].title, title);
+});

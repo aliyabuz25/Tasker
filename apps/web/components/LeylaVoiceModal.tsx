@@ -2,10 +2,21 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, Users, Volume2, X } from "lucide-react";
+import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, History, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, SquarePen, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ApiMember } from "@/lib/api";
 import { buildSpeechGrammar, cleanSpokenTranscript, pickBestAlternative } from "@/lib/voice";
+import { tChat } from "@/lib/chat";
+import { remindersOf, shiftReminders, type Reminder } from "@/lib/reminders";
+import { whenText } from "@/lib/when";
+import { ui } from "@/lib/ui";
+import { ChangeCard } from "@/components/ChangeCard";
+import { ChatHistory, type Chat } from "@/components/ChatHistory";
+import { OverdueCard } from "@/components/OverdueCard";
+import { needsPick, PlanCard } from "@/components/PlanCard";
+import { ReminderCard } from "@/components/ReminderCard";
+import { ReminderAdder, ReminderList } from "@/components/Reminders";
+import { setVoiceReply, speak, stopSpeaking, unlockSpeech, voiceReplyOn } from "@/lib/speech";
 
 const LANGS = [
   { code: "az", bcp: "az-AZ", label: "AZ" },
@@ -25,6 +36,7 @@ type Props = {
   meId: string;
   lang?: string;
   onCreated: () => void;
+  onShowTask: (id: string) => void;
 };
 
 function pickAudioMime() {
@@ -45,22 +57,22 @@ function detectMobile() {
   return /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || detectIOS();
 }
 
-export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = "az", onCreated }: Props) {
+export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = "az", onCreated, onShowTask }: Props) {
+  const C = tChat(appLang);
   const initialLangIdx = Math.max(0, LANGS.findIndex((l) => l.code === appLang));
   const [langIdx, setLangIdx] = useState(initialLangIdx);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("idle");
   const [micReady, setMicReady] = useState(false);
   const [text, setText] = useState("");
-  const [hint, setHint] = useState("Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [thinkingLabel, setThinkingLabel] = useState("Cavab hazırlanır…");
+  const [accepting, setAccepting] = useState(false);
+  const [planningPhase, setPlanningPhase] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
   const [draft, setDraft] = useState<any>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [alerts, setAlerts] = useState<Array<"5m_before" | "at_start" | "at_end">>(["5m_before", "at_start"]);
-  const [alertSound, setAlertSound] = useState<"nudge" | "chime" | "silent">("nudge");
+  const [rems, setRems] = useState<Reminder[]>([]);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -69,7 +81,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const [priority, setPriority] = useState<"normal" | "high" | "urgent">("normal");
   const [subtasksText, setSubtasksText] = useState("");
   const [scanImg, setScanImg] = useState<{ mime: string; data: string; name: string } | null>(null);
+  const [voiceReply, setVoiceReplyState] = useState(true);
+  const [speakingId, setSpeakingId] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const chatRef = useRef<string | null>(null);   // the conversation on the screen; null until its first message is sent
+  const visitRef = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const lastAskRef = useRef<HTMLElement>(null);
+  const lastAskId = messages.findLast((m) => m.sender === "user")?.id;
+  const thinking = busy && !accepting;
 
   const orbRef = useRef<HTMLButtonElement>(null);
   const liveRef = useRef<HTMLTextAreaElement>(null);
@@ -134,20 +156,37 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     if (idx >= 0) setLangIdx(idx);
   }, [appLang]);
 
+  useEffect(() => setVoiceReplyState(voiceReplyOn()), []);
+
+  async function say(id: string, body: string) {
+    if (!body.trim() || !openRef.current) return;
+    setSpeakingId(id);
+    try {
+      await speak(body, appLang);
+    } catch (e: any) {
+      if (openRef.current) setErr(e?.name === "NotAllowedError" ? C.blocked : e?.message || C.noVoice);
+    } finally {
+      setSpeakingId((cur) => (cur === id ? "" : cur));
+    }
+  }
+
+  function toggleVoiceReply() {
+    const on = !voiceReply;
+    setVoiceReplyState(on);
+    setVoiceReply(on);
+    if (!on) stopSpeaking();
+  }
+
   useEffect(() => {
     if (!open) {
+      stopSpeaking();
       stopAllCapture();
       setErr("");
       setMicReady(false);
       serverSttRef.current = false;
       return;
     }
-    setMessages([]);
-    setDraft(null);
-    setAlertsOpen(false);
-    setText("");
-    setScanImg(null);
-    setErr("");
+    switchChat(null);   // every opening is a new conversation; the earlier ones are in the history
     const onVis = () => {
       if (document.hidden) stopAllCapture();
     };
@@ -158,9 +197,44 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     };
   }, [open, stopAllCapture]);
 
+  /** Leaves this conversation for a new one, or for an earlier one. Answers still on their way belong to the one that was left. */
+  function switchChat(id: string | null) {
+    visitRef.current += 1;
+    chatRef.current = id;
+    stopSpeaking();
+    stopAllCapture();
+    setMessages([]);
+    setDraft(null);
+    setAlertsOpen(false);
+    setHistoryOpen(false);
+    setText("");
+    setScanImg(null);
+    setErr("");
+    setBusy(false);
+    setAccepting(false);
+  }
+
+  async function openChat(chat: Chat) {
+    if (chat.id === chatRef.current) return setHistoryOpen(false);
+    switchChat(chat.id);
+    const visit = visitRef.current;
+    setBusy(true);
+    setAccepting(true);   // busy without "thinking…"
+    try {
+      const all = await api<any[]>("GET", `/messages?chat_id=${encodeURIComponent(chat.id)}`);
+      if (visit === visitRef.current) setMessages(all.filter((m) => m.kind !== "system" || m.proposal));
+    } catch (e: any) {
+      if (visit === visitRef.current) setErr(e?.message || C.error);
+    } finally {
+      if (visit === visitRef.current) { setBusy(false); setAccepting(false); }
+    }
+  }
+
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, busy, open]);
+    // a plan can be longer than the screen: show it from the question down, not from its last card
+    const target = !thinking && messages.at(-1)?.proposal_state === "pending" ? lastAskRef.current : chatEndRef.current;
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [messages.length, thinking, open]);
 
   useEffect(() => {
     const el = liveRef.current;
@@ -227,14 +301,14 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
   async function startRecorderFallback() {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      setErr("Bu brauzerdə səs tanıma yoxdur. Mətni aşağıya yaza bilərsiniz.");
+      setErr(C.noSpeechApi);
       return;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setErr("Mikrofona icazə verilməyib.");
+      setErr(C.micDenied);
       return;
     }
     const chunks: Blob[] = [];
@@ -252,27 +326,25 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       stopAnim();
       if (!chunks.length) {
         setVoiceMode("idle");
-        setErr("Səs yazısı boşdur, yenidən cəhd edin.");
+        setErr(C.emptyAudio);
         return;
       }
       const mime = recorder.mimeType || mimeOpt || (detectIOS() ? "audio/mp4" : "audio/webm");
       setVoiceMode("transcribing");
-      setHint("Mətnə çevrilir…");
       try {
         const blob = new Blob(chunks, { type: mime });
         const b64 = await new Promise<string>((resolve, reject) => {
           const fr = new FileReader();
           fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-          fr.onerror = () => reject(new Error("Səs faylı oxunmadı"));
+          fr.onerror = () => reject(new Error(C.audioUnread));
           fr.readAsDataURL(blob);
         });
         const r = await api<{ text: string }>("POST", "/transcribe", { audio: b64, mime, lang: LANGS[langIdx].code });
         const corrected = cleanSpokenTranscript(r.text || "", members);
         const next = (text.trim() ? text.trim() + " " : "") + corrected;
         setText(next.trim());
-        setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
       } catch (e: any) {
-        setErr(e?.message || "Səsi mətnə çevirmək olmadı.");
+        setErr(e?.message || C.sttFailed);
       } finally {
         setVoiceMode("idle");
       }
@@ -280,7 +352,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
     recorder.start();
     setVoiceMode("listening");
-    setHint("Yazılır… bitirəndə dairəyə basın");
     startAnim(stream, true);
     mediaRef.current.timer = window.setTimeout(() => {
       if (mediaRef.current.recorder?.state !== "inactive") {
@@ -294,12 +365,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     stopAllCapture();
     setErr("");
     setVoiceMode("transcribing");
-    setHint("Səs faylı mətnə çevrilir…");
     try {
       const b64 = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-        fr.onerror = () => reject(new Error("Səs faylı oxunmadı"));
+        fr.onerror = () => reject(new Error(C.audioUnread));
         fr.readAsDataURL(file);
       });
       const r = await api<{ text: string }>("POST", "/transcribe", {
@@ -310,9 +380,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       const corrected = cleanSpokenTranscript(r.text || "", members);
       const next = (text.trim() ? text.trim() + " " : "") + corrected;
       setText(next.trim());
-      setHint(next.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Səs eşidilmədi, yenidən cəhd edin.");
     } catch (e: any) {
-      setErr(e?.message || "Səsi mətnə çevirmək olmadı.");
+      setErr(e?.message || C.sttFailed);
     } finally {
       setVoiceMode("idle");
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -323,12 +392,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     if (transcribing) return;
     if (listening) {
       stopAllCapture();
-      setHint(text.trim() ? "Səsdən yazıldı. Yoxlayıb Hazırla basın." : "Ad çəksəniz sistemdəki həmin işçiyə də əlavə olunacaq.");
       return;
     }
     setErr("");
+    stopSpeaking(); // the mic must not hear Leyla's own voice
     if (typeof window !== "undefined" && !window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
-      setErr("Telefonda canlı mikrofon yalnız HTTPS ünvanında işləyir. Aşağıdakı “Səs faylı” ilə yükləyə və ya klaviatura mikrofonundan istifadə edə bilərsiniz.");
+      setErr(C.httpsOnly);
       return;
     }
     const isIOS = detectIOS();
@@ -406,7 +475,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
           return;
         }
         if (e.error === "language-not-supported" && sessionLang === "az-AZ") {
-          setHint("WebKit səs tanıma TR dili ilə davam edilir…");
           return startSession("tr-TR");
         }
         wantListenRef.current = false;
@@ -418,12 +486,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         }
         setErr(
           e.error === "not-allowed"
-            ? "Mikrofona icazə verilməyib."
+            ? C.micDenied
             : e.error === "no-speech"
-              ? "Səs eşidilmədi, yenidən cəhd edin."
+              ? C.noSpeech
               : e.error === "network"
-                ? "WebKit səs tanıma üçün internet bağlantısını yoxlayın (Chrome/Edge/Safari)."
-                : "Səs tanıma xətası: " + e.error
+                ? C.sttNetwork
+                : C.sttError + e.error
         );
       };
 
@@ -448,7 +516,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       recRef.current = rec;
       setMicReady(false);
       setVoiceMode("listening");
-      setHint("Dinləyirəm…");
       try {
         rec.start();
       } catch {
@@ -456,7 +523,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         wantListenRef.current = false;
         setMicReady(false);
         setVoiceMode("idle");
-        setErr("Mikrofon başladıla bilmədi, yenidən cəhd edin.");
+        setErr(C.micFailed);
         return;
       }
     };
@@ -477,13 +544,13 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       const b64 = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-        fr.onerror = () => reject(new Error("Şəkil oxunmadı"));
+        fr.onerror = () => reject(new Error(C.imageUnread));
         fr.readAsDataURL(file);
       });
       setScanImg({ mime: file.type || "image/jpeg", data: b64, name: file.name || "scan.jpg" });
-      if (!text.trim()) setText("Bu şəkildəki planı tapşırıqlara çevir");
+      if (!text.trim()) setText(C.imagePrompt);
     } catch (e: any) {
-      setErr(e?.message || "Şəkil yüklənmədi");
+      setErr(e?.message || C.imageUnread);
     } finally {
       if (imageInputRef.current) imageInputRef.current.value = "";
     }
@@ -496,10 +563,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setTitle(card.proposal.title || text.trim());
     setNotes(card.proposal.description || "");
     setSelected(new Set(card.proposal.assignee_ids?.length ? card.proposal.assignee_ids : [meId]));
-    setRemindAt(toBakuInput(card.proposal.remind_at || card.proposal.due_at || new Date(Date.now() + 3600e3).toISOString()));
+    setRemindAt(toBakuInput(card.proposal.due_at || card.proposal.remind_at || new Date(Date.now() + 3600e3).toISOString()));
+    setRems(remindersOf(card.proposal));
     setDurationMin(card.proposal.duration_min || 30);
-    setAlerts(["5m_before", "at_start"]);
-    setAlertSound("nudge");
     setPriority(card.proposal.priority === "urgent" ? "urgent" : card.proposal.priority === "high" ? "high" : "normal");
     setSubtasksText(Array.isArray(card.proposal.subtasks) ? card.proposal.subtasks.join("\n") : "");
   }
@@ -507,86 +573,135 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   async function prepare() {
     if ((!text.trim() && !scanImg) || busy) return;
     stopAllCapture();
-    const sentPrompt = text.trim() || "Bu şəkildəki planı tapşırıqlara çevir";
+    if (voiceReply) unlockSpeech();
+    const sentPrompt = text.trim() || C.imagePrompt;
     const sentImg = scanImg;
     setText("");
     setScanImg(null);
     setBusy(true);
     setErr("");
-    setThinkingLabel("Cavab hazırlanır…");
-    // Replace previous turn with the new message immediately
-    const tempId = "temp-" + Date.now();
-    setMessages([{ id: tempId, sender_id: meId, body: sentPrompt, created_at: new Date().toISOString() }]);
-    const phaseTimer = window.setTimeout(() => setThinkingLabel("Vaxt blokları düzülür…"), 1400);
+    setPlanningPhase(false);
+    const tempId = "temp-" + Date.now(), visit = visitRef.current;
+    setMessages((prev) => [...prev, { id: tempId, sender: "user", body: sentPrompt, created_at: new Date().toISOString() }]);
+    const phaseTimer = window.setTimeout(() => setPlanningPhase(true), 4000);
     try {
       const returned = await api<any[]>("POST", "/messages", {
         body: sentPrompt,
         voice: false,
+        lang: appLang,
+        chat_id: chatRef.current || "new",
         ...(sentImg ? { image: { mime: sentImg.mime, data: sentImg.data } } : {}),
       });
-      setMessages(returned);
+      if (visit !== visitRef.current) return;
+      chatRef.current = returned[0]?.chat_id || null;
+      const replaced = new Set(returned.flatMap((m) => m.proposal?.replaces || []));
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempId).map((m) => (replaced.has(m.id) ? { ...m, proposal_state: "rejected" } : m)),
+        ...returned,
+      ]);
+      const aiError = returned.find((m) => m.proposal?.ai_error)?.proposal.ai_error;
+      if (aiError) setErr(aiError);
+      const replies = returned.filter((m) => m.sender === "ai" && m.body);
+      // Leyla's own words say it all; the card texts are read only when there are none (no AI)
+      const spoken = replies.some((m) => !m.proposal) ? replies.filter((m) => !m.proposal) : replies;
+      if (spoken.length && voiceReplyOn()) void say(spoken[0].id, spoken.map((m) => m.body).join("\n"));
     } catch (e: any) {
-      setMessages([]);
+      if (visit !== visitRef.current) return;
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setText(sentPrompt);
-      setErr(e?.message || "Xəta baş verdi");
+      setErr(e?.message || C.error);
     } finally {
       window.clearTimeout(phaseTimer);
-      setBusy(false);
+      if (visit === visitRef.current) setBusy(false);
     }
   }
 
-  async function quickAcceptCard(card: any) {
-    setBusy(true);
-    setErr("");
-    try {
-      const p = card.proposal || {};
-      await api("POST", `/messages/${card.id}/confirm`, {
-        title: p.title || card.body || "Tapşırıq",
-        description: p.description || undefined,
-        assignee_ids: p.assignee_ids?.length ? p.assignee_ids : [meId],
-        due_at: p.due_at || p.remind_at || null,
-        remind_at: p.remind_at || p.due_at || null,
-        duration_min: p.duration_min || 30,
-        priority: p.priority || "normal",
-        subtasks: Array.isArray(p.subtasks) ? p.subtasks : [],
-      });
-      setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "confirmed" } : m)));
-      onCreated();
-    } catch (e: any) {
-      setErr(e?.message || "Saxlama xətası");
-    } finally {
-      setBusy(false);
-    }
+  const patchCard = (id: string, patch: any) => setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, proposal: { ...m.proposal, ...patch } } : m)));
+
+  /** The task gets another time: its reminders keep their distance to it. */
+  function changeDue(next: string) {
+    const from = new Date(remindAt + ":00+04:00"), to = new Date(next + ":00+04:00");
+    if (!Number.isNaN(+from) && !Number.isNaN(+to)) setRems((list) => shiftReminders(list, from.toISOString(), to.toISOString()));
+    setRemindAt(next);
   }
 
-  async function acceptAllPending() {
-    const pendingCards = messages.filter((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
-    if (!pendingCards.length) return;
-    setBusy(true);
-    setErr("");
-    try {
-      for (const card of pendingCards) {
-        const p = card.proposal || {};
-        await api("POST", `/messages/${card.id}/confirm`, {
-          title: p.title || card.body || "Tapşırıq",
+  function pickPerson(cardId: string, name: string, id: string) {
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== cardId) return m;
+        const p = m.proposal;
+        const others = (p.assignee_ids || []).filter((x: string) => !p.ambiguous.find((a: any) => a.name === name)?.ids.includes(x));
+        return {
+          ...m,
+          proposal: {
+            ...p,
+            assignee_ids: [...others, id],
+            ambiguous: p.ambiguous.map((a: any) => (a.name === name ? { ...a, picked: id } : a)),
+          },
+        };
+      }),
+    );
+  }
+
+  async function acceptCard(card: any, asTask = false) {
+    const p = card.proposal || {};
+    const assignee_ids = p.assignee_ids?.length ? p.assignee_ids : [meId];
+    const ping = p.kind === "reminder" && !asTask;
+    const body = ping || asTask
+      ? { title: p.title, assignee_ids, reminders: remindersOf(p), ...(asTask && { as: "task" }) }
+      : {
+          title: p.title || card.body || C.task,
           description: p.description || undefined,
-          assignee_ids: p.assignee_ids?.length ? p.assignee_ids : [meId],
+          assignee_ids,
           due_at: p.due_at || p.remind_at || null,
-          remind_at: p.remind_at || p.due_at || null,
-          duration_min: p.duration_min || 30,
+          reminders: remindersOf(p), // only the ones on the card: a deadline is not a reminder
+          duration_min: p.all_day ? null : p.duration_min || 30,
           priority: p.priority || "normal",
           subtasks: Array.isArray(p.subtasks) ? p.subtasks : [],
-        });
+        };
+    const r = await api<any>("POST", `/messages/${card.id}/confirm`, { ...body, lang: appLang });
+    const saved = asTask ? { kind: undefined, due_at: r.task?.due_at, task_id: r.task?.id } : ping ? { reminders: r.reminders } : { due_at: r.task?.due_at || p.due_at || p.remind_at || null, task_id: r.task?.id };
+    setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "confirmed", proposal: { ...p, ...saved } } : m)));
+  }
+
+  async function acceptCards(cards: any[], asTask = false) {
+    if (!cards.length) return;
+    setBusy(true);
+    setAccepting(true);
+    setErr("");
+    let saved = 0;
+    try {
+      for (const card of cards) {
+        await acceptCard(card, asTask);
+        saved += 1;
       }
-      const doneIds = new Set(pendingCards.map((c) => c.id));
-      setMessages((prev) => prev.map((m) => (doneIds.has(m.id) ? { ...m, proposal_state: "confirmed" } : m)));
+    } catch (e: any) {
+      setErr(e?.message || C.saveError);
+    } finally {
+      if (saved) onCreated();
+      setBusy(false);
+      setAccepting(false);
+    }
+  }
+  const quickAcceptCard = (card: any) => acceptCards([card]);
+
+  async function applyChange(card: any, choice: { ids: string[]; scope?: string }) {
+    setBusy(true);
+    setErr("");
+    try {
+      await api("POST", `/messages/${card.id}/confirm`, { ...choice, lang: appLang });
+      setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "confirmed", proposal: { ...m.proposal, items: m.proposal.items.filter((x: any) => choice.ids.includes(x.id)) } } : m)));
       onCreated();
     } catch (e: any) {
-      setErr(e?.message || "Saxlama xətası");
+      setErr(e?.message || C.saveError);
     } finally {
       setBusy(false);
     }
   }
+
+  const pendingCards = messages.filter((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
+  // a card that still asks "which one?" waits for the answer
+  const acceptAllPending = () => acceptCards(pendingCards.filter((m) => !needsPick(m.proposal)));
 
   async function discardCard(card: any) {
     await api("POST", `/messages/${card.id}/reject`).catch(() => {});
@@ -599,29 +714,33 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setErr("");
     try {
       const dueDate = remindAt ? new Date(remindAt + ":00+04:00") : null;
+      const p = draft.proposal;
       const due_at = dueDate && !isNaN(dueDate.getTime()) ? dueDate.toISOString() : null;
-      const offsetMin = alerts.includes("5m_before") ? 5 : alerts.includes("at_start") ? 0 : alerts.includes("at_end") ? -durationMin : null;
-      const remind_at =
-        dueDate && !isNaN(dueDate.getTime()) && alertSound !== "silent" && offsetMin !== null
-          ? new Date(dueDate.getTime() - offsetMin * 60e3).toISOString()
-          : null;
       const subtasks = subtasksText.split("\n").map((s) => s.trim()).filter(Boolean);
-      await api("POST", `/messages/${draft.id}/confirm`, {
+      // a new time makes an all-day task one with an hour
+      const all_day = Boolean(p.all_day && due_at && +new Date(due_at) === +new Date(p.due_at));
+      const r = await api<any>("POST", `/messages/${draft.id}/confirm`, {
+        all_day,
         title: title.trim(),
         description: notes.trim() || undefined,
         assignee_ids: [...selected],
         due_at,
-        remind_at,
+        reminders: rems,
         duration_min: durationMin,
         priority,
         subtasks,
+        lang: appLang,
       });
-      setMessages((prev) => prev.map((m) => (m.id === draft.id ? { ...m, proposal_state: "confirmed" } : m)));
+      setMessages((prev) => prev.map((m) =>
+        m.id === draft.id
+          ? { ...m, proposal_state: "confirmed", proposal: { ...p, all_day, task_id: r.task?.id, title: title.trim(), description: notes.trim() || p.description, assignee_ids: [...selected], due_at, reminders: rems, duration_min: durationMin, priority, subtasks } }
+          : m,
+      ));
       setDraft(null);
       setAlertsOpen(false);
       onCreated();
     } catch (e: any) {
-      setErr(e?.message || "Saxlama xətası");
+      setErr(e?.message || C.saveError);
     } finally {
       setBusy(false);
     }
@@ -651,7 +770,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
-                className="fixed inset-0 z-50 bg-ink/35"
+                className="dim fixed inset-0 z-50"
               />
             </Dialog.Overlay>
             <div className="pointer-events-none fixed inset-0 z-50 flex justify-end">
@@ -665,12 +784,13 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden bg-sheet text-ink shadow-[-20px_0_50px_rgba(0,0,0,0.2)] outline-none sm:max-w-[540px]"
                 >
                   {/* Seamless Top Bar (no harsh divider line) */}
-                  <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 sm:px-6">
+                  <div className="flex shrink-0 items-center justify-between gap-1 px-5 py-4 sm:gap-2 sm:px-6">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => {
-                          if (draft) {
+                          if (historyOpen) setHistoryOpen(false);
+                          else if (draft) {
                             setDraft(null);
                             setAlertsOpen(false);
                           } else {
@@ -678,20 +798,42 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                             onClose();
                           }
                         }}
-                        aria-label="Geri"
+                        aria-label={C.back}
                         className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink"
                       >
                         <ChevronLeft size={20} />
                       </button>
-                      <Dialog.Title className="font-display text-[17px] font-bold tracking-[-0.02em] text-ink">
-                        {draft ? "Tapşırığı planlaşdır" : "Tasker AI"}
+                      <Dialog.Title className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">
+                        {historyOpen ? ui("Söhbətlər") : draft ? C.planTitle : "Tasker AI"}
                       </Dialog.Title>
                       <Dialog.Description className="sr-only">Tasker AI Planner</Dialog.Description>
                     </div>
+                    {!draft && (
+                      <div className="ml-auto flex items-center gap-1">
+                        {(historyOpen || messages.length > 0) && (
+                          <button type="button" onClick={() => switchChat(null)} aria-label={ui("Yeni söhbət")} title={ui("Yeni söhbət")} className="grid h-9 w-9 place-items-center rounded-full text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink">
+                            <SquarePen size={18} />
+                          </button>
+                        )}
+                        <button type="button" onClick={() => { stopAllCapture(); setHistoryOpen((o) => !o); }} aria-pressed={historyOpen} aria-label={ui("Əvvəlki söhbətlər")} title={ui("Əvvəlki söhbətlər")} className={`grid h-9 w-9 place-items-center rounded-full transition hover:bg-ink/[0.06] ${historyOpen ? "text-lilac-deep" : "text-ink-2 hover:text-ink"}`}>
+                          <History size={19} />
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggleVoiceReply}
+                      aria-pressed={voiceReply}
+                      aria-label={C.voiceReply}
+                      title={voiceReply ? C.voiceOn : C.voiceOff}
+                      className={`${draft ? "ml-auto " : ""}grid h-9 w-9 place-items-center rounded-full bg-transparent transition hover:bg-ink/[0.06] ${voiceReply ? "text-lilac-deep" : "text-ink-3 hover:text-ink"}`}
+                    >
+                      {voiceReply ? <Volume2 size={19} /> : <VolumeX size={19} />}
+                    </button>
                     <Dialog.Close asChild>
                       <button
                         type="button"
-                        aria-label="Bağla"
+                        aria-label={C.close}
                         className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink"
                       >
                         <X size={19} />
@@ -701,119 +843,117 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
                   {/* Spacious Full-Height Canvas */}
                   <div className="soft-scroll flex w-full flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-7">
-        {!draft ? (
+        {historyOpen ? (
+          <ChatHistory lang={appLang} current={chatRef.current} onOpen={openChat} />
+        ) : !draft ? (
           <div className="jarwis-chat cs-chat-container flex flex-1 flex-col justify-between gap-4 min-h-0">
             {/* Scrollable Chatscope CDN Message List */}
             <div className="cs-message-list soft-scroll flex-1 overflow-y-auto pr-1">
               <div className="cs-message-list__scroll-wrapper flex flex-col gap-2">
-              {messages.length === 0 ? (
+              {messages.length === 0 && !chatRef.current ? (
                 <div className="pt-4 sm:pt-8">
-                  <div className="font-display text-[24px] font-bold text-rose-deep sm:text-[28px]">Salam!</div>
-                  <h2 className="mt-1 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[38px]">
-                    Nə planlaşdırmaq istəyirsiniz?
+                  <div className="font-display text-[24px] font-semibold text-lilac-deep sm:text-[28px]">{C.hello}</div>
+                  <h2 className="mt-1 font-display text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[38px]">
+                    {C.question}
                   </h2>
                   <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink-3">
-                    Söhbət edin, gününüzü planlaşdırın və ya şəkil skan edin — Tasker tapşırıqları dərhal cədvələ hazırlar.
+                    {C.intro}
                   </p>
                 </div>
               ) : (
                 messages.map((m) => {
-                  const isMine = m.sender_id && m.sender_id === meId;
+                  const isMine = m.sender === "user";
                   const isProposal = Boolean(m.proposal && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
-                  if (isProposal) {
-                    const p = m.proposal || {};
-                    const dur = p.duration_min || 30;
-                    const iso = p.due_at || p.remind_at;
-                    const startStr = iso ? (() => {
-                      const b = new Date(new Date(iso).getTime() + 4 * 3600e3);
-                      const pad = (n: number) => String(n).padStart(2, "0");
-                      const end = new Date(b.getTime() + dur * 60e3);
-                      return `${pad(b.getUTCDate())}.${pad(b.getUTCMonth() + 1)}.${b.getUTCFullYear()}, ${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}–${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())} (${dur} dəq)`;
-                    })() : `${dur} dəq`;
+                  if (isProposal && m.proposal.kind === "reminder") {
                     return (
-                      <div key={m.id} className="max-w-[92%] self-start rounded-2xl border border-rose-deep/35 bg-canvas/80 p-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-medium text-ink-3 tabular">{startStr}</div>
-                            <div className="mt-0.5 font-display text-[15.5px] font-bold text-ink">{p.title || m.body}</div>
-                            {p.repeat && (
-                              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-ink-3">
-                                <Repeat size={11} /> {p.repeat.every === "day" ? "Hər gün" : p.repeat.every === "week" ? "Hər həftə" : "Hər ay"} ({p.repeat.count}×)
-                              </div>
-                            )}
-                          </div>
-                          {m.proposal_state === "confirmed" ? (
-                            <span className="shrink-0 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-bold text-mint-ink">Əlavə olundu</span>
-                          ) : m.proposal_state === "rejected" ? (
-                            <span className="shrink-0 rounded-full bg-ink/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-ink-3">Ləğv edildi</span>
-                          ) : (
-                            <span className="h-4 w-4 shrink-0 rounded-full border-2 border-rose-deep/70" aria-hidden="true" />
-                          )}
-                        </div>
-                        {m.proposal_state === "pending" && (
-                          <div className="mt-2.5 flex items-center gap-3 pt-1">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => quickAcceptCard(m)}
-                              className="inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-bold text-rose-deep transition hover:opacity-75"
-                            >
-                              <Plus size={14} /> Əlavə et
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => openEditorFor(m)}
-                              className="inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-semibold text-ink-2 transition hover:text-ink"
-                            >
-                              <Pencil size={13} /> Redaktə
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => discardCard(m)}
-                              className="ml-auto inline-flex items-center gap-1 bg-transparent py-1 text-[12.5px] font-semibold text-ink-3 transition hover:text-rose-ink"
-                            >
-                              <X size={13} /> Ləğv
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <ReminderCard
+                        key={m.id}
+                        card={m}
+                        members={members}
+                        lang={appLang}
+                        busy={busy}
+                        waiting={needsPick(m.proposal)}
+                        onAccept={() => quickAcceptCard(m)}
+                        onMakeTask={() => acceptCards([m], true)}
+                        onChange={(patch) => patchCard(m.id, patch)}
+                        onDiscard={() => discardCard(m)}
+                        onPick={(name, id) => pickPerson(m.id, name, id)}
+                      />
+                    );
+                  }
+                  if (isProposal) {
+                    return (
+                      <PlanCard
+                        key={m.id}
+                        card={m}
+                        members={members}
+                        lang={appLang}
+                        busy={busy}
+                        onAccept={() => quickAcceptCard(m)}
+                        onEdit={() => openEditorFor(m)}
+                        onDiscard={() => discardCard(m)}
+                        onPick={(name, id) => pickPerson(m.id, name, id)}
+                        meId={meId}
+                        onShow={onShowTask}
+                        onReminders={(reminders) => patchCard(m.id, { reminders })}
+                      />
                     );
                   }
                   return (
                     <section
                       key={m.id}
+                      ref={m.id === lastAskId ? lastAskRef : undefined}
                       className={`cs-message ${isMine ? "cs-message--outgoing" : "cs-message--incoming"}`}
                     >
                       <div className="cs-message__content-wrapper">
+                        {/* the assistant has just said it in its own words */}
+                        {!(m.proposal?.kind === "edit" && m.proposal.source === "ai") && (
                         <div className="cs-message__content">
                           <div className="cs-message__text">{m.body}</div>
                         </div>
+                        )}
+                        {m.proposal?.kind === "edit" && <ChangeCard card={m} members={members} lang={appLang} busy={busy} onApply={(choice) => applyChange(m, choice)} onDiscard={() => discardCard(m)} onShow={onShowTask} />}
+                        {m.proposal?.kind === "replan" && <OverdueCard card={m} lang={appLang} onItems={(items) => { patchCard(m.id, { items }); onCreated(); }} onError={setErr} />}
+                        {!isMine && m.proposal?.kind !== "edit" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (speakingId === m.id) return stopSpeaking();
+                              setErr("");
+                              unlockSpeech();
+                              void say(m.id, m.body || "");
+                            }}
+                            aria-label={speakingId === m.id ? C.stop : C.play}
+                            className="mt-0.5 grid h-8 w-8 place-items-center rounded-full bg-transparent text-ink-3 transition hover:text-ink"
+                          >
+                            {speakingId === m.id ? <Square size={12} fill="currentColor" /> : <Volume2 size={15} />}
+                          </button>
+                        )}
                       </div>
                     </section>
                   );
                 })
               )}
 
-              {busy && (
+              {thinking && (
                 <div className="cs-typing-indicator mt-1">
                   <div className="cs-typing-indicator__indicator">
                     <div className="cs-typing-indicator__dot" />
                     <div className="cs-typing-indicator__dot" />
                     <div className="cs-typing-indicator__dot" />
                   </div>
-                  <div className="cs-typing-indicator__text">{thinkingLabel}</div>
+                  <div className="cs-typing-indicator__text">{planningPhase ? C.planning : C.thinking}</div>
                 </div>
               )}
 
-              {messages.filter((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan").length > 1 && !busy && (
+              {pendingCards.length > 1 && (!busy || accepting) && (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={acceptAllPending}
-                  className="self-start inline-flex items-center gap-1.5 rounded-full border border-rose-deep/45 bg-rose/20 px-4 py-1.5 text-[12.5px] font-bold text-rose-ink transition hover:bg-rose/35"
+                  className="self-start inline-flex items-center gap-1.5 rounded-full border border-lilac-deep/45 bg-lilac/40 px-4 py-1.5 text-[12.5px] font-semibold text-lilac-ink transition hover:bg-lilac"
                 >
-                  <Check size={14} /> Hamısını təsdiqlə
+                  <Check size={14} /> {C.acceptAll}
                 </button>
               )}
               <div ref={chatEndRef} />
@@ -822,32 +962,32 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
             {/* Bottom-anchored Suggestions + Pill Composer */}
             <div className="shrink-0 flex flex-col gap-3 pt-1">
-              {messages.length === 0 && (
+              {messages.length === 0 && !chatRef.current && (
                 <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
                   {[
                     {
-                      icon: <ListChecks size={15} className="text-rose-deep" />,
-                      title: "Siyahını addımlara böl",
-                      sub: "Dağınıq fikirləri addım-addım tapşırığa çevir…",
-                      action: () => setText("Bu işləri addım-addım planla: "),
+                      icon: <ListChecks size={15} className="text-lilac-deep" />,
+                      title: C.s1t,
+                      sub: C.s1s,
+                      action: () => setText(C.s1p),
                     },
                     {
                       icon: <ScanLine size={15} className="text-sky-deep" />,
-                      title: "Cədvəli skan et",
-                      sub: "Foto və ya kağız planı cədvələ köçür…",
+                      title: C.s2t,
+                      sub: C.s2s,
                       action: () => imageInputRef.current?.click(),
                     },
                     {
                       icon: <Calendar size={15} className="text-peach-deep" />,
-                      title: "Günü planlaşdır",
-                      sub: "Sabah 09:00-dan axşama qədər saatlıq bloklar…",
-                      action: () => setText("Sabah saat 09:00-da 1 saat planlama, 11:00-da 2 saat iş, 14:00-da görüş"),
+                      title: C.s3t,
+                      sub: C.s3s,
+                      action: () => setText(C.s3p),
                     },
                     {
                       icon: <Bell size={15} className="text-lilac-deep" />,
-                      title: "Alarm & Xatırlatma",
-                      sub: "Dəqiq saatda səsli bildiriş və WhatsApp…",
-                      action: () => setText("Bu gün saat 18:00-da təcili hesabatı xatırlat"),
+                      title: C.s4t,
+                      sub: C.s4s,
+                      action: () => setText(C.s4p),
                     },
                   ].map((s) => (
                     <button
@@ -856,11 +996,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       onClick={s.action}
                       className="flex w-[205px] shrink-0 snap-start flex-col items-start rounded-2xl border border-line bg-canvas/70 px-3.5 py-3 text-left transition hover:border-line-strong hover:bg-canvas"
                     >
-                      <div className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                      <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                         {s.icon}
                         <span className="truncate">{s.title}</span>
                       </div>
-                      <p className="mt-1 line-clamp-1 text-[11.5px] text-ink-3">{s.sub}</p>
+                      <p className="mt-1 line-clamp-1 text-[12.5px] text-ink-3">{s.sub}</p>
                     </button>
                   ))}
                 </div>
@@ -872,13 +1012,13 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     <ScanLine size={14} /> {scanImg.name}
                   </span>
                   <button type="button" onClick={() => setScanImg(null)} className="text-[11px] underline">
-                    Sil
+                    {C.remove}
                   </button>
                 </div>
               )}
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-end gap-2 rounded-[22px] border border-line-strong bg-white px-3.5 py-2 focus-within:border-rose-deep">
+                <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-white px-3.5 py-2 focus-within:border-lilac-deep">
                   <textarea
                     ref={liveRef}
                     rows={1}
@@ -891,7 +1031,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         prepare();
                       }
                     }}
-                    placeholder={listening ? (micReady ? "Dinləyirəm…" : "Mikrofon açılır…") : "Söhbət edin və ya planınızı yazın…"}
+                    placeholder={listening ? (micReady ? C.listening : C.micOpening) : C.placeholder}
                     className="min-h-[34px] min-w-0 flex-1 resize-none overflow-hidden border-0 bg-transparent py-1.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
                   />
                   <div className="flex shrink-0 items-center gap-1 pb-0.5">
@@ -900,9 +1040,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       type="button"
                       disabled={transcribing}
                       onClick={() => toggleVoice()}
-                      aria-label="Səsli dinləmə"
+                      aria-label={C.mic}
                       className={`grid h-9 w-9 place-items-center rounded-full bg-transparent transition active:scale-95 ${
-                        listening ? "text-rose-deep" : "text-ink-2 hover:text-ink"
+                        listening ? "text-lilac-deep" : "text-ink-2 hover:text-ink"
                       }`}
                     >
                       {listening ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
@@ -911,8 +1051,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       type="button"
                       disabled={transcribing || listening}
                       onClick={() => imageInputRef.current?.click()}
-                      aria-label="Planı skan et"
-                      title="Planı skan et (şəkil)"
+                      aria-label={C.scan}
+                      title={C.scan}
                       className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:text-ink disabled:opacity-45"
                     >
                       <ScanLine size={19} />
@@ -921,8 +1061,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       type="button"
                       disabled={busy || transcribing || (!text.trim() && !scanImg)}
                       onClick={prepare}
-                      aria-label="Göndər"
-                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-rose-deep transition hover:opacity-80 disabled:opacity-30"
+                      aria-label={C.send}
+                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-lilac-deep transition hover:opacity-80 disabled:opacity-30"
                     >
                       <ArrowUp size={19} strokeWidth={2.5} />
                     </button>
@@ -964,15 +1104,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
             };
             const setMinutes = (m: number) => {
               const w = ((m % 1440) + 1440) % 1440;
-              setRemindAt(`${baseDate}T${fmtM(w)}`);
+              changeDue(`${baseDate}T${fmtM(w)}`);
             };
             const rangeText = `${fmtM(curMin)}–${fmtM(curMin + durationMin)}`;
             const durText =
               durationMin < 60
-                ? `${durationMin} dəq`
+                ? `${durationMin} ${C.min}`
                 : durationMin % 60
-                  ? `${Math.floor(durationMin / 60)} saat, ${durationMin % 60} dəq`
-                  : `${durationMin / 60} saat`;
+                  ? `${Math.floor(durationMin / 60)} ${C.hour} ${durationMin % 60} ${C.min}`
+                  : `${durationMin / 60} ${C.hour}`;
 
             const todayKey = (() => {
               const b = new Date(Date.now() + 4 * 3600e3);
@@ -982,12 +1122,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
               const b = new Date(Date.now() + 4 * 3600e3 + 864e5);
               return `${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}`;
             })();
-            const dateBadge = baseDate === todayKey ? "Bu gün" : baseDate === tomorrowKey ? "Sabah" : baseDate;
+            const dateBadge = baseDate === todayKey ? C.today : baseDate === tomorrowKey ? C.tomorrow : baseDate;
 
             return (
               <div className="flex flex-col gap-4">
                 {/* Structured Colored Header Preview Card */}
-                <div className="flex items-center gap-3.5 rounded-[22px] bg-[#527da6] p-4 text-white shadow-sm">
+                <div className="flex items-center gap-3.5 rounded-2xl bg-[#527da6] p-4 text-white shadow-sm">
                   <div className="grid h-13 w-13 shrink-0 place-items-center rounded-full border-2 border-white/85 bg-[#2d2f36] text-[#7fb2e6]">
                     <Briefcase size={20} />
                   </div>
@@ -999,8 +1139,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Tapşırıq adı…"
-                      className="mt-0.5 w-full border-0 border-b border-white/45 bg-transparent pb-1 font-display text-[18px] font-bold text-white outline-none focus:border-white placeholder:text-white/55"
+                      placeholder={C.taskName}
+                      className="mt-0.5 w-full border-0 border-b border-white/45 bg-transparent pb-1 font-display text-[18px] font-semibold text-white outline-none focus:border-white placeholder:text-white/55"
                     />
                   </div>
                   <span className="h-5 w-5 shrink-0 rounded-full border-2 border-white/85" aria-hidden="true" />
@@ -1011,32 +1151,32 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     {/* Date Row */}
                     <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-canvas/65 px-3.5 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <Calendar size={16} className="text-rose-deep" />
+                        <Calendar size={16} className="text-lilac-deep" />
                         <input
                           type="date"
                           value={baseDate}
-                          onChange={(e) => setRemindAt(`${e.target.value}T${fmtM(curMin)}`)}
+                          onChange={(e) => changeDue(`${e.target.value}T${fmtM(curMin)}`)}
                           className="bg-transparent text-[13.5px] font-semibold text-ink outline-none"
                         />
                       </div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setRemindAt(`${todayKey}T${fmtM(curMin)}`)}
-                          className={`rounded-lg px-2 py-1 text-[11.5px] font-semibold ${
-                            baseDate === todayKey ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                          onClick={() => changeDue(`${todayKey}T${fmtM(curMin)}`)}
+                          className={`rounded-lg px-2 py-1 text-[12.5px] font-medium ${
+                            baseDate === todayKey ? "bg-lilac-deep text-white" : "text-ink-3 hover:text-ink"
                           }`}
                         >
-                          Bu gün
+                          {C.today}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setRemindAt(`${tomorrowKey}T${fmtM(curMin)}`)}
-                          className={`rounded-lg px-2 py-1 text-[11.5px] font-semibold ${
-                            baseDate === tomorrowKey ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                          onClick={() => changeDue(`${tomorrowKey}T${fmtM(curMin)}`)}
+                          className={`rounded-lg px-2 py-1 text-[12.5px] font-medium ${
+                            baseDate === tomorrowKey ? "bg-lilac-deep text-white" : "text-ink-3 hover:text-ink"
                           }`}
                         >
-                          Sabah
+                          {C.tomorrow}
                         </button>
                       </div>
                     </div>
@@ -1044,15 +1184,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     {/* Structured 15-min Time Wheel */}
                     <div>
                       <div className="mb-2 flex items-center justify-between px-1">
-                        <span className="font-display text-[15px] font-bold text-ink">Vaxt</span>
-                        <span className="text-[11.5px] text-ink-3">15 dəq addımlarla seçin</span>
+                        <span className="text-[15px] font-semibold text-ink">{C.time}</span>
+                        <span className="text-[12.5px] text-ink-3">{C.timeStep}</span>
                       </div>
                       <div
                         onWheel={(e) => {
                           e.preventDefault();
                           setMinutes(curMin + (e.deltaY > 0 ? 15 : -15));
                         }}
-                        className="flex flex-col items-center gap-1 rounded-[22px] border border-line bg-canvas/65 py-3 select-none"
+                        className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-canvas/65 py-3 select-none"
                       >
                         <button
                           type="button"
@@ -1068,7 +1208,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         >
                           {fmtM(curMin - 15)}
                         </button>
-                        <div className="my-1 flex items-center gap-3 rounded-full bg-rose-deep px-6 py-2 font-display text-[15px] font-bold text-white shadow-sm tabular">
+                        <div className="my-1 flex items-center gap-3 rounded-full bg-lilac-deep px-6 py-2 font-display text-[15px] font-semibold text-white shadow-sm tabular">
                           <button type="button" onClick={() => setMinutes(curMin - 15)} aria-label="-15m" className="opacity-75 hover:opacity-100">−</button>
                           <span>{rangeText}</span>
                           <button type="button" onClick={() => setMinutes(curMin + 15)} aria-label="+15m" className="opacity-75 hover:opacity-100">+</button>
@@ -1092,23 +1232,23 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
                     {/* Structured Duration Segmented Bar */}
                     <div>
-                      <div className="mb-2 px-1 font-display text-[15px] font-bold text-ink">Müddət</div>
+                      <div className="mb-2 px-1 text-[15px] font-semibold text-ink">{C.duration}</div>
                       <div className="grid grid-cols-6 gap-1 rounded-full border border-line bg-canvas/75 p-1">
                         {[
                           { m: 15, l: "15" },
                           { m: 30, l: "30" },
                           { m: 45, l: "45" },
-                          { m: 60, l: "1s" },
-                          { m: 90, l: "1.5s" },
-                          { m: 120, l: "2s" },
+                          { m: 60, l: "1:00" },
+                          { m: 90, l: "1:30" },
+                          { m: 120, l: "2:00" },
                         ].map((d) => (
                           <button
                             key={d.m}
                             type="button"
                             onClick={() => setDurationMin(d.m)}
-                            className={`rounded-full py-2 text-[12.5px] font-bold tabular transition ${
+                            className={`rounded-full py-2 text-[12.5px] font-semibold tabular transition ${
                               durationMin === d.m
-                                ? "bg-rose-deep text-white shadow-xs"
+                                ? "bg-lilac-deep text-white shadow-xs"
                                 : "text-ink-2 hover:text-ink"
                             }`}
                           >
@@ -1122,9 +1262,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       type="button"
                       disabled={!title.trim()}
                       onClick={() => setStep(2)}
-                      className="mt-1 h-12 w-full rounded-full bg-rose-deep font-display text-[15px] font-bold text-white shadow-sm transition hover:opacity-92 disabled:opacity-40"
+                      className="mt-1 h-12 w-full rounded-full bg-lilac-deep font-display text-[15px] font-semibold text-white shadow-sm transition hover:opacity-92 disabled:opacity-40"
                     >
-                      Davam et
+                      {C.next}
                     </button>
                   </>
                 ) : (
@@ -1137,7 +1277,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
                         <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
-                          <Calendar size={16} className="text-rose-deep" /> {baseDate}
+                          <Calendar size={16} className="text-lilac-deep" /> {baseDate}
                         </span>
                         <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
                           {dateBadge} <ChevronRight size={14} />
@@ -1149,7 +1289,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
                         <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink tabular">
-                          <Clock size={16} className="text-rose-deep" /> {rangeText}
+                          <Clock size={16} className="text-lilac-deep" /> {rangeText}
                         </span>
                         <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
                           {durText} <ChevronRight size={14} />
@@ -1161,76 +1301,43 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
                         <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
-                          <Bell size={16} className="text-rose-deep" /> {alerts.length} Alert
+                          <Bell size={16} className="text-lilac-deep" /> {ui("Xatırlatmalar")}
                         </span>
                         <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
-                          {alertSound === "nudge" ? "Nudge" : alertSound === "chime" ? "Zəng" : "Səssiz"} <ChevronRight size={14} />
+                          {rems.length || ui("Yoxdur")} <ChevronRight size={14} className={`transition-transform ${alertsOpen ? "rotate-90" : ""}`} />
                         </span>
                       </button>
                       {alertsOpen && (
-                        <div className="flex flex-col gap-2 bg-canvas/80 px-4 py-3">
-                          {([
-                            ["5m_before", "5 dəqiqə əvvəl"],
-                            ["at_start", "Tapşırıq başlayanda"],
-                            ["at_end", "Tapşırıq bitəndə"],
-                          ] as const).map(([key, label]) => {
-                            const on = alerts.includes(key);
-                            return (
-                              <div key={key} className="flex items-center justify-between text-[13px]">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setAlerts((prev) => (on ? prev.filter((x) => x !== key) : [...prev, key]))
-                                  }
-                                  className={`flex items-center gap-2 font-medium ${on ? "text-ink" : "text-ink-3 line-through"}`}
-                                >
-                                  <span className={`h-2 w-2 rounded-full ${on ? "bg-rose-deep" : "bg-line-strong"}`} />
-                                  {label}
-                                </button>
-                                {on && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setAlerts((prev) => prev.filter((x) => x !== key))}
-                                    aria-label="Sil"
-                                    className="text-ink-3 hover:text-ink"
-                                  >
-                                    <X size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                          <div className="mt-1 flex items-center justify-between border-t border-line pt-2.5 text-[12.5px]">
-                            <span className="flex items-center gap-1.5 font-semibold text-ink-2">
-                              <Volume2 size={14} className="text-rose-deep" /> Səs
-                            </span>
-                            <div className="flex gap-1">
-                              {([["nudge", "Nudge"], ["chime", "Zəng"], ["silent", "Səssiz"]] as const).map(([v, l]) => (
-                                <button
-                                  key={v}
-                                  type="button"
-                                  onClick={() => setAlertSound(v)}
-                                  className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                                    alertSound === v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
-                                  }`}
-                                >
-                                  {l}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                        <div className="flex flex-col gap-3 bg-lilac/20 px-4 py-3">
+                          {rems.length > 0 && (
+                            <ReminderList
+                              list={rems}
+                              dueIso={remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null}
+                              lang={appLang}
+                              nameOf={(id) => members.find((m) => m.id === id)?.full_name || ""}
+                              onRemove={(i) => setRems(rems.filter((_, k) => k !== i))}
+                            />
+                          )}
+                          {rems.length < 10 && (
+                            <ReminderAdder
+                              dueIso={remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null}
+                              people={members.filter((m) => selected.has(m.id) || m.id === meId).map((m) => ({ id: m.id, name: m.full_name }))}
+                              taken={rems.map((r) => r.remind_at)}
+                              onAdd={(r) => setRems([...rems, r])}
+                            />
+                          )}
                         </div>
                       )}
                       <div className="flex items-center justify-between px-4 py-2.5">
-                        <span className="text-[13px] font-semibold text-ink">Vaciblik</span>
+                        <span className="text-[13px] font-semibold text-ink">{C.priority}</span>
                         <div className="flex gap-1">
-                          {([["normal", "Normal"], ["high", "Vacib"], ["urgent", "Təcili"]] as const).map(([v, l]) => (
+                          {([["normal", C.normal], ["high", C.high], ["urgent", C.urgent]] as const).map(([v, l]) => (
                             <button
                               key={v}
                               type="button"
                               onClick={() => setPriority(v)}
-                              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition ${
-                                priority === v ? "bg-rose-deep text-white" : "text-ink-3 hover:text-ink"
+                              className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium transition ${
+                                priority === v ? "bg-lilac-deep text-white" : "text-ink-3 hover:text-ink"
                               }`}
                             >
                               {l}
@@ -1242,8 +1349,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
                     {/* Participants */}
                     <div className="rounded-2xl border border-line bg-canvas/65 p-3.5">
-                      <div className="mb-2 flex items-center gap-2 text-[12px] font-bold text-ink-2">
-                        <Users size={14} className="text-ink-3" /> İcraçılar
+                      <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-ink-2">
+                        <Users size={14} className="text-ink-3" /> {C.people}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {members.map((m) => {
@@ -1259,7 +1366,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                                 setSelected(next);
                               }}
                               className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${
-                                on ? "border-rose-deep bg-rose-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
+                                on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
                               }`}
                             >
                               {m.full_name}
@@ -1275,14 +1382,14 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         rows={2}
                         value={subtasksText}
                         onChange={(e) => setSubtasksText(e.target.value)}
-                        placeholder="Alt addımlar (hər sətirdə bir addım)…"
+                        placeholder={C.subtasks}
                         className="w-full resize-none bg-transparent px-4 py-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3"
                       />
                       <textarea
                         rows={2}
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Qeydlər, görüş linki və ya əlavə məlumat…"
+                        placeholder={C.notes}
                         className="w-full resize-none bg-transparent px-4 py-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3"
                       />
                     </div>
@@ -1295,15 +1402,15 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         onClick={cancelDraft}
                         className="h-12 rounded-full border border-line bg-white px-5 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
                       >
-                        Ləğv et
+                        {C.cancel}
                       </button>
                       <button
                         type="button"
                         disabled={busy || !title.trim() || !selected.size}
                         onClick={confirm}
-                        className="h-12 flex-1 rounded-full bg-rose-deep font-display text-[15px] font-bold text-white shadow-sm transition hover:opacity-92 disabled:opacity-45"
+                        className="h-12 flex-1 rounded-full bg-lilac-deep font-display text-[15px] font-semibold text-white shadow-sm transition hover:opacity-92 disabled:opacity-45"
                       >
-                        {busy ? "Yaradılır…" : "Tapşırığı yarat"}
+                        {busy ? C.creating : C.create}
                       </button>
                     </div>
                   </>

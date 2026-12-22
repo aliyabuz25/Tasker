@@ -1,3 +1,4 @@
+import { ui } from "@/lib/ui";
 import type { ApiMember, ApiTask } from "@/lib/api";
 
 export type AlarmSound = "nudge" | "chime" | "urgent" | "silent";
@@ -135,7 +136,7 @@ export type QuickParsed = {
   durationMin: number | null;
   priority: "low" | "normal" | "high" | "urgent" | null;
   assigneeIds: string[];
-  repeat: { every: "day" | "week"; count: number } | null;
+  repeat: { every: "day" | "week" } | null;
   chips: ParsedChip[];
 };
 
@@ -151,20 +152,20 @@ export function parseQuickTaskInput(raw: string, members: ApiMember[]): QuickPar
   // Priority tags (!təcili, !acil, !p1, !urgent, !vacib, !önemli, !p2, !high, !p3)
   working = working.replace(/(^|\s)!(təcili|tecili|acil|urgent|p1)\b/gi, (m, lead) => {
     priority = "urgent";
-    chips.push({ kind: "priority", label: "Təcili" });
+    chips.push({ kind: "priority", label: ui("Təcili") });
     return lead;
   });
   if (!priority) {
     working = working.replace(/(^|\s)!(vacib|önemli|onemli|high|p2)\b/gi, (m, lead) => {
       priority = "high";
-      chips.push({ kind: "priority", label: "Vacib" });
+      chips.push({ kind: "priority", label: ui("Vacib") });
       return lead;
     });
   }
   if (!priority) {
     working = working.replace(/(^|\s)!(normal|p3)\b/gi, (m, lead) => {
       priority = "normal";
-      chips.push({ kind: "priority", label: "Normal" });
+      chips.push({ kind: "priority", label: ui("Normal") });
       return lead;
     });
   }
@@ -190,12 +191,12 @@ export function parseQuickTaskInput(raw: string, members: ApiMember[]): QuickPar
 
   // Recurrence (hər gün, her gün, every day, daily, hər həftə, her hafta, weekly)
   if (/(hər\s*gün|her\s*gün|every\s*day|\bdaily\b)/i.test(working)) {
-    repeat = { every: "day", count: 5 };
-    chips.push({ kind: "repeat", label: "Hər gün ×5" });
+    repeat = { every: "day" };
+    chips.push({ kind: "repeat", label: ui("Hər gün") });
     working = working.replace(/(hər\s*gün|her\s*gün|every\s*day|\bdaily\b)/gi, " ");
   } else if (/(hər\s*həftə|her\s*hafta|every\s*week|\bweekly\b)/i.test(working)) {
-    repeat = { every: "week", count: 4 };
-    chips.push({ kind: "repeat", label: "Hər həftə ×4" });
+    repeat = { every: "week" };
+    chips.push({ kind: "repeat", label: ui("Hər həftə") });
     working = working.replace(/(hər\s*həftə|her\s*hafta|every\s*week|\bweekly\b)/gi, " ");
   }
 
@@ -209,7 +210,7 @@ export function parseQuickTaskInput(raw: string, members: ApiMember[]): QuickPar
       durationMin = mins;
       chips.push({
         kind: "duration",
-        label: mins < 60 ? `${mins} dəq` : mins % 60 ? `${Math.floor(mins / 60)}s ${mins % 60}d` : `${mins / 60} saat`,
+        label: mins < 60 ? ui(`${mins} dəq`) : mins % 60 ? ui(`${Math.floor(mins / 60)}s ${mins % 60}d`) : ui(`${mins / 60} saat`),
       });
       working = working.replace(durMatch[0], " ");
     }
@@ -223,10 +224,10 @@ export function parseQuickTaskInput(raw: string, members: ApiMember[]): QuickPar
     const tok = dayMatch[1].toLocaleLowerCase("tr-TR");
     if (/(sabah|yar|tomorrow)/.test(tok)) {
       dayOffset = 1;
-      dayLabel = "Sabah";
+      dayLabel = ui("Sabah");
     } else {
       dayOffset = 0;
-      dayLabel = "Bu gün";
+      dayLabel = ui("Bu gün");
     }
     working = working.replace(dayMatch[0], " ");
   }
@@ -255,7 +256,7 @@ export function parseQuickTaskInput(raw: string, members: ApiMember[]): QuickPar
     const finalH = hh ?? 10;
     const finalM = hh !== null ? mm : 0;
     dueInput = `${target.getUTCFullYear()}-${pad2(target.getUTCMonth() + 1)}-${pad2(target.getUTCDate())}T${pad2(finalH)}:${pad2(finalM)}`;
-    const dText = dayLabel || (dOff === 0 ? "Bu gün" : dOff === 1 ? "Sabah" : `${pad2(target.getUTCDate())}.${pad2(target.getUTCMonth() + 1)}`);
+    const dText = dayLabel || (dOff === 0 ? ui("Bu gün") : dOff === 1 ? ui("Sabah") : `${pad2(target.getUTCDate())}.${pad2(target.getUTCMonth() + 1)}`);
     chips.push({ kind: "date", label: `${dText} ${pad2(finalH)}:${pad2(finalM)}` });
   }
 
@@ -275,6 +276,7 @@ export function findScheduleConflict(
   durationMin: number,
   tasks: ApiTask[],
   ignoreTaskId?: string,
+  people?: Iterable<string>,
 ): ScheduleConflict | null {
   const startIso = fromBakuInput(dueInput);
   if (!startIso) return null;
@@ -282,8 +284,11 @@ export function findScheduleConflict(
   const durMs = Math.max(5, durationMin || 30) * 60e3;
   const endMs = startMs + durMs;
 
+  // only the calendars of the people who will do it count
+  const who = people && new Set(people);
   const intervals = tasks
-    .filter((t) => t.id !== ignoreTaskId && t.due_at && t.status !== "done" && t.status !== "cancelled")
+    .filter((t) => !who || t.assignees.some((a) => who.has(a.user_id)))
+    .filter((t) => t.id !== ignoreTaskId && t.due_at && !t.all_day && t.status !== "done" && t.status !== "cancelled")
     .map((t) => {
       const s = new Date(t.due_at as string).getTime();
       const e = s + Math.max(15, t.duration_min || 30) * 60e3;

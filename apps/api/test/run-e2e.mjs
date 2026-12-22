@@ -1,0 +1,25 @@
+// Runs every e2e suite, each against its own server and empty temporary database. node test/run-e2e.mjs [suite …]
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+const suites = process.argv.length > 2 ? process.argv.slice(2) : ['chat', 'isolation', 'structured', 'push', 'guard', 'create', 'voice', 'assign', 'invite', 'reminders', 'chats', 'changes', 'tasks'];
+const base = +(process.env.E2E_PORT || 4400), mockPort = base + 50;
+// no AI or voice keys from the shell: the tests must never reach a real provider
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|OPENAI|LEYLA|AI|STT|GROQ)_/.test(k)));
+const run = (args, env) => { const p = spawn(process.execPath, args, { env: { ...clean, ...env } }); p.out = ''; for (const s of [p.stdout, p.stderr]) s.on('data', d => { p.out += d; }); p.done = new Promise(r => p.on('exit', r)); return p; };
+const mock = run(['test/mock-ai.mjs'], { MOCK_PORT: String(mockPort) });
+const results = await Promise.all(suites.map(async (name, i) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tasker-e2e-')), API = `http://localhost:${base + i}`;
+  const env = { PORT: String(base + i), SQLITE_PATH: path.join(dir, 't.sqlite'), JWT_SECRET: 'e2e', AI_KEY_SECRET: 'e2e', REMINDER_POLL_MS: '2000', AI_ALLOW_PRIVATE: '1', AI_RETRIES: '1', API, MOCK_URL: `http://127.0.0.1:${mockPort}/v1` };
+  const server = run(['src/server.js'], env);
+  for (let n = 0; n < 40; n++) { if (await fetch(API + '/health').then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
+  const test = run(['--import', './test/login.mjs', `test/${name}.mjs`], env);
+  const code = await test.done;
+  server.kill(); await server.done; rmSync(dir, { recursive: true, force: true });
+  console.log(`${code ? 'FAIL' : 'pass'}  ${name} (${(test.out.match(/^ok/gm) || []).length} checks)`);
+  if (code) console.log(test.out.split('\n').filter(l => !/^ok/.test(l)).slice(0, 14).join('\n'));
+  return code;
+}));
+mock.kill();
+process.exit(results.some(Boolean) ? 1 : 0);

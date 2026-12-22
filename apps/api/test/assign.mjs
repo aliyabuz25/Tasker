@@ -1,0 +1,43 @@
+// Adding people and giving them tasks: phone spellings, the notice to the assignee, reminders that follow the assignee.
+const API = process.env.API;
+const call = async (method, path, body, token) => {
+  const r = await fetch(API + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), 'accept-language': 'tr', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+const ok = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exit(1); } console.log('ok  ', msg); };
+const login = async (phone, name) => (await call('POST', '/auth/verify', { phone, code: '000000', full_name: name })).body.token;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const inbox = async t => (await call('GET', '/messages', null, t)).body.filter(m => m.body.startsWith('📋'));
+
+const a = await login('+905320000001', 'Ali');
+const co = (await call('POST', '/companies', { name: 'Assign' }, a)).body;
+const add = (full_name, phone, x = {}) => call('POST', `/companies/${co.id}/members`, { full_name, phone, ...x }, a);
+const ayse = (await add('Ayşe Kaya', '0532 000 00 02')).body, mehmet = (await add('Mehmet Demir', '+90 532 000 00 03')).body;
+ok(ayse.phone === '+905320000002', 'a local number is saved with its country code');
+ok((await add('Ayşe Kaya', '+90 532 000 00 02')).body.id === ayse.id, 'the same number in another spelling is the same person');
+ok((await add('X', '12345')).status === 400, 'a wrong number is refused');
+ok((await call('GET', `/companies/${co.id}/members`, null, a)).body.length === 3, '3 people, no duplicates');
+const tA = await login('+905320000002'), tM = await login('+905320000003');
+const pr = (await call('POST', '/projects', { company_id: co.id, name: 'P' }, a)).body;
+const due = new Date(Date.now() + 864e5).toISOString();
+const task = (await call('POST', '/tasks', { project_id: pr.id, title: 'Teklif', due_at: due, assignees: [ayse.id, mehmet.id], alarms: [{ offset_min: -30 }] }, a)).body;
+await wait(300);
+ok((await inbox(tA)).length === 1 && (await inbox(tM)).length === 1, 'each assignee is told once');
+ok(/Ali size görev verdi[\s\S]*Teklif/.test((await inbox(tA))[0].body), 'the notice names the sender and the task');
+ok((await inbox(a)).length === 0, 'the sender is not told about their own action');
+ok((await call('GET', '/tasks', null, tA)).body.some(t => t.id === task.id), 'the assignee sees the task');
+await call('POST', '/tasks', { project_id: pr.id, title: 'Rapor', due_at: due, repeat: { every: 'day', count: 5 }, assignees: [ayse.id] }, a);
+await wait(300);
+ok((await inbox(tA)).length === 2 && /×5/.test((await inbox(tA))[1].body), 'a repeated task is one notice');
+const rem = async t => (await call('GET', '/reminders', null, t)).body.filter(r => r.task_id === task.id).length;
+await call('DELETE', `/tasks/${task.id}/assign/${mehmet.id}`, null, a);
+ok(await rem(tM) === 0 && await rem(tA) === 1, 'someone taken off the task gets no more reminders');
+await call('POST', `/tasks/${task.id}/assign`, { user_id: mehmet.id }, a);
+await call('POST', `/tasks/${task.id}/assign`, { user_id: mehmet.id }, a);
+await wait(300);
+ok(await rem(tM) === 1 && (await inbox(tM)).length === 2, 'someone added later gets the reminders and one notice');
+ok((await call('POST', '/tasks', { project_id: pr.id, title: 'Bad', assignees: [ayse.id, '00000000-0000-4000-8000-000000000000'] }, a)).status >= 400, 'an outsider cannot be given a task');
+await wait(200);
+ok((await inbox(tA)).length === 2, 'a failed save tells nobody');
+await call('DELETE', `/companies/${co.id}/members/${ayse.id}`, null, a);
+ok(await rem(tA) === 0 && !(await call('GET', '/tasks', null, tA)).body.length, 'a removed person sees no tasks and gets no reminders');

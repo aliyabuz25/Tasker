@@ -74,6 +74,20 @@ CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_task_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_at) WHERE status NOT IN ('done','cancelled');
 
+-- a repeating task: the rule and what every new occurrence is made from. The occurrences themselves are rows in tasks (series_id)
+CREATE TABLE IF NOT EXISTS task_series (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  created_by TEXT NOT NULL REFERENCES profiles(id),
+  rule TEXT NOT NULL,
+  first_at TEXT NOT NULL,
+  made_until TEXT,                        -- occurrences up to this moment exist
+  template TEXT NOT NULL,
+  ended INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
 CREATE TABLE IF NOT EXISTS task_assignees (
   id TEXT PRIMARY KEY,
   task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -105,6 +119,8 @@ CREATE TABLE IF NOT EXISTS reminders (
   note TEXT,
   remind_at TEXT NOT NULL,
   sent_at TEXT,
+  series TEXT,                            -- same value on every row that was set as one reminder (its repeats and its people)
+  personal INTEGER NOT NULL DEFAULT 0,    -- 1: set for chosen people, so somebody who joins the task later does not get it
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(remind_at) WHERE sent_at IS NULL;
@@ -122,6 +138,7 @@ CREATE TABLE IF NOT EXISTS messages (
   proposal TEXT,
   proposal_state TEXT CHECK (proposal_state IS NULL OR proposal_state IN ('pending','confirmed','rejected')),
   has_image INTEGER NOT NULL DEFAULT 0,
+  chat_id TEXT,                           -- the conversation it was said in; null: outside a conversation (alarms, news)
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id, created_at DESC);
@@ -140,12 +157,21 @@ CREATE TABLE IF NOT EXISTS otp_codes (
   attempts INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS login_links (
+  user_id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ai_settings (
   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
   provider TEXT NOT NULL DEFAULT 'anthropic' CHECK (provider IN ('anthropic','openai')),
   base_url TEXT,
   api_key TEXT,
   model TEXT,
+  effort TEXT,
   stt_base_url TEXT,
   stt_api_key TEXT,
   stt_model TEXT,
@@ -217,6 +243,8 @@ function hydrateRow(row) {
   if (typeof r.assignees === 'string') {
     try { r.assignees = JSON.parse(r.assignees); } catch {}
   }
+  for (const k of ['rule', 'template']) if (typeof r[k] === 'string') { try { r[k] = JSON.parse(r[k]); } catch {} }
+  if (typeof r.all_day === 'number') r.all_day = Boolean(r.all_day);
   if (typeof r.has_image === 'number') r.has_image = Boolean(r.has_image);
   return r;
 }
@@ -227,6 +255,36 @@ export function createDb(filePath) {
   }
   const sqlite = new DatabaseSync(filePath);
   sqlite.exec(SCHEMA);
+  // columns added after the first release: CREATE TABLE IF NOT EXISTS does not touch an existing table
+  if (!sqlite.prepare('PRAGMA table_info(ai_settings)').all().some(c => c.name === 'effort')) sqlite.exec('ALTER TABLE ai_settings ADD COLUMN effort TEXT');
+  const remCols = sqlite.prepare('PRAGMA table_info(reminders)').all().map(c => c.name);
+  if (!remCols.includes('series')) sqlite.exec('ALTER TABLE reminders ADD COLUMN series TEXT');
+  if (!remCols.includes('personal')) sqlite.exec('ALTER TABLE reminders ADD COLUMN personal INTEGER NOT NULL DEFAULT 0');
+  // rows from before the column: what was set together on a task (its repeats and people share task, author and text) is one reminder
+  sqlite.exec(`UPDATE reminders SET series = (SELECT min(g.id) FROM reminders g WHERE g.task_id=reminders.task_id AND g.created_by=reminders.created_by AND coalesce(g.note,'')=coalesce(reminders.note,''))
+    WHERE series IS NULL AND task_id IS NOT NULL`);
+
+  if (!sqlite.prepare('PRAGMA table_info(messages)').all().some(c => c.name === 'chat_id')) {
+    sqlite.exec('ALTER TABLE messages ADD COLUMN chat_id TEXT');
+    // what was said before conversations existed: a pause of two hours starts a new one
+    const put = sqlite.prepare('UPDATE messages SET chat_id=? WHERE id=?');
+    let who = null, at = 0, chat = null;
+    sqlite.exec('BEGIN');
+    for (const m of sqlite.prepare("SELECT id, user_id, created_at FROM messages WHERE kind <> 'system' ORDER BY user_id, created_at").all()) {
+      const t = +new Date(m.created_at);
+      if (m.user_id !== who || t - at > 2 * 3600e3) chat = uuid();
+      put.run(chat, m.id); who = m.user_id; at = t;
+    }
+    sqlite.exec('COMMIT');
+  }
+  sqlite.exec('CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(user_id, chat_id, created_at)');
+
+  // colour, all-day, energy and repeating tasks (2026-12-22)
+  const taskCols = sqlite.prepare('PRAGMA table_info(tasks)').all().map(c => c.name);
+  for (const [name, type] of [['color', 'TEXT'], ['all_day', 'INTEGER NOT NULL DEFAULT 0'], ['energy', 'INTEGER'], ['series_id', 'TEXT'], ['occurrence_at', 'TEXT'], ['detached', 'INTEGER NOT NULL DEFAULT 0']])
+    if (!taskCols.includes(name)) sqlite.exec(`ALTER TABLE tasks ADD COLUMN ${name} ${type}`);
+  if (!sqlite.prepare('PRAGMA table_info(profiles)').all().some(c => c.name === 'energy_limit')) sqlite.exec('ALTER TABLE profiles ADD COLUMN energy_limit INTEGER');
+  sqlite.exec('CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(series_id, occurrence_at); CREATE INDEX IF NOT EXISTS idx_reminders_task ON reminders(task_id)');
 
   const client = {
     async query(sql, params = []) {
