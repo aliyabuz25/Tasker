@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-const API = process.env.API, TOKEN = process.env.RESET_TOKEN, dir = path.dirname(process.env.SQLITE_PATH);
+const API = process.env.API, TOKEN = 'r'.repeat(40), dir = path.dirname(process.env.SQLITE_PATH);
 const call = async (method, p, body, token) => {
   const r = await fetch(API + p, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => ({})) };

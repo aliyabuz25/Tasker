@@ -206,16 +206,19 @@ app.post('/auth/setup-admin', async (req) => {
   return { token: jwt.sign({ sub: result.user.id }, JWT_SECRET, { expiresIn: '30d' }), ...result };
 });
 
-// Starts the whole system over (curl -X POST -H "x-reset-token: …" https://site/auth/reset). Closed unless RESET_TOKEN is set on
-// the server; each token works once, and the old database is copied next to the new one first.
+// Starts the whole system over (curl -X POST -H "x-reset-token: …" https://site/auth/reset). Each token works once, and
+// the old database is copied next to the new one first. The token comes from RESET_TOKEN on the server; without it, the one whose
+// SHA-256 is written here. A hash of 32 random bytes gives nothing away. Empty the constant after the reset to close the address.
+const RESET_SHA256 = '23f932acc97118f2c12e3bf65f5164e8d4e4b8632d902786f1f659e3c3773532';
+const sha = v => createHash('sha256').update(String(v || '')).digest();
 const RESET_TOKEN = String(process.env.RESET_TOKEN || '').trim();
 if (RESET_TOKEN && RESET_TOKEN.length < 32) app.log.warn('RESET_TOKEN is shorter than 32 characters, so /auth/reset stays closed');
+const resetSha = RESET_TOKEN ? (RESET_TOKEN.length >= 32 ? sha(RESET_TOKEN) : null) : Buffer.from(process.env.RESET_SHA256 ?? RESET_SHA256, 'hex');
 app.post('/auth/reset', async (req) => {
-  if (RESET_TOKEN.length < 32) throw fail(404, 'not found');
-  const sha = v => createHash('sha256').update(String(v || '')).digest();
-  if (!timingSafeEqual(sha(req.headers['x-reset-token']), sha(RESET_TOKEN))) throw fail(403, 'wrong reset token');
+  if (resetSha?.length !== 32) throw fail(404, 'not found');
+  if (!timingSafeEqual(sha(req.headers['x-reset-token']), resetSha)) throw fail(403, 'wrong reset token');
   const backup = `backup-${nowIso().replace(/[:.]/g, '-')}.sqlite`;
-  const done = await pool.reset(path.join(path.dirname(path.resolve(SQLITE_PATH)), backup), 'reset_used:' + sha(RESET_TOKEN).toString('hex'));
+  const done = await pool.reset(path.join(path.dirname(path.resolve(SQLITE_PATH)), backup), 'reset_used:' + resetSha.toString('hex'));
   if (!done) throw fail(410, 'this reset token was already used; set a new RESET_TOKEN');
   io.disconnectSockets(true);
   req.log.warn({ backup }, 'the database was reset');
