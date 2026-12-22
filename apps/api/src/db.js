@@ -325,9 +325,34 @@ export function createDb(filePath) {
     }
   }
 
+  /** Empties the system after writing a copy of it. `marker` is a key in app_kv that stays behind; false when it was already there. */
+  async function reset(copyPath, marker) {
+    for (let i = 0; txDepth > 0 && i < 100; i++) await new Promise(r => setTimeout(r, 50));
+    if (txDepth > 0) throw new Error('the database is busy');
+    // no await from here on, so no other request can write in between
+    if (sqlite.prepare('SELECT 1 FROM app_kv WHERE k=?').get(marker)) return false;
+    sqlite.prepare('VACUUM INTO ?').run(copyPath);   // fails if the file exists, and then nothing is deleted
+    fs.chmodSync(copyPath, 0o600);
+    const fk = sqlite.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
+    sqlite.exec('PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE');
+    try {
+      // app_kv holds the push keys of the server, not data of people
+      for (const { name } of sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'app_kv'").all()) sqlite.exec(`DELETE FROM "${name}"`);
+      sqlite.prepare('INSERT INTO app_kv(k,v) VALUES (?,?)').run(marker, nowIso());
+      sqlite.exec('COMMIT');
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw e;
+    } finally {
+      if (fk) sqlite.exec('PRAGMA foreign_keys=ON');
+    }
+    return true;
+  }
+
   return {
     query: client.query,
     tx,
+    reset,
     close: () => sqlite.close(),
     path: filePath,
   };

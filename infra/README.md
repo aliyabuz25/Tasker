@@ -13,6 +13,11 @@ Locked out (no code arrives because WhatsApp is not linked), on the server:
 - `docker exec leyla-api node src/owner-link.js` makes a one-time link for the owner.
 - `docker exec leyla-api node src/owner-link.js +905321234567 "Ad Soyad"` adds this number as an owner and makes its link.
 
+Start over with an empty system (users, tasks, chats and AI settings go; the WhatsApp link stays):
+1. Set `RESET_TOKEN` (`openssl rand -hex 32`) on the server and redeploy. Without it the address is closed.
+2. `curl -X POST -H "x-reset-token: $RESET_TOKEN" https://your-site/auth/reset`. A token works once; the old database is kept as `/data/backup-….sqlite`.
+3. Create the admin account right away, then remove `RESET_TOKEN`.
+
 Notes:
 - The api service reads secrets only through `env_file: .env`. A key exported in your shell is not passed in. Keep it that way.
 - Migrations run automatically only on an empty volume. Apply new ones by hand (see the root README).

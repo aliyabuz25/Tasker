@@ -9,7 +9,7 @@ import { sampleSecrets, otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
 import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lang.js';
 import { synthesize } from './tts.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cleanPhone, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
@@ -137,7 +137,7 @@ app.addHook('preValidation', async (req) => {
   if (req.body && typeof req.body === 'object') {
     req.body = sanitizePayload(req.body);
   }
-  if (p === '/auth/request' || p === '/auth/verify' || p === '/auth/setup-admin') {
+  if (p === '/auth/request' || p === '/auth/verify' || p === '/auth/setup-admin' || p === '/auth/reset') {
     const key = `${p}:${req.ip}:${cleanPhone(req.body?.phone)}`;
     if (!authLimiter(key)) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
   }
@@ -204,6 +204,22 @@ app.post('/auth/setup-admin', async (req) => {
   });
 
   return { token: jwt.sign({ sub: result.user.id }, JWT_SECRET, { expiresIn: '30d' }), ...result };
+});
+
+// Starts the whole system over (curl -X POST -H "x-reset-token: …" https://site/auth/reset). Closed unless RESET_TOKEN is set on
+// the server; each token works once, and the old database is copied next to the new one first.
+const RESET_TOKEN = String(process.env.RESET_TOKEN || '').trim();
+if (RESET_TOKEN && RESET_TOKEN.length < 32) app.log.warn('RESET_TOKEN is shorter than 32 characters, so /auth/reset stays closed');
+app.post('/auth/reset', async (req) => {
+  if (RESET_TOKEN.length < 32) throw fail(404, 'not found');
+  const sha = v => createHash('sha256').update(String(v || '')).digest();
+  if (!timingSafeEqual(sha(req.headers['x-reset-token']), sha(RESET_TOKEN))) throw fail(403, 'wrong reset token');
+  const backup = `backup-${nowIso().replace(/[:.]/g, '-')}.sqlite`;
+  const done = await pool.reset(path.join(path.dirname(path.resolve(SQLITE_PATH)), backup), 'reset_used:' + sha(RESET_TOKEN).toString('hex'));
+  if (!done) throw fail(410, 'this reset token was already used; set a new RESET_TOKEN');
+  io.disconnectSockets(true);
+  req.log.warn({ backup }, 'the database was reset');
+  return { ok: true, backup, next: 'Open the site now and create the admin account.' };
 });
 
 app.post('/auth/request', async (req) => {

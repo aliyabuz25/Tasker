@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-22 (start over)
+- `POST /auth/reset` empties the system so that the first setup opens again. It is closed unless `RESET_TOKEN` (32+ characters) is set, each token works once, and the old database is kept as a backup file. See `infra/README.md`.
+
 ## 2026-12-22 (Azerbaijani dates)
 - Dates in Azerbaijani read "Cümə axşamı, 31 dekabr" instead of "Thu, M12 31": Chrome has no Azerbaijani month and day names, so the app brings its own (`dateText` in `lib/ui.ts`).
 

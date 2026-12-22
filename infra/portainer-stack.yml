@@ -12,6 +12,7 @@ services:
       ADMINER_URL: http://leyla-adminer:8080
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a long random value}
       AI_KEY_SECRET: ${AI_KEY_SECRET:?set AI_KEY_SECRET to a long random value}
+      RESET_TOKEN: ${RESET_TOKEN:-}
       DEV_SHOW_OTP: ${DEV_SHOW_OTP:-1}
       AI_ALLOW_PRIVATE: ${AI_ALLOW_PRIVATE:-0}
       LEYLA_MODEL: ${LEYLA_MODEL:-claude-haiku-5-5}

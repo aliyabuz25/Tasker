@@ -19,6 +19,8 @@ ok(wa.status === 200 && wa.body.linked === false && wa.body.status === 'disconne
 ok((await call('GET', '/whatsapp/status')).status === 401 && (await call('POST', '/whatsapp/connect', {})).status === 401, 'nobody gets the QR without signing in');
 ok((await call('GET', '/auth/setup-status')).body.needs_setup === false && (await call('POST', '/auth/setup-admin', { company_name: 'X2', full_name: 'Second', phone: '+905320000202' })).status === 403, 'the setup is closed after that');
 
+ok((await fetch(API + '/auth/reset', { method: 'POST', headers: { 'x-reset-token': '' } })).status === 404, 'the reset address is closed when no token is set on the server');
+
 const l = cli();
 ok(l.code === 0 && l.token, 'a locked-out owner gets a link');
 const r = await enter(l.token);

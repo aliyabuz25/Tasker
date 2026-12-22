@@ -9,6 +9,7 @@ services:
       SQLITE_PATH: /data/leyla.sqlite
       ADMINER_URL: http://adminer:8080
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env}
+      RESET_TOKEN: ${RESET_TOKEN:-}
       STT_BASE_URL: ${STT_BASE_URL:-}
       STT_MODEL: ${STT_MODEL:-large-v3}
     volumes:
