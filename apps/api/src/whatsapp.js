@@ -1,3 +1,4 @@
+import { cleanPhone } from './phone.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
@@ -18,7 +19,7 @@ export function createWhatsApp(authDir, log) {
   let connecting = false;
 
   const toJid = raw => {
-    const digits = String(raw || '').replace(/[^\d]/g, '');
+    const digits = (cleanPhone(raw) || String(raw || '')).replace(/[^\d]/g, '');
     return digits.length >= 7 ? `${digits}@s.whatsapp.net` : null;
   };
 

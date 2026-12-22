@@ -1,5 +1,6 @@
 "use client";
 
+import { fold, ui } from "@/lib/ui";
 import {
   BarChart3,
   BellRing,
@@ -92,7 +93,7 @@ export function CommandPaletteModal({
   }, [open]);
 
   const items = useMemo<Item[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     const wrap = (fn: () => void) => () => {
       onClose();
       fn();
@@ -102,8 +103,8 @@ export function CommandPaletteModal({
       {
         id: "act-new",
         group: "actions",
-        label: "Yeni tapşırıq və alarm",
-        meta: "NLP ilə sürətli əlavə et",
+        label: ui("Yeni tapşırıq və alarm"),
+        meta: ui("NLP ilə sürətli əlavə et"),
         shortcut: "N",
         icon: <Plus size={15} />,
         run: wrap(onNewTask),
@@ -111,8 +112,8 @@ export function CommandPaletteModal({
       {
         id: "act-ai",
         group: "actions",
-        label: "Tasker AI Çat",
-        meta: "Səsli və yazılı planlayıcı",
+        label: ui("Tasker AI Çat"),
+        meta: ui("Səsli və yazılı planlayıcı"),
         shortcut: "V",
         icon: <Sparkles size={15} />,
         run: wrap(onOpenVoice),
@@ -120,16 +121,16 @@ export function CommandPaletteModal({
       {
         id: "act-focus",
         group: "actions",
-        label: focusRun ? "Fokus taymerini dayandır" : "Fokus taymerini başlat",
-        meta: "25 dəqiqəlik sessiya",
+        label: focusRun ? ui("Fokus taymerini dayandır") : ui("Fokus taymerini başlat"),
+        meta: ui("25 dəqiqəlik sessiya"),
         icon: <Timer size={15} />,
         run: wrap(onToggleFocus),
       },
       {
         id: "act-theme",
         group: "actions",
-        label: theme === "dark" ? "İşıqlı temaya keç" : "Tünd temaya keç",
-        meta: "Görünüşü dəyiş",
+        label: theme === "dark" ? ui("İşıqlı temaya keç") : ui("Tünd temaya keç"),
+        meta: ui("Görünüşü dəyiş"),
         shortcut: "T",
         icon: theme === "dark" ? <Sun size={15} /> : <Moon size={15} />,
         run: wrap(onToggleTheme),
@@ -137,37 +138,37 @@ export function CommandPaletteModal({
       {
         id: "act-csv",
         group: "actions",
-        label: "CSV ixrac et",
-        meta: "Bütün tapşırıqları yüklə",
+        label: ui("CSV ixrac et"),
+        meta: ui("Bütün tapşırıqları yüklə"),
         icon: <Download size={15} />,
         run: wrap(onExportCsv),
       },
     ];
 
     const views: Item[] = [
-      { id: "v-board", group: "views", label: "Lövhə", meta: "Kanban idarəetməsi", icon: <KanbanSquare size={15} />, run: wrap(() => onNavigate("board")) },
-      { id: "v-inbox", group: "views", label: "Gələnlər", meta: "Tarixsiz və gecikən işlər", icon: <Inbox size={15} />, run: wrap(() => onNavigate("inbox")) },
-      { id: "v-day", group: "views", label: "Gün planı", meta: "Saatlıq bloklar və vərdişlər", icon: <CalendarRange size={15} />, run: wrap(() => onNavigate("day")) },
-      { id: "v-alarms", group: "views", label: "Alarmlar", meta: "Sürətli alarm və növbə", icon: <BellRing size={15} />, run: wrap(() => onNavigate("alarms")) },
-      { id: "v-matrix", group: "views", label: "Matris", meta: "2x2 vaciblik matrisi", icon: <LayoutGrid size={15} />, run: wrap(() => onNavigate("matrix")) },
-      { id: "v-analytics", group: "views", label: "Analitika", meta: "Göstəricilər və statistika", icon: <BarChart3 size={15} />, run: wrap(() => onNavigate("analytics")) },
-      { id: "v-team", group: "views", label: "Komanda", meta: "Üzvlər və komandalar", icon: <Users size={15} />, run: wrap(() => onNavigate("team")) },
+      { id: "v-board", group: "views", label: ui("Lövhə"), meta: ui("Kanban idarəetməsi"), icon: <KanbanSquare size={15} />, run: wrap(() => onNavigate("board")) },
+      { id: "v-inbox", group: "views", label: ui("Gələnlər"), meta: ui("Tarixsiz və gecikən işlər"), icon: <Inbox size={15} />, run: wrap(() => onNavigate("inbox")) },
+      { id: "v-day", group: "views", label: ui("Gün planı"), meta: ui("Saatlıq bloklar və vərdişlər"), icon: <CalendarRange size={15} />, run: wrap(() => onNavigate("day")) },
+      { id: "v-alarms", group: "views", label: ui("Alarmlar"), meta: ui("Sürətli alarm və növbə"), icon: <BellRing size={15} />, run: wrap(() => onNavigate("alarms")) },
+      { id: "v-matrix", group: "views", label: ui("Matris"), meta: ui("Təcili və Vacib"), icon: <LayoutGrid size={15} />, run: wrap(() => onNavigate("matrix")) },
+      { id: "v-analytics", group: "views", label: ui("Analitika"), meta: ui("Göstəricilər və statistika"), icon: <BarChart3 size={15} />, run: wrap(() => onNavigate("analytics")) },
+      { id: "v-team", group: "views", label: ui("Komanda"), meta: ui("Üzvlər və komandalar"), icon: <Users size={15} />, run: wrap(() => onNavigate("team")) },
       ...(isOwner
-        ? [{ id: "v-ai", group: "views" as const, label: "Ayarlar", meta: "AI, səs və WhatsApp", icon: <Settings size={15} />, run: wrap(() => onNavigate("ai")) }]
+        ? [{ id: "v-ai", group: "views" as const, label: ui("Ayarlar"), meta: ui("AI, səs və WhatsApp"), icon: <Settings size={15} />, run: wrap(() => onNavigate("ai")) }]
         : []),
     ];
 
     const match = (it: Item) =>
-      !q || it.label.toLowerCase().includes(q) || (it.meta || "").toLowerCase().includes(q);
+      !q || fold(it.label).includes(q) || fold(it.meta || "").includes(q);
 
     const taskItems: Item[] = tasks
       .filter((t) => t.status !== "cancelled")
       .filter((t) => {
         if (!q) return true;
-        const assignees = t.assignees.map((a) => a.name).join(" ").toLowerCase();
+        const assignees = fold(t.assignees.map((a) => a.name).join(" "));
         return (
-          t.title.toLowerCase().includes(q) ||
-          (t.description || "").toLowerCase().includes(q) ||
+          fold(t.title).includes(q) ||
+          fold(t.description || "").includes(q) ||
           assignees.includes(q)
         );
       })
@@ -176,7 +177,7 @@ export function CommandPaletteModal({
         id: `task-${t.id}`,
         group: "tasks",
         label: t.title,
-        meta: [STATUS_LABEL[t.status] || t.status, t.assignees.map((a) => a.name).join(", ")].filter(Boolean).join(" · "),
+        meta: [ui(STATUS_LABEL[t.status] || t.status), t.assignees.map((a) => a.name).join(", ")].filter(Boolean).join(" · "),
         icon: <CornerDownLeft size={14} />,
         run: wrap(() => onSelectTask(t)),
       }));
@@ -230,7 +231,7 @@ export function CommandPaletteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-ink/35 px-4 pt-[10vh]"
+      className="dim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -238,8 +239,8 @@ export function CommandPaletteModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Əmr paneli"
-        className="w-full max-w-[560px] overflow-hidden rounded-[24px] border border-line bg-sheet shadow-2xl"
+        aria-label={ui("Əmr paneli")}
+        className="w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-sheet shadow-2xl"
       >
         <div className="flex items-center gap-2.5 border-b border-line bg-white px-4 py-3">
           <Search size={17} className="shrink-0 text-ink-3" />
@@ -247,14 +248,14 @@ export function CommandPaletteModal({
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tapşırıq, bölmə və ya əmr axtar…"
+            placeholder={ui("Tapşırıq, bölmə və ya əmr axtar…")}
             className="min-w-0 flex-1 bg-transparent text-[14.5px] font-medium text-ink outline-none placeholder:text-ink-3"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Təmizlə"
+              aria-label={ui("Təmizlə")}
               className="grid h-6 w-6 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink"
             >
               <X size={14} />
@@ -266,13 +267,13 @@ export function CommandPaletteModal({
         <div ref={listRef} className="no-scrollbar max-h-[58vh] overflow-y-auto p-2">
           {items.length === 0 ? (
             <div className="px-4 py-8 text-center text-[13px] text-ink-3">
-              Uyğun nəticə tapılmadı.
+              {ui("Uyğun nəticə tapılmadı.")}
             </div>
           ) : (
             grouped.map((g) => (
               <div key={g.group} className="mb-2 last:mb-0">
-                <div className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-3">
-                  {GROUP_TITLE[g.group]}
+                <div className="px-2.5 pb-1 pt-1.5 text-[12.5px] font-medium text-ink-3">
+                  {ui(GROUP_TITLE[g.group])}
                 </div>
                 <div className="flex flex-col gap-0.5">
                   {g.entries.map(({ item, idx }) => {
@@ -297,10 +298,10 @@ export function CommandPaletteModal({
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[13.5px] font-semibold text-ink">{item.label}</div>
-                          {item.meta && <div className="truncate text-[11.5px] text-ink-3">{item.meta}</div>}
+                          {item.meta && <div className="truncate text-[12.5px] text-ink-3">{item.meta}</div>}
                         </div>
                         {item.shortcut && (
-                          <kbd className="shrink-0 rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[10.5px] font-bold text-ink-3">
+                          <kbd className="shrink-0 rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-3">
                             {item.shortcut}
                           </kbd>
                         )}
@@ -314,7 +315,7 @@ export function CommandPaletteModal({
         </div>
 
         <div className="flex items-center justify-between border-t border-line bg-white/70 px-4 py-2 text-[11px] font-medium text-ink-3">
-          <span>↑↓ seç · Enter aç · Esc bağla</span>
+          <span>{ui("↑↓ seç · Enter aç · Esc bağla")}</span>
           <span>⌘K / Ctrl+K</span>
         </div>
       </div>

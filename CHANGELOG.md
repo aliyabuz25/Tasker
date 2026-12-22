@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-22 (closing the gaps to Structured: tasks and AI)
+- **Repeating tasks (L-040, L-041):** day, weekday, week, month, year, with an interval and an end. Rows are made 60 days ahead (`task_series`). Changes and deletion ask: this one, this and later, all.
+- **Day plan (L-032, L-033, L-035):** day, week and month views; drag to another hour, day, "all day" or the undated list (arrow keys move by 15 minutes); push the rest of the day; copy a day (repeating tasks are left out).
+- **Tasks (L-030, L-092):** colour, icon, all-day, effort with a daily limit; earlier titles are offered; duplicate a task.
+- **Focus timer (L-062):** 25/5 and 50/10. Focused time is not saved.
+- **AI:** repeating and all-day tasks, colour, effort and steps by chat; one day of a series or the whole series; a date range with exceptions (L-046); "break into steps" in the task window (`POST /ai/steps`); change cards with items to untick and "Göstər" (L-045).
+- **AI reliability:** the model gets short codes instead of long ids (a miscopied letter used to lose the change). New checks: a clash that does not exist, a needless rename, a wrong first day, a colleague's work told as the sender's own ("bende ne var?").
+
 ## 2026-12-08 (planning: build scope and Codex hand-off)
 - Ali decided that all open and in-progress backlog items are built, in phases P1–P7. Set aside: L-052 Telegram bot, L-053 Leyla MCP, L-070 Google sign-in, L-071 calendar sync, L-072 Teams/Slack, L-097 invite link. L-003 stays deferred.
 - `docs/BACKLOG.md`: statuses, build scope, execution order and acceptance criteria per item; L-030/L-031 duplicate ids fixed (L-081, L-082); L-090…L-099 added from the Structured MCP research.

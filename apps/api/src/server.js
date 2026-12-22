@@ -7,8 +7,14 @@ import { createDb, uuid, nowIso } from './db.js';
 import { createWhatsApp } from './whatsapp.js';
 import { otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
+import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lang.js';
+import { synthesize } from './tts.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { cleanPhone, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
-import { parseMessage, repeatTimes, cleanRepeat, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL } from './parse.js';
+import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
+import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
+import { suggestSteps, parseMessage, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
@@ -16,7 +22,7 @@ if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
 
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
-const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024, trustProxy: true });
+const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024, trustProxy: 'loopback, linklocal, uniquelocal' });   // only a proxy on our own network may name the client address
 const authLimiter = createRateLimiter({ windowMs: 5 * 60e3, max: 15 });
 const apiLimiter = createRateLimiter({ windowMs: 60e3, max: 180 });
 const ALLOWED_ORIGINS = new Set(
@@ -81,6 +87,7 @@ const CSP_HEADER = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
   "connect-src 'self' ws: wss: http: https:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -105,12 +112,19 @@ app.addHook('onSend', async (req, reply, payload) => {
   return payload;
 });
 
+// The database panel has no login of its own, so it only opens on this machine. The socket address cannot be faked;
+// a forwarding header means the request came through a proxy or tunnel; the Host check stops DNS rebinding.
+const FORWARDED = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'cf-connecting-ip', 'via'];
+const isLocalRequest = req => /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket?.remoteAddress || '')
+  && !FORWARDED.some(h => req.headers[h] !== undefined)
+  && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '');
+// the matched route, not the raw URL: "/%70hpmyadmin" or "/auth/%76erify" must meet the same checks
+const routePath = req => { const u = req.routeOptions?.url; return u && !u.includes('*') ? u : req.url.split('?')[0]; };
+
 app.addHook('preValidation', async (req) => {
-  const p = req.url.split('?')[0];
+  const p = routePath(req);
   if (p === '/phpmyadmin' || p.startsWith('/phpmyadmin/')) {
-    const ip = String(req.ip || '');
-    const isLocal = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
-    if (!isLocal && process.env.ALLOW_PUBLIC_ADMINER !== '1') {
+    if (!isLocalRequest(req) && process.env.ALLOW_PUBLIC_ADMINER !== '1') {
       throw fail(403, 'Adminer yalnız lokal bağlantıdan əlçatandır.');
     }
     return;
@@ -122,7 +136,7 @@ app.addHook('preValidation', async (req) => {
     req.body = sanitizePayload(req.body);
   }
   if (p === '/auth/request' || p === '/auth/verify' || p === '/auth/setup-admin') {
-    const key = `${p}:${req.ip}:${normPhone(req.body?.phone)}`;
+    const key = `${p}:${req.ip}:${cleanPhone(req.body?.phone)}`;
     if (!authLimiter(key)) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
   }
 });
@@ -133,13 +147,12 @@ app.setErrorHandler((err, req, reply) => {
   req.log.error(err); reply.code(500).send({ error: 'server error' });
 });
 
-const normPhone = p => String(p || '').replace(/[^\d+]/g, '');
 
 app.get('/health', async () => ({ ok: true, service: 'leyla-api', db: 'sqlite' }));
 const WEB_OUT = path.resolve(process.env.WEB_OUT_DIR || new URL('../../web/out', import.meta.url).pathname);
 const HAS_NEXT = fs.existsSync(path.join(WEB_OUT, 'index.html'));
 const UI = HAS_NEXT ? path.join(WEB_OUT, 'index.html') : new URL('../public/index.html', import.meta.url);
-app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(fs.readFileSync(UI)));
+app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.readFileSync(UI)));
 const MIME_MAP = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 if (HAS_NEXT) {
   app.get('/_next/*', async (req, reply) => {
@@ -169,10 +182,10 @@ app.get('/auth/setup-status', async () => {
 app.post('/auth/setup-admin', async (req) => {
   const companyName = String(req.body?.company_name || '').trim();
   const fullName = String(req.body?.full_name || '').trim();
-  const phone = normPhone(req.body?.phone);
+  const phone = cleanPhone(req.body?.phone);
   if (companyName.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
   if (fullName.length < 2) throw fail(400, 'Ad Soyad düzgün deyil');
-  if (phone.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  if (!phone) throw fail(400, 'Telefon nömrəsi düzgün deyil');
 
   const result = await tx(null, async (c) => {
     const owners = (await c.query("select count(*) as n from members where role='owner'")).rows[0];
@@ -192,11 +205,11 @@ app.post('/auth/setup-admin', async (req) => {
 });
 
 app.post('/auth/request', async (req) => {
-  const phone = normPhone(req.body?.phone);
-  if (phone.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const phone = cleanPhone(req.body?.phone);
+  if (!phone) throw fail(400, 'Telefon nömrəsi düzgün deyil');
   const owners = Number((await pool.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
   if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
-    const ex = (await pool.query('select id from profiles where phone=$1', [phone])).rows[0];
+    const ex = await profileByPhone(pool, phone);
     if (!ex) throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
   }
   const code = otpCode();
@@ -220,7 +233,7 @@ app.post('/auth/request', async (req) => {
 });
 
 app.post('/auth/verify', async (req) => {
-  const phone = normPhone(req.body?.phone), code = String(req.body?.code || '').trim();
+  const phone = cleanPhone(req.body?.phone), code = String(req.body?.code || '').trim();
   if (!/^\d{6}$/.test(code)) throw fail(401, 'Kod yanlışdır və ya vaxtı keçib. Yeni kod istəyin.');
   const o = (await pool.query('update otp_codes set attempts=attempts+1 where phone=$1 returning code, expires_at, attempts', [phone])).rows[0];
   if (!o || new Date(o.expires_at) < new Date() || o.attempts > 5 || !verifyOtpHash(phone, code, o.code)) {
@@ -229,8 +242,8 @@ app.post('/auth/verify', async (req) => {
   }
   await pool.query('delete from otp_codes where phone=$1', [phone]);
   const user = await tx(null, async c => {
-    const ex = await c.query('select * from profiles where phone=$1', [phone]);
-    if (ex.rows[0]) return ex.rows[0];
+    const ex = await profileByPhone(c, phone);
+    if (ex) return ex;
     const owners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
     if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
       throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
@@ -242,7 +255,7 @@ app.post('/auth/verify', async (req) => {
 });
 
 app.addHook('preHandler', async (req) => {
-  const path = req.url.split('?')[0];
+  const path = routePath(req);
   if (path === '/' || path.startsWith('/_next/') || path.startsWith('/avatars/') || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
   const h = req.headers.authorization || '';
   try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET, { algorithms: ['HS256'] }).sub; } catch { throw fail(401, 'unauthorized'); }
@@ -321,8 +334,8 @@ app.get('/me', async req => tx(req.uid, async c => ({
 })));
 
 app.patch('/me', async req => tx(req.uid, async c =>
-  (await c.query(`update profiles set full_name=coalesce($2,full_name), language=coalesce($3,language), timezone=coalesce($4,timezone) where id=$1 returning *`,
-    [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone])).rows[0]));
+  (await c.query(`update profiles set full_name=coalesce($2,full_name), language=coalesce($3,language), timezone=coalesce($4,timezone), energy_limit=case when $5=1 then $6 else energy_limit end where id=$1 returning *`,
+    [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone, Object.hasOwn(req.body || {}, 'energy_limit') ? 1 : 0, +req.body?.energy_limit >= 1 ? Math.min(Math.round(+req.body.energy_limit), 200) : null])).rows[0]));
 
 app.post('/companies', async req => tx(req.uid, async c => {
   const existingOwners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
@@ -363,10 +376,10 @@ app.post('/companies/:id/members', async req => tx(req.uid, async c => {
   if (!['employee', 'manager', 'owner'].includes(role)) throw fail(400, 'bad role');
   if (role !== 'employee' && m.role !== 'owner') throw fail(403, 'only the owner can add managers or owners');
   await assertBranch(c, req.params.id, branch_id);
-  const ph = normPhone(phone);
-  if (!ph) throw fail(400, 'phone required');
-  let p = (await c.query('select * from profiles where phone=$1', [ph])).rows[0];
-  if (!p) p = (await c.query('insert into profiles(id,full_name,phone) values ($1,$2,$3) returning *', [uuid(), full_name || ph, ph])).rows[0];
+  const ph = cleanPhone(phone);
+  if (!ph) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  let p = await profileByPhone(c, ph);
+  if (!p) p = (await c.query('insert into profiles(id,full_name,phone,language) select $1,$2,$3,language from profiles where id=$4 returning *', [uuid(), String(full_name || '').trim().slice(0, 80) || ph, ph, req.uid])).rows[0];
   const cur = await memberOf(c, p.id, req.params.id);
   if (cur && cur.role !== 'employee' && m.role !== 'owner') throw fail(403, 'only the owner can change a manager or owner');
   if (cur?.role === 'owner' && role !== 'owner' && p.id === req.uid) throw fail(400, 'owner cannot demote themselves');
@@ -383,7 +396,36 @@ app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c =>
   if (!m || m.role !== 'owner') throw fail(403, 'only owner can remove members');
   if (req.params.userId === req.uid) throw fail(400, 'owner cannot remove themselves');
   await c.query('delete from members where company_id=$1 and user_id=$2', [req.params.id, req.params.userId]);
+  await c.query('delete from reminders where user_id=$1 and sent_at is null and task_id in (select id from tasks where company_id=$2)', [req.params.userId, req.params.id]);
   return { ok: true };
+}));
+// A personal one-time sign-in link, so a new person needs no code. Whoever holds it becomes that person, so: an owner may make
+// one for anybody in the company, a manager only for employees, and never for someone who also belongs to another owner's company.
+const mayInvite = async (c, by, company, target) => {
+  if (by === target) return false;
+  const me = await memberOf(c, by, company), them = await memberOf(c, target, company);
+  if (!me || !them || !(me.role === 'owner' || (me.role === 'manager' && them.role === 'employee'))) return false;
+  return !(await c.query(`select 1 from members m where m.user_id=$1 and m.company_id<>$2
+    and not exists (select 1 from members o where o.company_id=m.company_id and o.user_id=$3 and o.role='owner')`, [target, company, by])).rowCount;
+};
+const linkHash = t => createHash('sha256').update(String(t || '')).digest('hex');
+app.post('/companies/:id/members/:userId/invite', async req => tx(req.uid, async c => {
+  const { id, userId } = req.params;
+  if (!(await mayInvite(c, req.uid, id, userId))) throw fail(403, 'Bu adam üçün giriş linki yarada bilməzsiniz');
+  const token = randomBytes(32).toString('base64url'), expires_at = nowIso(7 * 864e5);
+  await c.query(`insert into login_links(user_id,company_id,created_by,hash,expires_at) values ($1,$2,$3,$4,$5)
+    on conflict (user_id) do update set company_id=excluded.company_id, created_by=excluded.created_by, hash=excluded.hash, expires_at=excluded.expires_at`, [userId, id, req.uid, linkHash(token), expires_at]);
+  return { token, expires_at };
+}));
+// { token } shows whose link it is; { token, enter: true } signs in and uses the link up
+app.post('/auth/invite', async req => tx(null, async c => {
+  const l = (await c.query('select * from login_links where hash=$1', [linkHash(req.body?.token)])).rows[0];
+  // checked again now: the person may have been removed or promoted since the link was made
+  if (!l || new Date(l.expires_at) < new Date() || !(await mayInvite(c, l.created_by, l.company_id, l.user_id))) throw fail(403, 'Bu link artıq işləmir. Admindən yeni link istəyin.');
+  const user = (await c.query('select * from profiles where id=$1', [l.user_id])).rows[0];
+  if (req.body?.enter !== true) return { full_name: user.full_name, company: (await c.query('select name from companies where id=$1', [l.company_id])).rows[0]?.name };
+  await c.query('delete from login_links where user_id=$1', [l.user_id]);
+  return { token: jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: '30d' }), user };
 }));
 app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, async c => {
   const m = await memberOf(c, req.uid, req.params.id);
@@ -406,6 +448,30 @@ app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, 
   } catch {}
   return { ok: true, user: target, whatsapp_sent, socket_sent: true };
 }));
+
+// Tell people about the tasks they were given: chat, live screen, push and WhatsApp. Routes only note them here;
+// the message leaves after the request succeeded, one per person, so a failed save never announces a task.
+const noteAssigned = (req, task, userIds, plan = {}) => {
+  for (const u of new Set(userIds || [])) if (u !== req.uid) (req.assigned ||= []).push({ u, task: { ...plan, ...task, reminders: remindersOf(plan) } });
+};
+app.addHook('onResponse', async (req, reply) => {
+  if (!req.assigned?.length || reply.statusCode >= 300) return;
+  try {
+    const lang = chatLang(String(req.body?.lang || req.headers['accept-language'] || '').slice(0, 2)), T = chatText(lang);
+    const by = (await pool.query('select full_name from profiles where id=$1', [req.uid])).rows[0]?.full_name || '';
+    for (const uid of new Set(req.assigned.map(x => x.u))) {
+      const mine = req.assigned.filter(x => x.u === uid).map(x => x.task), first = new Map();
+      for (const t of mine) { const f = first.get(t.title); if (f) f.n++; else first.set(t.title, { t, n: 1 }); }   // a repeated task is one line
+      const title = `📋 ${T.assigned(by)}`;
+      const text = [...first.values()].slice(0, 10).map(({ t, n }) => `“${t.title}”${n > 1 ? ` ×${n}` : ''}\n${whenLine(t, lang)}${t.description ? `\n${String(t.description).slice(0, 300)}` : ''}`).join('\n\n');
+      await tx(null, c => say(c, mine[0].company_id, uid, `${title}\n${text}`, { kind: 'system' }));
+      emitToUser(uid, 'assigned', { title, body: text });
+      pushToUser(pool, uid, { title, body: text, tag: 't' + mine[0].id, url: '/' }, req.log).catch(() => {});
+      const phone = (await pool.query('select phone from profiles where id=$1', [uid])).rows[0]?.phone;
+      if (phone) wa.sendText(phone, `${title}\n${text}`).catch(e => req.log.warn(`WhatsApp assignment message failed: ${e?.message || e}`));
+    }
+  } catch (e) { req.log.error(e, 'assignment notice'); }
+});
 
 app.post('/projects', async req => tx(req.uid, async c => {
   const { company_id, name, description, branch_id } = req.body || {};
@@ -433,66 +499,65 @@ app.post('/tasks', async req => tx(req.uid, async c => {
     await assertUserInCompany(c, pr.company_id, u);
     validAssignees.push(u);
   }
-  const durationMin = cleanDuration(b.duration_min);
-  const status = ['todo', 'in_progress', 'review', 'done'].includes(b.status) ? b.status : 'todo';
-  const priority = ['low', 'normal', 'high', 'urgent'].includes(b.priority) ? b.priority : 'normal';
-  const subtasks = cleanSubtasks(b.subtasks);
-  const repeat = !b.parent_task_id ? cleanRepeat(b.repeat) : null;
-  const alarms = Array.isArray(b.alarms) ? b.alarms.slice(0, 6) : [];
-  const dueDates = (repeat && b.due_at) ? repeatTimes(b.due_at, repeat) : [b.due_at || null];
-  const created = [];
-
-  for (const dueIso of dueDates) {
-    const t = (await c.query(
-      `insert into tasks(id,company_id,project_id,parent_task_id,title,description,status,priority,due_at,duration_min,created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
-      [uuid(), pr.company_id, b.project_id, b.parent_task_id || null, title, b.description || null, status, priority, dueIso, durationMin, req.uid]
-    )).rows[0];
-    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'created',$3)", [t.id, req.uid, { title: t.title, duration_min: durationMin, repeat }]);
-    for (const u of validAssignees) {
-      await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4)', [uuid(), t.id, u, req.uid]);
-    }
-    for (const subTitle of subtasks) {
-      await c.query(
-        `insert into tasks(id,company_id,project_id,parent_task_id,title,status,priority,due_at,created_by)
-         values ($1,$2,$3,$4,$5,'todo','normal',$6,$7)`,
-        [uuid(), pr.company_id, b.project_id, t.id, subTitle, dueIso, req.uid]
-      );
-      await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'subtask_added',$3)", [t.id, req.uid, { title: subTitle }]);
-    }
-    if (dueIso && alarms.length) {
-      const targetUsers = validAssignees.length ? validAssignees : [req.uid];
-      const baseMs = new Date(dueIso).getTime();
-      const cutoffMs = Date.now() - 60e3;
-      for (const al of alarms) {
-        const offsetMin = Number(al?.offset_min);
-        if (!Number.isFinite(offsetMin) || offsetMin < -1440 || offsetMin > 1440) continue;
-        const remindMs = baseMs + offsetMin * 60e3;
-        if (remindMs <= cutoffMs) continue;
-        const remindIso = new Date(remindMs).toISOString();
-        const note = al?.label ? `${t.title} · ${String(al.label).slice(0, 60)}` : t.title;
-        for (const u of targetUsers) {
-          await c.query(
-            'insert into reminders(id,task_id,user_id,created_by,note,remind_at) values ($1,$2,$3,$4,$5,$6)',
-            [uuid(), t.id, u, req.uid, note, remindIso]
-          );
-        }
-      }
-      await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'reminder_set',$3)", [t.id, req.uid, { count: alarms.length }]);
-    }
-    created.push(t);
+  const rule = b.parent_task_id || !b.due_at ? null : cleanRule(b.repeat);
+  const x = {
+    uid: req.uid, company_id: pr.company_id, project_id: b.project_id, title, description: b.description || null, due_at: b.due_at || null, duration_min: cleanDuration(b.duration_min),
+    status: ['todo', 'in_progress', 'review', 'done'].includes(b.status) ? b.status : 'todo', priority: ['low', 'normal', 'high', 'urgent'].includes(b.priority) ? b.priority : 'normal',
+    icon: cleanIcon(b.icon) || (b.parent_task_id ? null : taskIcon(title)), color: cleanColor(b.color), energy: cleanEnergy(b.energy), all_day: Boolean(b.all_day && b.due_at),
+    assignees: validAssignees, subtasks: cleanSubtasks(b.subtasks), alarms: b.all_day ? [] : cleanAlarms(b.alarms),
+  };
+  if (x.due_at && isNaN(new Date(x.due_at))) throw fail(400, 'bad due_at');
+  if (rule) {
+    const made = await createSeries(c, x, rule);
+    if (!made.length) throw fail(400, 'Bu təkrar qaydası heç bir günə düşmür');
+    for (const t of made) noteAssigned(req, t, validAssignees);
+    return { ...made[0], created_count: made.length };
   }
-  return created.length > 1 ? { ...created[0], created_count: created.length } : created[0];
+  if (b.parent_task_id && ['future', 'all'].includes(b.scope)) {   // a step for every occurrence of a repeating task
+    const rows = await scoped(c, b.parent_task_id, b.scope, tpl => ({ ...tpl, subtasks: cleanSubtasks([...(tpl.subtasks || []), title]) }));
+    let mine = null;
+    for (const p of rows) { const t = await insertTask(c, { ...x, parent_task_id: p.id, due_at: p.due_at, all_day: p.all_day }); if (p.id === b.parent_task_id) mine = t; }
+    return mine;
+  }
+  const t = await insertTask(c, { ...x, parent_task_id: b.parent_task_id || null });
+  if (!b.parent_task_id) noteAssigned(req, t, validAssignees);
+  return t;
+}));
+
+// the same tasks once more: { ids, days?: ['YYYY-MM-DD'] }. Without days one copy at the same time
+app.post('/tasks/copy', async req => tx(req.uid, async c => {
+  const ids = [...new Set(Array.isArray(req.body?.ids) ? req.body.ids : [])], days = [...new Set(Array.isArray(req.body?.days) ? req.body.days : [])];
+  if (!ids.length) throw fail(400, 'ids required');
+  const made = await copyTasks(c, ids, days, req.uid, id => taskCompany(c, req.uid, id));
+  for (const t of made) noteAssigned(req, t, (await c.query("select user_id from task_assignees where task_id=$1 and state='active'", [t.id])).rows.map(r => r.user_id));
+  return { tasks: made };
+}));
+
+// push several tasks by the same number of minutes ("something came up, everything half an hour later")
+app.post('/tasks/shift', async req => tx(req.uid, async c => {
+  const by = Math.round(+req.body?.minutes), ids = [...new Set(Array.isArray(req.body?.ids) ? req.body.ids : [])].slice(0, 200);
+  if (!by || Math.abs(by) > 525600 || !ids.length) throw fail(400, 'ids and minutes required');
+  let n = 0;
+  for (const id of ids) {
+    const co = await taskCompany(c, req.uid, id), role = (await memberOf(c, req.uid, co)).role;
+    if (!(await canChange(c, req.uid, id, role))) throw fail(403, 'Bu tapşırığı dəyişməyə icazəniz yoxdur');
+    const t = (await c.query('select * from tasks where id=$1', [id])).rows[0];
+    if (!t.due_at || t.all_day || ['done', 'cancelled'].includes(t.status)) continue;
+    n += await changeTask(c, req, id, { due_at: new Date(+new Date(t.due_at) + by * 60e3).toISOString(), postpone: true }, { co, role, uid: req.uid });
+  }
+  return { moved: n };
 }));
 
 app.get('/tasks', async req => tx(req.uid, async c => {
   const { project_id = null, mine = null, parent = null } = req.query;
   return (await c.query(`
-    select t.*, coalesce((select json_group_array(json_object('user_id',a.user_id,'name',p.full_name))
+    select t.*, k.no, sr.rule, coalesce((select json_group_array(json_object('user_id',a.user_id,'name',p.full_name))
                           from task_assignees a join profiles p on p.id=a.user_id where a.task_id=t.id and a.state='active'),'[]') as assignees,
            (select count(*) from tasks s where s.parent_task_id=t.id and s.status <> 'cancelled') as sub_total,
            (select count(*) from tasks s where s.parent_task_id=t.id and s.status = 'done') as sub_done
       from tasks t join members m on m.company_id=t.company_id and m.user_id=$1
+      left join (select id, row_number() over (partition by company_id order by created_at, id) as no from tasks where parent_task_id is null) k on k.id=t.id
+      left join task_series sr on sr.id=t.series_id and sr.ended=0
      where ${VISIBLE}
        and ($2 is null or t.project_id=$2)
        and ($3 is null or exists (select 1 from task_assignees a where a.task_id=t.id and a.user_id=$1 and a.state='active'))
@@ -502,36 +567,81 @@ app.get('/tasks', async req => tx(req.uid, async c => {
 
 app.get('/tasks/:id', async req => tx(req.uid, async c => {
   await taskCompany(c, req.uid, req.params.id);
-  const t = (await c.query('select * from tasks where id=$1', [req.params.id])).rows[0];
+  const t = (await c.query('select t.*, sr.rule from tasks t left join task_series sr on sr.id=t.series_id and sr.ended=0 where t.id=$1', [req.params.id])).rows[0];
   t.assignees = (await c.query(`select a.user_id, p.full_name, a.state, a.handed_off_to, a.created_at, a.ended_at from task_assignees a join profiles p on p.id=a.user_id where a.task_id=$1 order by a.created_at`, [t.id])).rows;
   t.subtasks = (await c.query('select id,title,status,due_at from tasks where parent_task_id=$1 order by created_at', [t.id])).rows;
   return t;
 }));
 
+// body: the fields that change, plus for a repeating task scope: 'one' (default) | 'future' | 'all'; repeat: a rule, or null to stop repeating from here on
 app.patch('/tasks/:id', async req => tx(req.uid, async c => {
-  await taskCompany(c, req.uid, req.params.id);
-  const b = req.body || {};
-  const old = (await c.query('select * from tasks where id=$1', [req.params.id])).rows[0];
-  const nextStatus = b.status ?? old.status;
-  const nextDue = Object.prototype.hasOwnProperty.call(b, 'due_at') ? (b.due_at || null) : old.due_at;
-  const nextDuration = b.duration_min != null ? cleanDuration(b.duration_min) : null;
-  const completedAt = nextStatus !== old.status ? (nextStatus === 'done' ? nowIso() : null) : old.completed_at;
-  const t = (await c.query(`update tasks set title=coalesce($2,title), description=coalesce($3,description), status=coalesce($4,status),
-       priority=coalesce($5,priority), due_at=$6, updated_at=$7, completed_at=$8, duration_min=coalesce($9,duration_min) where id=$1 returning *`,
-     [req.params.id, b.title, b.description, b.status, b.priority, nextDue, nowIso(), completedAt, nextDuration])).rows[0];
-  if (t.status !== old.status) {
-    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [t.id, req.uid, { from: old.status, to: t.status }]);
-    if (t.status === 'done' || t.status === 'cancelled') await c.query('delete from reminders where task_id=$1 and sent_at is null', [t.id]);
+  const co = await taskCompany(c, req.uid, req.params.id), b = req.body || {}, set = {};
+  const role = (await memberOf(c, req.uid, co)).role, id = req.params.id;
+  for (const k of ['title', 'description', 'status', 'priority', 'duration_min', 'due_at', 'color', 'icon', 'energy', 'all_day']) if (Object.hasOwn(b, k) && b[k] !== undefined) set[k] = b[k];
+  if (typeof set.title === 'string') set.title = set.title.trim();
+  if (set.due_at && isNaN(new Date(set.due_at))) throw fail(400, 'bad due_at');
+  if (set.status && !['todo', 'in_progress', 'review', 'done', 'cancelled'].includes(set.status)) throw fail(400, 'bad status');
+  if (set.priority && !['low', 'normal', 'high', 'urgent'].includes(set.priority)) throw fail(400, 'bad priority');
+  if (Object.keys(set).length) await changeTask(c, req, id, set, { co, role, uid: req.uid }, b.scope);
+  if (Object.hasOwn(b, 'repeat')) {
+    const rule = b.repeat === null ? null : cleanRule(b.repeat);
+    if (b.repeat && !rule) throw fail(400, 'Təkrar qaydası düzgün deyil');
+    await setRule(c, id, req.uid, rule);
   }
-  if (t.due_at !== old.due_at) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'due_changed',$3)", [t.id, req.uid, { from: old.due_at, to: t.due_at }]);
-  if (t.title !== old.title || t.description !== old.description || t.priority !== old.priority) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'updated',$3)", [t.id, req.uid, { title: t.title, priority: t.priority }]);
-  return t;
+  return (await c.query('select t.*, sr.rule from tasks t left join task_series sr on sr.id=t.series_id and sr.ended=0 where t.id=$1', [id])).rows[0];
 }));
+
+// a task that moves takes its reminders along ("30 minutes before" stays 30 minutes before);
+// a repeating one ("every morning at 9") keeps its hour and moves by whole days
+async function moveReminders(c, taskId, from, to) {
+  const delta = from && to ? new Date(to) - new Date(from) : 0;
+  if (!delta) return;
+  const rows = (await c.query(`select id, remind_at, (select count(distinct s.remind_at) from reminders s where s.series=r.series) as times,
+    (select (julianday(max(s.remind_at)) - julianday(min(s.remind_at))) / max(count(distinct s.remind_at) - 1, 1) from reminders s where s.series=r.series) as gap_days
+    from reminders r where task_id=$1 and sent_at is null`, [taskId])).rows;
+  for (const r of rows) await c.query('update reminders set remind_at=$2 where id=$1', [r.id, new Date(new Date(r.remind_at).getTime() + (r.times > 1 && r.gap_days > 0.99 ? Math.trunc(delta / 864e5) * 864e5 : delta)).toISOString()]);
+}
+// One place that saves reminders, with a task or on their own. list: cleanReminders(); users: who gets those without their own user_ids.
+// Times already past are left out. Returns the reminders that were saved.
+async function saveReminders(c, { list, users, co, taskId = null, note, uid, personal = false }) {
+  const cutoff = Date.now() - 60e3, saved = [];
+  let rows = 0;
+  for (const r of list) {
+    const times = repeatTimes(r.remind_at, r.repeat).filter(at => at.getTime() > cutoff);
+    if (!times.length) continue;
+    const people = [...new Set(r.user_ids || users)], series = uuid();
+    if ((rows += times.length * people.length) > 2000) throw fail(400, 'Xatırlatma sayı çoxdur. Təkrarı və ya adam sayını azaldın.');
+    for (const u of people) {
+      await assertUserInCompany(c, co, u);
+      for (const at of times)
+        await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal) values ($1,$2,$3,$4,$5,$6,$7,$8)', [uuid(), taskId, u, uid, note || null, at.toISOString(), series, personal || r.user_ids ? 1 : 0]);
+    }
+    saved.push({ ...r, remind_at: times[0].toISOString(), repeat: r.repeat && times.length > 1 ? { ...r.repeat, count: times.length } : null, series });
+  }
+  if (taskId && saved.length) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'reminder_set',$3)", [taskId, uid, { remind_at: saved[0].remind_at, repeat: saved[0].repeat, count: saved.length }]);
+  return saved;
+}
+const PAST = 'Xatırlatma vaxtı artıq keçib. Yeni vaxt seçin.';
+
+// someone who joins a task gets the reminders still ahead; someone who leaves it gets no more (its creator keeps them)
+async function joinTask(c, req, taskId, uid) {
+  const t = (await c.query('select * from tasks where id=$1', [taskId])).rows[0];
+  const ahead = (await c.query('select note, remind_at, max(series) as series, max(user_id=$2) as has from reminders where task_id=$1 and sent_at is null and personal=0 group by remind_at, note', [taskId, uid])).rows;
+  for (const x of ahead) if (!x.has) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series) values ($1,$2,$3,$4,$5,$6,$7)', [uuid(), taskId, uid, req.uid, x.note, x.remind_at, x.series]);
+  noteAssigned(req, t, [uid]);
+}
+const leaveTask = (c, taskId, uid) => c.query('delete from reminders where task_id=$1 and user_id=$2 and sent_at is null and not exists (select 1 from tasks where id=$1 and created_by=$2)', [taskId, uid]);
+
+const { insertTask, createSeries, extendAll, setRule, changeTask, scoped, copyTasks } = taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany });
 
 app.post('/tasks/:id/assign', async req => tx(req.uid, async c => {
   const co = await taskCompany(c, req.uid, req.params.id);
   await assertUserInCompany(c, co, req.body?.user_id);
-  await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4) on conflict do nothing', [uuid(), req.params.id, req.body.user_id, req.uid]);
+  const u = req.body.user_id;
+  for (const t of await scoped(c, req.params.id, req.body.scope, tpl => ({ ...tpl, assignees: [...new Set([...(tpl.assignees || []), u])] }))) {
+    const r = await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4) on conflict do nothing', [uuid(), t.id, u, req.uid]);
+    if (r.rowCount) await joinTask(c, req, t.id, u);
+  }
   return { ok: true };
 }));
 
@@ -539,9 +649,12 @@ app.delete('/tasks/:id/assign/:userId', async req => tx(req.uid, async c => {
   const co = await taskCompany(c, req.uid, req.params.id);
   const m = await memberOf(c, req.uid, co);
   if (!m || m.role === 'employee') throw fail(403, 'owner or manager only');
-  const r = await c.query("update task_assignees set state='removed', ended_at=$3 where task_id=$1 and user_id=$2 and state='active'", [req.params.id, req.params.userId, nowIso()]);
-  if (r.rowCount) {
-    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'unassigned',$3)", [req.params.id, req.uid, { user_id: req.params.userId }]);
+  const u = req.params.userId;
+  for (const t of await scoped(c, req.params.id, req.query.scope, tpl => ({ ...tpl, assignees: (tpl.assignees || []).filter(x => x !== u) }))) {
+    const r = await c.query("update task_assignees set state='removed', ended_at=$3 where task_id=$1 and user_id=$2 and state='active'", [t.id, u, nowIso()]);
+    if (!r.rowCount) continue;
+    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'unassigned',$3)", [t.id, req.uid, { user_id: u }]);
+    await leaveTask(c, t.id, u);
   }
   return { ok: true };
 }));
@@ -553,7 +666,9 @@ app.post('/tasks/:id/handoff', async req => tx(req.uid, async c => {
   const r = await c.query("update task_assignees set state='handed_off', handed_off_to=$3, ended_at=$4 where task_id=$1 and user_id=$2 and state='active'", [req.params.id, req.uid, req.body.to, nowIso()]);
   if (!r.rowCount) throw fail(403, 'only an active assignee can hand off this task');
   await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'handed_off',$3)", [req.params.id, req.uid, { user_id: req.uid, to: req.body.to }]);
-  await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4) on conflict do nothing', [uuid(), req.params.id, req.body.to, req.uid]);
+  const added = await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4) on conflict do nothing', [uuid(), req.params.id, req.body.to, req.uid]);
+  if (added.rowCount) await joinTask(c, req, req.params.id, req.body.to);
+  await leaveTask(c, req.params.id, req.uid);
   return { ok: true };
 }));
 
@@ -574,21 +689,48 @@ app.post('/tasks/:id/comments', async req => tx(req.uid, async c => {
   return { ...row, actor: prof?.full_name || null };
 }));
 
+// Reminders: a ping at a time. On its own ("take the medicine") or attached to a task (task_id); a task can have several.
+// body: { note, remind_at, repeat?, task_id?, user_ids? | user_id? }; no user_ids: me, or with everyone: true all people on the task
 app.post('/reminders', async req => tx(req.uid, async c => {
   const b = req.body || {};
   const co = b.task_id ? await taskCompany(c, req.uid, b.task_id) : await myCompany(c, req.uid);
-  const targetUser = b.user_id || req.uid;
-  if (targetUser !== req.uid) await assertUserInCompany(c, co, targetUser);
-  if (!b.remind_at) throw fail(400, 'remind_at required');
-  return (await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at) values ($1,$2,$3,$4,$5,$6) returning *',
-    [uuid(), b.task_id || null, targetUser, req.uid, b.note || null, b.remind_at])).rows[0];
+  const list = cleanReminders([{ remind_at: b.remind_at, repeat: b.repeat }]);
+  if (!list.length) throw fail(400, b.remind_at ? 'Xatırlatma vaxtı düzgün deyil' : 'remind_at required');
+  const task = b.task_id ? (await c.query('select title, status from tasks where id=$1', [b.task_id])).rows[0] : null;
+  if (task && ['done', 'cancelled'].includes(task.status)) throw fail(400, 'Bu tapşırıq bağlanıb, ona xatırlatma qoymaq olmaz');
+  const note = String(b.note || task?.title || '').trim().slice(0, 500);
+  let users = Array.isArray(b.user_ids) && b.user_ids.length ? b.user_ids : [b.user_id || req.uid];
+  const everyone = Boolean(task && b.everyone);
+  if (everyone) users = (await c.query("select user_id from task_assignees where task_id=$1 and state='active'", [b.task_id])).rows.map(r => r.user_id);
+  if (!users.length) users = [req.uid];
+  if (users.length > 50) throw fail(400, 'too many people');
+  const saved = await saveReminders(c, { list, users, co, taskId: b.task_id || null, note, uid: req.uid, personal: !everyone });
+  if (!saved.length) throw fail(400, PAST);
+  const rows = (await c.query('select * from reminders where series=$1 order by remind_at', [saved[0].series])).rows;
+  return { ...rows[0], count: rows.length };
 }));
-app.get('/reminders', async req => tx(req.uid, async c =>
-  (await c.query('select * from reminders where user_id=$1 and sent_at is null order by remind_at', [req.uid])).rows));
+// of a repeating task only the nearest occurrence that still has reminders is listed
+const NEAREST = `not exists (select 1 from reminders q join tasks n on n.id=q.task_id where t.series_id is not null and n.series_id=t.series_id and q.user_id=r.user_id and q.sent_at is null and n.due_at < t.due_at)`;
+// mine (default); scope=all: also those I set for others; task_id: every reminder of a task I can see
+app.get('/reminders', async req => tx(req.uid, async c => {
+  const { task_id = null, scope = null } = req.query;
+  if (task_id) await taskCompany(c, req.uid, task_id);
+  return (await c.query(`select r.*, t.title as task_title, p.full_name as user_name, b.full_name as by_name
+    from reminders r left join tasks t on t.id=r.task_id join profiles p on p.id=r.user_id join profiles b on b.id=r.created_by
+    where r.sent_at is null and (($2 is not null and r.task_id=$2) or ($2 is null and (r.user_id=$1 or ($3='all' and r.created_by=$1)) and ${NEAREST})) order by r.remind_at`, [req.uid, task_id, scope])).rows;
+}));
 
+// all=1: the whole reminder (every repeat). Its author, or whoever may change the task, deletes it for everybody; others only for themselves.
 app.delete('/reminders/:id', async req => tx(req.uid, async c => {
-  const r = await c.query('delete from reminders where id=$1 and user_id=$2', [req.params.id, req.uid]);
-  if (!r.rowCount) throw fail(404, 'reminder not found');
+  const r = (await c.query('select * from reminders where id=$1 and sent_at is null', [req.params.id])).rows[0];
+  let boss = r?.created_by === req.uid;
+  if (r?.task_id && !boss) {
+    const co = await taskCompany(c, req.uid, r.task_id).catch(() => null);
+    boss = Boolean(co) && await canChange(c, req.uid, r.task_id, (await memberOf(c, req.uid, co)).role);
+  }
+  if (!r || (r.user_id !== req.uid && !boss)) throw fail(404, 'reminder not found');
+  if (req.query.all && r.series) await c.query('delete from reminders where series=$1 and sent_at is null and ($3=1 or user_id=$2)', [r.series, req.uid, boss ? 1 : 0]);
+  else await c.query('delete from reminders where id=$1', [r.id]);
   return { ok: true };
 }));
 
@@ -600,11 +742,22 @@ const myCompany = async (c, uid) => {
 const companyMembers = async (c, co) => (await c.query(
   `select p.id, p.full_name, b.name as branch from members m join profiles p on p.id=m.user_id left join branches b on b.id=m.branch_id where m.company_id=$1`, [co])).rows;
 const say = (c, co, uid, body, extra = {}) => c.query(
-  `insert into messages(id,company_id,user_id,sender,kind,body,proposal,proposal_state) values ($1,$2,$3,'ai',$4,$5,$6,$7) returning *`,
-  [uuid(), co, uid, extra.kind || 'ai', body, extra.proposal || null, extra.proposal ? 'pending' : null]).then(r => r.rows[0]);
+  `insert into messages(id,company_id,user_id,sender,kind,body,proposal,proposal_state,chat_id) values ($1,$2,$3,'ai',$4,$5,$6,$7,$8) returning *`,
+  [uuid(), co, uid, extra.kind || 'ai', body, extra.proposal || null, extra.proposal ? 'pending' : null, extra.chat_id || null]).then(r => r.rows[0]);
+// conversations: "new" starts one, an id continues one of my own, nothing = outside a conversation (older clients)
+async function chatOf(c, uid, v) {
+  if (!v) return null;
+  if (v === 'new') return uuid();
+  if (typeof v !== 'string' || !(await c.query('select 1 from messages where user_id=$1 and chat_id=$2 limit 1', [uid, v])).rowCount) throw fail(404, 'chat not found');
+  return v;
+}
+app.get('/chats', async req => tx(req.uid, async c => (await c.query(`select m.chat_id as id, max(m.created_at) as last_at, count(*) as messages,
+    sum(m.proposal_state='pending') as pending,
+    (select substr(f.body, 1, 120) from messages f where f.user_id=$1 and f.chat_id=m.chat_id and f.sender='user' order by f.created_at limit 1) as title
+  from messages m where m.user_id=$1 and m.chat_id is not null group by m.chat_id having title is not null order by last_at desc limit 60`, [req.uid])).rows));
 
 app.get('/messages', async req => tx(req.uid, async c =>
-  (await c.query("select * from (select * from messages where user_id=$1 order by created_at desc limit 100) x order by created_at, (sender='ai'), coalesce(CAST(json_extract(proposal,'$.batch_i') AS INTEGER), -1)", [req.uid])).rows));
+  (await c.query("select * from (select * from messages where user_id=$1 and ($2 is null or chat_id=$2) order by created_at desc limit 300) x order by created_at, (sender='ai'), coalesce(CAST(json_extract(proposal,'$.batch_i') AS INTEGER), -1)", [req.uid, req.query?.chat_id || null])).rows));
 
 // voice → text. The transcript goes back to the composer; the user checks it and sends it as a normal message (L-010/L-011)
 const NO_STT = 'Səsi mətnə çevirmək üçün AI ayarlarında "Səs" bölməsinə Groq açarı yazın (pulsuz). İndilik telefon klaviaturasındakı 🎤 ilə yaza bilərsiniz.';
@@ -673,6 +826,15 @@ app.post('/transcribe', { bodyLimit: 12 * 1024 * 1024 }, async req => {
   throw fail(502, explainError(last).error);
 });
 
+// Leyla's reply → speech (free neural voices, no key)
+app.post('/tts', async (req, reply) => {
+  let audio;
+  try { audio = await synthesize(req.body?.text, String(req.body?.lang || 'az')); }
+  catch (e) { req.log.warn({ err: e?.message || String(e) }, 'tts failed'); throw fail(502, 'Səsli cavab alınmadı. Bir az sonra yenidən cəhd edin.'); }
+  if (!audio) return reply.code(204).send();
+  return reply.type('audio/mpeg').header('cache-control', 'no-store').send(audio);
+});
+
 const MAX_TEXT = 2000;   // like Structured's limit: long requests are slow and less accurate
 const IMG_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 // photo of a paper list → tasks: { mime, data: base64 }, at most 6 MB after decoding (the browser sends ≤1600 px JPEG)
@@ -690,28 +852,30 @@ app.post('/messages', { bodyLimit: 10 * 1024 * 1024 }, async req => {
   if (!body) throw fail(400, 'body required');
   if (body.length > MAX_TEXT) throw fail(400, `Mesaj çox uzundur (${body.length}/${MAX_TEXT} simvol). Bir neçə mesaja bölün.`);
   const { co, members, userMsg } = await tx(req.uid, async c => {
-    const co = await myCompany(c, req.uid);
-    const userMsg = (await c.query(`insert into messages(id,company_id,user_id,sender,kind,channel,body,has_image) values ($1,$2,$3,'user',$6,coalesce($4,'app'),$5,$7) returning *`,
-      [uuid(), co, req.uid, req.body.channel, body, req.body.voice ? 'voice' : 'text', !!image])).rows[0];
+    const co = await myCompany(c, req.uid), chat = await chatOf(c, req.uid, req.body?.chat_id);
+    const userMsg = (await c.query(`insert into messages(id,company_id,user_id,sender,kind,channel,body,has_image,chat_id) values ($1,$2,$3,'user',$6,coalesce($4,'app'),$5,$7,$8) returning *`,
+      [uuid(), co, req.uid, req.body.channel, body, req.body.voice ? 'voice' : 'text', !!image, chat])).rows[0];
     if (image) await c.query('insert into message_images(message_id,mime,data) values ($1,$2,$3)', [userMsg.id, image.mime, image.bytes]);
     return { co, members: await companyMembers(c, co), userMsg };
   });
-  if (!image && REPLAN_ASK.test(norm(body).trim())) return [userMsg, await tx(req.uid, c => replanCard(c, co, req.uid, true))];
-  return [userMsg, ...await draftCards(co, members, req.uid, body, userMsg.id, req.log, image)];
+  if (!image && REPLAN_ASK.test(norm(body).trim())) return [userMsg, await tx(req.uid, c => replanCard(c, co, req.uid, true, userMsg.chat_id, chatLang(req.body.lang)))];
+  return [userMsg, ...await draftCards(co, members, req.uid, body, userMsg.id, req.log, image, chatLang(req.body.lang), userMsg.chat_id)];
 });
 
 const REPLAN_ASK = /^(gecikenler|gecikenleri goster|gecikmis(ler| tapsiriqlar| isler)?|geciken tapsiriqlar|yeniden planla|replan|plani yenile|overdue|просроченные)[\s?!.]*$/;
+// a missed day of a repeating task stops counting once a later day has come
+const LAST_MISSED = `not exists (select 1 from tasks n where t.series_id is not null and n.series_id=t.series_id and n.due_at > t.due_at and n.status <> 'cancelled' and date(n.due_at,'+4 hours') <= date('now','+4 hours'))`;
 // tasks this person should decide on: owner/manager see the company's, an employee only those they hold or created
 const overdueFor = (c, uid, co) => c.query(`select t.id, t.title, t.due_at, t.postponed,
     coalesce((select json_group_array(p.full_name) from task_assignees a join profiles p on p.id=a.user_id where a.task_id=t.id and a.state='active'), '[]') as who
   from tasks t join members m on m.company_id=t.company_id and m.user_id=$1
-  where t.company_id=$2 and t.parent_task_id is null and t.status in ('todo','in_progress','review') and t.due_at < $3
+  where t.company_id=$2 and t.parent_task_id is null and t.status in ('todo','in_progress','review') and t.due_at < $3 and ${LAST_MISSED}
     and (m.role <> 'employee' or t.created_by=$1 or exists (select 1 from task_assignees a where a.task_id=t.id and a.user_id=$1 and a.state='active'))
   order by t.due_at limit 20`, [uid, co, nowIso()]).then(r => r.rows.map(x => ({ ...x, who: typeof x.who === 'string' ? JSON.parse(x.who) : x.who })));
-async function replanCard(c, co, uid, asked) {
+async function replanCard(c, co, uid, asked, chat_id = null, lang = 'az') {
   const items = (await overdueFor(c, uid, co)).map(t => ({ id: t.id, title: t.title, due_at: new Date(t.due_at).toISOString(), postponed: t.postponed, who: t.who }));
-  if (!items.length) return asked ? say(c, co, uid, 'Gecikmiş tapşırıq yoxdur 🎉') : null;
-  return say(c, co, uid, `🔁 ${items.length} tapşırığın vaxtı keçib. Hər biri üçün seçin: tarixsizə at, yenidən planla, sil və ya tamamla.`, { kind: 'system', proposal: { kind: 'replan', items } });
+  if (!items.length) return asked ? say(c, co, uid, chatText(lang).noLate, { chat_id }) : null;
+  return say(c, co, uid, chatText(lang).late(items.length), { kind: asked ? 'ai' : 'system', chat_id, proposal: { kind: 'replan', items } });
 }
 const canChange = async (c, uid, taskId, role) => role !== 'employee' || (await c.query(
   "select 1 from tasks t where t.id=$1 and (t.created_by=$2 or exists (select 1 from task_assignees a where a.task_id=t.id and a.user_id=$2 and a.state='active'))", [taskId, uid])).rowCount > 0;
@@ -730,19 +894,15 @@ app.post('/tasks/:id/replan', async req => tx(req.uid, async c => {
   const old = (await c.query('select due_at from tasks where id=$1', [req.params.id])).rows[0].due_at;
   let to = null;
   if (action === 'inbox') {
-    await c.query('update tasks set due_at=null, postponed=postponed+1, updated_at=$2 where id=$1', [req.params.id, nowIso()]);
+    await c.query('update tasks set due_at=null, all_day=0, detached=1, postponed=postponed+1, updated_at=$2 where id=$1', [req.params.id, nowIso()]);
     if (old !== null) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'due_changed',$3)", [req.params.id, req.uid, { from: old, to: null }]);
     await c.query('delete from reminders where task_id=$1 and sent_at is null', [req.params.id]);
   } else if (action === 'reschedule') {
     to = due_at ? new Date(due_at) : nextSlot(old);
     if (isNaN(to)) throw fail(400, 'bad due_at');
-    await c.query('update tasks set due_at=$2, postponed=postponed+1, updated_at=$3 where id=$1', [req.params.id, to, nowIso()]);
+    await c.query('update tasks set due_at=$2, postponed=postponed+1, detached=1, updated_at=$3 where id=$1', [req.params.id, to, nowIso()]);
     await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'due_changed',$3)", [req.params.id, req.uid, { from: old, to: to.toISOString() }]);
-    if (old) {
-      const delta = to.getTime() - new Date(old).getTime();
-      const rems = (await c.query('select id, remind_at from reminders where task_id=$1 and sent_at is null', [req.params.id])).rows;
-      for (const r of rems) await c.query('update reminders set remind_at=$2 where id=$1', [r.id, new Date(new Date(r.remind_at).getTime() + delta).toISOString()]);
-    }
+    await moveReminders(c, req.params.id, old, to);
   } else {
     const st = action === 'delete' ? 'cancelled' : 'done';
     const prevSt = (await c.query('select status from tasks where id=$1', [req.params.id])).rows[0]?.status;
@@ -763,24 +923,28 @@ app.post('/tasks/:id/replan', async req => tx(req.uid, async c => {
 
 // parse a message into one or more draft cards (L-020); every card carries batch = id of the user's message
 // open tasks the user can see, for "move/delete/complete these" messages (L-022)
-const openTasks = (c, uid, co) => c.query(`select t.id, t.title, t.due_at, t.duration_min, t.created_by,
+const openTasks = (c, uid, co) => c.query(`select t.id, t.title, t.due_at, t.duration_min, t.created_by, t.priority, t.status, t.description, t.color, t.energy, t.all_day, t.series_id, sr.rule,
+    (select count(*) from tasks k where k.parent_task_id=t.id and k.status <> 'cancelled') as steps,
     coalesce((select json_group_array(a.user_id) from task_assignees a where a.task_id=t.id and a.state='active'), '[]') as assignee_ids
-  from tasks t join members m on m.company_id=t.company_id and m.user_id=$1
+  from tasks t join members m on m.company_id=t.company_id and m.user_id=$1 left join task_series sr on sr.id=t.series_id and sr.ended=0
   where t.company_id=$2 and t.status in ('todo','in_progress','review') and t.parent_task_id is null and ${VISIBLE}
     and (m.role <> 'employee' or t.created_by=$1 or exists (select 1 from task_assignees a where a.task_id=t.id and a.user_id=$1 and a.state='active'))
-  order by (t.due_at is null), t.due_at, t.created_at desc limit 80`, [uid, co]).then(r => r.rows.map(x => ({ ...x, assignee_ids: typeof x.assignee_ids === 'string' ? JSON.parse(x.assignee_ids) : x.assignee_ids })));
+  order by (t.due_at is null), t.due_at, t.created_at desc limit 3000`, [uid, co]).then(r => r.rows.map(x => ({ ...x, assignee_ids: typeof x.assignee_ids === 'string' ? JSON.parse(x.assignee_ids) : x.assignee_ids })));
 const WD_AZ = ['bazar', 'bazar ertəsi', 'çərşənbə axşamı', 'çərşənbə', 'cümə axşamı', 'cümə', 'şənbə'];
 const repeatLabel = r => r.every === 'day' ? `${r.count} gün hər gün xatırlatma` : r.every === 'week' ? `hər həftə${r.weekdays ? ' (' + r.weekdays.map(w => WD_AZ[w]).join(', ') + ')' : ''}, ${r.count} xatırlatma` : `hər ay${r.month_day ? ' ' + r.month_day + '-i' : ''}, ${r.count} xatırlatma`;
 const MON_AZ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avq', 'sen', 'okt', 'noy', 'dek'];
-const dtAz = v => { if (!v) return null; const d = new Date(new Date(v).getTime() + 4 * 3600e3); return `${d.getUTCDate()} ${MON_AZ[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+const dtIn = (v, lang) => { if (!v) return null; if (lang !== 'az') return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, { timeZone: 'Asia/Baku', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(v)); const d = new Date(new Date(v).getTime() + 4 * 3600e3); return `${d.getUTCDate()} ${MON_AZ[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 // "🗓 8 dek, 18:00 · ⏰ 8 dek, 17:30 (hər həftə …)" for chat lines
-const whenLine = d => [d.due_at ? `🗓 ${dtAz(d.due_at)}` : '🗓 tarixsiz', d.remind_at ? `⏰ ${dtAz(d.remind_at)}${d.repeat ? ' · ' + repeatLabel(d.repeat) : ''}` : null].filter(Boolean).join(' · ');
+const gapLabel = (r, lang) => { const [m, h] = chatText(lang).units, times = repeatTimes(r.remind_at, r.repeat); return ` – ${dtIn(times.at(-1), lang)} · ${r.repeat.step || 1} ${r.repeat.every === 'hour' ? h : m} ×${times.length}`; };
+const pingLine = (r, lang) => gapOf(r.repeat) ? `⏰ ${dtIn(r.remind_at, lang)}${gapLabel(r, lang)}` : `⏰ ${dtIn(r.remind_at, lang)}${r.repeat ? ' · ' + (lang === 'az' ? repeatLabel(r.repeat) : '×' + r.repeat.count) : ''}`;
+// a task says when it is due and which reminders it has; a reminder only says when it comes
+const whenLine = (d, lang = 'az') => [d.kind === 'reminder' ? null : `🗓 ${!d.due_at ? chatText(lang).noDate : d.all_day ? dtIn(d.due_at, lang).replace(/,? ?\S*\d\d:\d\d.*$/, '') + ' · ' + allDayText(lang) : dtIn(d.due_at, lang)}`, d.kind !== 'reminder' && cleanRule(d.repeat) ? `🔁 ${ruleText(cleanRule(d.repeat), lang)}` : null, ...remindersOf(d).map(r => pingLine(r, lang))].filter(Boolean).join(' · ');
 const fmtBaku = d => d ? new Date(new Date(d).getTime() + 4 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace(/^(\d\d)-(\d\d)/, '$2.$1') : 'tarixsiz';
-const ACTION_AZ = { shift: 'vaxtı dəyişəcək', cancel: 'silinəcək', complete: 'tamamlanmış sayılacaq' };
 // where each task lands after a shift/move
 function editPlan(e, tasks) {
-  return e.task_ids.map(id => tasks.find(t => t.id === id)).filter(Boolean).map(t => {
-    let to = null;
+  const by = new Map(tasks.map(t => [t.id, t]));
+  return e.task_ids.map(id => by.get(id)).filter(Boolean).map(t => {
+    let to = e.set?.due_at || null;
     if (e.action === 'shift') {
       if (e.shift_minutes) to = t.due_at ? new Date(new Date(t.due_at).getTime() + e.shift_minutes * 60e3).toISOString() : null;
       else if (e.due_at) {
@@ -789,47 +953,87 @@ function editPlan(e, tasks) {
         else to = e.due_at;
       }
     }
-    return { id: t.id, title: t.title, from: t.due_at ? new Date(t.due_at).toISOString() : null, to };
+    if (to && (e.set?.all_day ?? t.all_day)) to = endOfDay(to);
+    if (to && t.due_at && +new Date(to) === +new Date(t.due_at)) to = null;   // the same time is no move
+    return { id: t.id, title: t.title, from: t.due_at ? new Date(t.due_at).toISOString() : null, to, ...(t.ping && { ping: true }), ...(t.all_day && { all_day: true }), ...(t.series_id && t.rule && { series: true }) };
   });
 }
 
-async function draftCards(co, members, uid, body, batch, log, image = null) {
+// what stands on a card, so a later "make it an hour later" can give the whole card back
+const draftFacts = p => !p ? '' : p.items ? p.items.slice(0, 20).map(x => `${p.action || p.kind} "${x.title}"${x.to ? ` to ${localIso(new Date(x.to)).slice(0, 16)}` : ''}`).join('; ') + (p.set ? ` ${JSON.stringify(p.set)}` : '') + (p.scope ? ` (${p.scope} of the repeating task)` : '') : [p.duration_min ? `${p.duration_min} min` : '', p.priority && p.priority !== 'normal' ? `priority ${p.priority}` : '', p.description ? `notes: ${String(p.description).slice(0, 400)}` : '',
+  p.all_day ? 'all day' : '', p.repeat ? `repeats ${JSON.stringify(p.repeat)}` : '', p.color ? `color ${p.color}` : '', p.energy != null ? `energy ${p.energy}` : '', p.subtasks?.length ? `subtasks: ${p.subtasks.join('; ')}` : '', ...remindersOf(p).map(r => `reminder ${new Date(+new Date(r.remind_at) + 4 * 3600e3).toISOString().slice(0, 16)}+04:00${r.repeat ? ` ${JSON.stringify(r.repeat)}` : ''}`)].filter(Boolean).join(' | ');
+// newest first in, oldest first out; as much of the conversation as fits
+function fitHistory(rows, max = 14000) {
+  let left = max;
+  return rows.map(r => ({ who: r.sender === 'ai' ? 'Leyla' : 'Manager', at: r.created_at, text: [r.body.slice(0, 1500), draftFacts(r.proposal)].filter(Boolean).join(' | '),
+    state: { pending: r.proposal?.kind === 'edit' ? 'change of an open task, not applied yet' : 'draft, not saved yet', confirmed: 'saved by the user', rejected: 'discarded' }[r.proposal_state] })).filter(h => (left -= h.text.length + 40) > 0).reverse();
+}
+// "do these three on other days" is one card with three moves, not three cards
+function oneMove(drafts) {
+  const moves = drafts.filter(d => d.kind === 'edit' && d.action === 'shift' && !d.need);
+  if (moves.length < 2) return drafts;
+  const last = new Map(moves.flatMap(e => e.task_ids.map(id => [id, e])));   // the same task twice: the later one counts
+  const parts = moves.map(e => ({ ...e, task_ids: e.task_ids.filter(id => last.get(id) === e) }));
+  const { shift_minutes, due_at, ...first } = moves[0];
+  if (new Set(moves.map(e => e.scope || 'one')).size > 1) return drafts;
+  return drafts.flatMap(d => (d === moves[0] ? [{ ...first, moves: parts }] : moves.includes(d) ? [] : [d]));
+}
+async function draftCards(co, members, uid, body, batch, log, image = null, lang = 'az', chat_id = null) {
+  const T = chatText(lang);
   const cfg = (await aiConfig(co)) || envConfig();
-  const { tasks, history, lastPick } = await tx(uid, async c => ({
+  const { tasks, history, lastPick, pings } = await tx(uid, async c => ({
     tasks: await openTasks(c, uid, co),
-    // the last few lines of this chat (2 h), so "Nəyi xatırladım?" → "hesabatı" is read together with the request
-    history: (await c.query(`select sender, body from messages where company_id=$1 and user_id=$2 and id <> $3 and created_at > $4
-      and body is not null and body not like '⏰%' order by created_at desc limit 8`, [co, uid, batch, nowIso(-2 * 3600e3)])).rows.reverse().map(r => ({ who: r.sender === 'ai' ? 'Leyla' : 'Manager', text: r.body.slice(0, 300) })),
+    // this conversation, so "Nəyi xatırladım?" → "hesabatı" is read together with the request; without one, the last two hours
+    history: fitHistory((await c.query(`select sender, body, proposal, proposal_state, created_at from messages where company_id=$1 and user_id=$2 and id <> $3 and chat_id is $5 and created_at > $4
+      and body is not null and kind <> 'system' order by created_at desc, coalesce(CAST(json_extract(proposal,'$.batch_i') AS INTEGER), -1) desc limit 60`, [co, uid, batch, chat_id ? '' : nowIso(-2 * 3600e3), chat_id])).rows),
+    pings: (await c.query(`select coalesce(r.series, r.id) as id, max(r.user_id=$1) as mine, r.task_id, r.note, min(r.remind_at) as remind_at, max(r.remind_at) as last, count(distinct r.remind_at) as n, t.title as task_title from reminders r left join tasks t on t.id=r.task_id
+      where r.sent_at is null and (r.user_id=$1 or t.company_id=$2) and ${NEAREST} group by coalesce(r.series, r.id) order by mine desc, remind_at limit 200`, [uid, co])).rows,
     // whom this sender assigned most recently, per person: picks the usual one of two people with the same name
     lastPick: new Map((await c.query(`select a.user_id, max(a.created_at) at from task_assignees a join tasks t on t.id=a.task_id
       where t.company_id=$1 and a.assigned_by=$2 group by a.user_id`, [co, uid])).rows.map(r => [r.user_id, +new Date(r.at)])),
   }));
-  const drafts = await parseMessage(body, members, uid, log, cfg, tasks, history, image && { mime: image.mime, data: image.data });   // outside the transaction: may take seconds
-  const n = drafts.length;
+  const seen = new Set(tasks.map(t => t.id)), saved = pings.filter(r => r.mine || seen.has(r.task_id));
+  const folded = foldSeries(tasks).slice(0, 80);
+  const drafts = oneMove(await parseMessage(body, members, uid, log, cfg, folded, history, image && { mime: image.mime, data: image.data }, lang, saved));   // outside the transaction: may take seconds
+  const movable = [...tasks, ...saved.filter(r => !r.task_id).map(r => ({ id: r.id, title: String(r.note || '').split('\n')[0] || T.ping, due_at: r.remind_at, ping: true }))];
+  const cards = drafts.filter(d => d.kind !== 'reply'), n = cards.length;
   return tx(uid, async c => {
     const out = [];
-    for (const [i, draft] of drafts.entries()) {
+    // "make it 17:00": the corrected cards take the place of the unsaved ones from the previous turn
+    let replaces = [];
+    if (drafts.some(d => d.replaces_draft)) {
+      const prev = (await c.query("select json_extract(proposal,'$.batch') b from messages where company_id=$1 and user_id=$2 and chat_id is $3 and proposal_state='pending' and coalesce(json_extract(proposal,'$.kind'),'reminder')='reminder' order by created_at desc limit 1", [co, uid, chat_id])).rows[0]?.b;
+      if (prev) replaces = (await c.query("update messages set proposal_state='rejected' where user_id=$1 and proposal_state='pending' and json_extract(proposal,'$.batch')=$2 returning id", [uid, prev])).rows.map(r => r.id);
+    }
+    for (const draft of drafts) {
+      const i = cards.indexOf(draft);
       if (draft.kind === 'edit') {
-        const items = editPlan(draft, tasks).filter(x => draft.action !== 'shift' || x.to);
-        const proposal = { kind: 'edit', action: draft.action, items, source: draft.source, model: draft.model, ai_error: draft.ai_error, batch, batch_i: i, batch_n: n };
-        const what = items.length ? `${items.length} tapşırıq ${ACTION_AZ[draft.action]}${draft.shift_minutes ? ` (${draft.shift_minutes > 0 ? '+' : ''}${draft.shift_minutes >= 1440 && draft.shift_minutes % 1440 === 0 ? draft.shift_minutes / 1440 + ' gün' : draft.shift_minutes % 60 === 0 ? draft.shift_minutes / 60 + ' saat' : draft.shift_minutes + ' dəq'})` : ''}. Yoxlayıb təsdiqləyin.`
-          : draft.need === 'when' ? 'Hansı vaxta keçirim? Məsələn: "1 saat sürüşdür" və ya "sabaha keçir".' : 'Uyğun açıq tapşırıq tapmadım. Tapşırığın adını və ya kimin olduğunu yazın.';
-        out.push(await say(c, co, uid, `Dəyişiklik: ${what}`, items.length ? { proposal } : {}));
+        const items = (draft.moves || [draft]).flatMap(e => editPlan(e, movable)).filter(x => draft.action !== 'shift' || (x.to && x.to !== x.from));
+        // a second try at the same change takes the place of the first one, if that was not applied yet
+        const old = items.length ? (await c.query("select id, proposal from messages where company_id=$1 and user_id=$2 and chat_id is $3 and proposal_state='pending' and json_extract(proposal,'$.kind')='edit' and json_extract(proposal,'$.batch') <> $4", [co, uid, chat_id, batch])).rows
+          .filter(m => m.proposal.items.every(x => items.some(y => y.id === x.id))).map(m => m.id) : [];
+        for (const id of old) await c.query("update messages set proposal_state='rejected' where id=$1", [id]);
+        const proposal = { kind: 'edit', action: draft.action, items, ...(draft.set && { set: draft.set }), ...(items.some(x => x.series) && { scope: draft.scope || 'one' }), ...(old.length && { replaces: old }), source: draft.source, model: draft.model, ai_error: draft.ai_error, batch, batch_i: i, batch_n: n };
+        if (!items.length && drafts.some(d => d.kind === 'reply')) continue;   // the model already said why
+        const what = items.length ? T.edit(items.length, draft.action, shiftLabel(draft.shift_minutes, lang)) : draft.need === 'when' ? T.needWhen : T.noMatch;
+        out.push(await say(c, co, uid, what, { chat_id, ...(items.length && { proposal }) }));
         continue;
       }
-      if (draft.kind === 'reply') { out.push(await say(c, co, uid, draft.text)); continue; }
+      if (draft.kind === 'reply') { out.push(await say(c, co, uid, draft.text, { chat_id })); continue; }
       if (image) draft.from_image = true;
       draft.ambiguous ||= [];
       for (const a of draft.ambiguous) {   // two "Nurlan"s: take the one this sender assigned last; the card still lets them switch
         const best = a.ids.filter(id => lastPick.has(id)).sort((x, y) => lastPick.get(y) - lastPick.get(x))[0];
         if (best) { a.picked = best; if (!draft.assignee_ids.includes(best)) draft.assignee_ids.push(best); }
       }
-      if (!draft.assignee_ids.length && !draft.ambiguous.length) draft.assignee_ids = [uid];   // nobody named -> my own task/reminder
-      Object.assign(draft, { batch, batch_i: i, batch_n: n, icon: draft.icon || taskIcon(draft.title), conflicts: conflictsOf(draft, tasks, members) });
+      const ping = draft.kind === 'reminder', of = ping && draft.task_id ? tasks.find(t => t.id === draft.task_id) : null;
+      if (ping) Object.assign(draft, { task_id: of?.id || null, task_title: of?.title || null });
+      if (!draft.assignee_ids.length && !draft.ambiguous.length) draft.assignee_ids = of?.assignee_ids?.length ? of.assignee_ids : [uid];   // nobody named: the people of that task, else me
+      Object.assign(draft, { ...(replaces.length && { replaces }), batch, batch_i: i, batch_n: n, icon: draft.icon || (ping && taskIcon(draft.title) === '✅' ? '🔔' : taskIcon(draft.title)), ...(!ping && { conflicts: conflictsOf(draft, tasks, members) }) });
       const names = draft.assignee_ids.map(id => members.find(m => m.id === id)?.full_name);
-      const ask = draft.ambiguous.map(a => a.picked ? `${a.name}: son seçiminizi götürdüm (${members.find(m => m.id === a.picked)?.full_name}), lazımsa kartda dəyişin.` : `${a.name} adlı ${a.ids.length} nəfər var, kartda kimin olduğunu seçin.`).join(' ');
-      const head = n > 1 ? `Tapşırıq ${i + 1}/${n}` : 'Tapşırıq hazırdır';
-      out.push(await say(c, co, uid, `${head}: “${draft.title}”${names.length ? ' → ' + names.join(', ') : ''}\n${whenLine(draft)}${ask || n === 1 ? '\n' + (ask || 'Təsdiqləyin.') : ''}`, { proposal: draft }));
+      const ask = draft.ambiguous.map(a => a.picked ? T.lastPick(a.name, members.find(m => m.id === a.picked)?.full_name) : T.many(a.name, a.ids.length)).join(' ');
+      const head = ping ? T.pingReady : cards.filter(x => x.kind !== 'reminder').length > 1 ? T.nth(cards.slice(0, i + 1).filter(x => x.kind !== 'reminder').length, cards.filter(x => x.kind !== 'reminder').length) : T.ready;
+      out.push(await say(c, co, uid, `${head}: “${draft.title}”${names.length ? ' → ' + names.join(', ') : ''}\n${whenLine(draft, lang)}${ask || n === 1 ? '\n' + (ask || T.confirm) : ''}`, { proposal: draft, chat_id }));
     }
     return out;
   });
@@ -838,10 +1042,10 @@ async function draftCards(co, members, uid, body, batch, log, image = null) {
 // L-025: the assignee already has an open task within an hour of this one, or the two lengths overlap
 const CONFLICT_MIN = 60;
 function conflictsOf(d, tasks, members) {
-  if (!d.due_at) return [];
+  if (!d.due_at || d.all_day) return [];
   const at = new Date(d.due_at).getTime(), end = at + (cleanDuration(d.duration_min) || 0) * 60e3, out = [];
   for (const t of tasks) {
-    if (!t.due_at) continue;
+    if (!t.due_at || t.all_day) continue;
     const ts = new Date(t.due_at).getTime(), te = ts + (t.duration_min || 0) * 60e3;
     if (Math.abs(ts - at) >= CONFLICT_MIN * 60e3 && !(ts < end && at < te)) continue;
     for (const u of d.assignee_ids) if ((t.assignee_ids || []).includes(u))
@@ -855,86 +1059,109 @@ const ICONS = [[/hesabat|report|rapor|отч/i, '📊'], [/zəng|zeng|call|ara|�
   [/kassa|pul|ödəniş|odenis|bank|kiray|maaş|cash|оплат/i, '💰'], [/təmiz|temiz|yığış|clean|убор/i, '🧹'], [/imtahan|sertifikat|təlim|exam|training|экзам/i, '🎓'], [/çatdır|catdir|göndər|gonder|deliver|достав/i, '🚚'], [/vitrin|mağaza|magaza|store|витрин/i, '🛍️']];
 const taskIcon = t => (ICONS.find(([re]) => re.test(t || '')) || [, '✅'])[1];
 // turn one pending draft message into a task (+ assignees, reminders)
-async function confirmDraft(c, m, edits, uid) {
-  if (m.proposal?.kind === 'edit') return applyEdit(c, m, edits, uid);
-  const d = { ...m.proposal, ...(edits || {}) };               // the card may edit title/assignees/due/reminder
+async function confirmDraft(c, m, edits, uid, req) {
+  if (m.proposal?.kind === 'edit') return applyEdit(c, m, edits, uid, req);
+  // the card may edit title, people, due time and reminders; what it is and which task it belongs to come from the saved draft
+  const { lang: _lang, as, kind: _kind, task_id: _task, remind_at, repeat, task_repeat, ...changes } = edits || {};
+  const d = { ...m.proposal, ...changes };
+  const first = remindersOf(m.proposal)[0];
+  d.reminders = 'reminders' in changes ? cleanReminders(changes.reminders)
+    : remind_at === undefined && repeat === undefined ? remindersOf(m.proposal)
+    : cleanReminders([{ remind_at: remind_at === undefined ? first?.remind_at : remind_at, repeat: repeat === undefined ? first?.repeat : repeat }]);   // a page opened before the update
+  // the rule of a repeating task is a field of its own; `repeat` beside remind_at belongs to reminders
+  d.repeat = d.kind === 'reminder' || m.proposal.remind_at ? null : task_repeat === undefined ? m.proposal.repeat : task_repeat;
+  delete d.remind_at;
+  if (d.kind === 'reminder') delete d.repeat;
+  if (d.kind === 'reminder' && as === 'task') {   // "make it a task": it is due when the last ping comes
+    const last = d.reminders.flatMap(r => repeatTimes(r.remind_at, r.repeat)).sort((a, b) => b - a)[0];
+    Object.assign(d, { kind: undefined, task_title: undefined, due_at: changes.due_at || last?.toISOString() || null });
+  }
   if (!d.title) throw fail(400, 'title required');
   if (!d.assignee_ids?.length) throw fail(400, `“${d.title}”: pick at least one person`);
+  if (d.kind === 'reminder') {
+    if (d.task_id) {
+      const st = (await c.query('select status from tasks where id=$1 and company_id=$2', [d.task_id, m.company_id])).rows[0]?.status;
+      if (!st || ['done', 'cancelled'].includes(st)) throw fail(400, 'Bu tapşırıq bağlanıb, ona xatırlatma qoymaq olmaz');
+      await taskCompany(c, uid, d.task_id);
+    }
+    if (d.assignee_ids.length > 50) throw fail(400, 'too many people');
+    const note = [d.title, d.description].filter(Boolean).join('\n').slice(0, 500);
+    d.reminders = await saveReminders(c, { list: d.reminders, users: d.assignee_ids, co: m.company_id, taskId: d.task_id || null, note, uid, personal: true });
+    if (!d.reminders.length) throw fail(400, PAST);
+    await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, d]);
+    return { reminder: true, d };
+  }
   let pr = (await c.query("select id from projects where company_id=$1 and name='Ümumi' limit 1", [m.company_id])).rows[0];
   if (!pr) pr = (await c.query("insert into projects(id,company_id,name,created_by) values ($1,$2,'Ümumi',$3) returning id", [uuid(), m.company_id, uid])).rows[0];
-  const icon = typeof d.icon === 'string' && [...d.icon].length <= 3 ? d.icon : taskIcon(d.title);
-  const t = (await c.query(`insert into tasks(id,company_id,project_id,title,description,priority,due_at,created_by,icon,duration_min) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
-    [uuid(), m.company_id, pr.id, d.title, d.description || null, d.priority || 'normal', d.due_at || null, uid, icon, cleanDuration(d.duration_min)])).rows[0];
-  for (const u of d.assignee_ids) {
-    await assertUserInCompany(c, m.company_id, u);
-    await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4)', [uuid(), t.id, u, uid]);
-  }
-  // L-024: list items become subtasks; they carry the parent's assignees so the workers can tick them
-  d.subtasks = cleanSubtasks(d.subtasks);
-  for (const [i, title] of d.subtasks.entries()) {   // created_at + i ms keeps the list order
-    const s = (await c.query(`insert into tasks(id,company_id,project_id,parent_task_id,title,due_at,created_by,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
-      [uuid(), m.company_id, pr.id, t.id, title, d.due_at || null, uid, nowIso(i)])).rows[0];
-    for (const u of d.assignee_ids) await c.query('insert into task_assignees(id,task_id,user_id,assigned_by) values ($1,$2,$3,$4)', [uuid(), s.id, u, uid]);
-  }
-  // repeating reminders (L-040 slice): every day/week/month, up to 60 reminder rows
-  d.repeat = cleanRepeat(d.repeat);
-  if (d.remind_at) {
-    const first = new Date(d.remind_at);
-    if (isNaN(first)) throw fail(400, 'bad reminder time');
-    for (const at of repeatTimes(first, d.repeat))
-      for (const u of new Set([uid, ...d.assignee_ids]))
-        await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at) values ($1,$2,$3,$4,$5,$6)', [uuid(), t.id, u, uid, d.title, at]);
-    await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'reminder_set',$3)", [t.id, uid, { remind_at: d.remind_at, repeat: d.repeat }]);
+  for (const u of d.assignee_ids) await assertUserInCompany(c, m.company_id, u);
+  d.subtasks = cleanSubtasks(d.subtasks);   // L-024: list items become steps
+  const rule = d.due_at ? cleanRule(d.repeat) : null, all_day = Boolean(d.all_day && d.due_at);
+  if (all_day) d.due_at = endOfDay(d.due_at);
+  Object.assign(d, { all_day, repeat: rule });
+  const x = { uid, company_id: m.company_id, project_id: pr.id, title: d.title, description: d.description || null, priority: d.priority || 'normal', due_at: d.due_at || null, duration_min: d.duration_min,
+    icon: cleanIcon(d.icon) || taskIcon(d.title), color: cleanColor(d.color), energy: cleanEnergy(d.energy), all_day, assignees: d.assignee_ids, subtasks: d.subtasks };
+  let t;
+  if (rule) {   // a repeating task: every occurrence gets the reminders at the same distance
+    const made = await createSeries(c, { ...x, alarms: alarmsFrom(d.reminders, d.due_at), remind_creator: true }, rule);
+    if (!made.length) throw fail(400, 'Bu təkrar qaydası heç bir günə düşmür');
+    t = made[0]; d.due_at = t.due_at;
+  } else {
+    t = await insertTask(c, x);
+    // the reminders asked for on the card, up to 60 pings each (L-040); a task without them has none
+    d.reminders = await saveReminders(c, { list: d.reminders, users: [uid, ...d.assignee_ids], co: m.company_id, taskId: t.id, note: d.title, uid });
   }
   await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, { ...d, task_id: t.id }]);
   return { t, d };
 }
 
+// the fields of a change card, saved the same way as from the task window; scope: which days of a repeating task
+async function updateTask(c, req, id, set, ctx, scope) {
+  const { no_date, repeat, ...rest } = set;
+  if (no_date) rest.due_at = null;
+  if (Object.keys(rest).length) await changeTask(c, req, id, rest, ctx, scope);
+  if (repeat !== undefined) await setRule(c, id, ctx.uid, repeat);
+}
+
 // apply a confirmed change card; the card may untick tasks (edits.ids). Employees change only tasks they created or hold.
-async function applyEdit(c, m, edits, uid) {
+async function applyEdit(c, m, edits, uid, req) {
   const p = m.proposal, keep = Array.isArray(edits?.ids) ? new Set(edits.ids) : null;
   const items = p.items.filter(x => !keep || keep.has(x.id));
   if (!items.length) throw fail(400, 'heç bir tapşırıq seçilməyib');
-  const role = (await memberOf(c, uid, m.company_id))?.role;
-  const done = [];
+  const role = (await memberOf(c, uid, m.company_id))?.role, scope = SCOPES.includes(edits?.scope) ? edits.scope : p.scope || 'one';
+  const done = [], ctx = { co: m.company_id, role, uid };
   for (const x of items) {
+    if (x.ping) {   // a reminder that stands on its own
+      const rows = (await c.query('select id, remind_at from reminders where coalesce(series, id)=$1 and user_id=$2 and task_id is null and sent_at is null', [x.id, uid])).rows;
+      if (!rows.length) continue;
+      if (p.action === 'cancel') for (const r of rows) await c.query('delete from reminders where id=$1', [r.id]);
+      else if (p.action === 'shift' && x.to) for (const r of rows) await c.query('update reminders set remind_at=$2 where id=$1', [r.id, new Date(+new Date(r.remind_at) + (+new Date(x.to) - +new Date(x.from))).toISOString()]);
+      else continue;
+      done.push(x); continue;
+    }
     const co = await taskCompany(c, uid, x.id).catch(() => null);
     if (co !== m.company_id) continue;
     if (role === 'employee' && !(await c.query("select 1 from tasks t where t.id=$1 and (t.created_by=$2 or exists (select 1 from task_assignees a where a.task_id=t.id and a.user_id=$2 and a.state='active'))", [x.id, uid])).rowCount) continue;
-    if (p.action === 'shift' && x.to) {
-      const old = (await c.query('select due_at from tasks where id=$1', [x.id])).rows[0]?.due_at;
-      const toMs = new Date(x.to).getTime(), baseMs = old ? new Date(old).getTime() : Date.now();
-      await c.query('update tasks set due_at=$2, postponed = postponed + $3, updated_at=$4 where id=$1', [x.id, x.to, toMs > baseMs ? 1 : 0, nowIso()]);
-      await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'due_changed',$3)", [x.id, uid, { from: old, to: x.to }]);
-      if (old) {
-        const delta = toMs - new Date(old).getTime();
-        const rems = (await c.query('select id, remind_at from reminders where task_id=$1 and sent_at is null', [x.id])).rows;
-        for (const r of rems) await c.query('update reminders set remind_at=$2 where id=$1', [r.id, new Date(new Date(r.remind_at).getTime() + delta).toISOString()]);
-      }
-    } else if (p.action === 'cancel') {
-      const prevSt = (await c.query('select status from tasks where id=$1', [x.id])).rows[0]?.status;
-      await c.query("update tasks set status='cancelled', updated_at=$2 where id=$1", [x.id, nowIso()]);
-      if (prevSt !== 'cancelled') await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [x.id, uid, { from: prevSt, to: 'cancelled' }]);
-      await c.query('delete from reminders where task_id=$1 and sent_at is null', [x.id]);
-    } else if (p.action === 'complete') {
-      const prevSt = (await c.query('select status from tasks where id=$1', [x.id])).rows[0]?.status;
-      await c.query("update tasks set status='done', updated_at=$2, completed_at=$2 where id=$1", [x.id, nowIso()]);
-      if (prevSt !== 'done') await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'status_changed',$3)", [x.id, uid, { from: prevSt, to: 'done' }]);
-      await c.query('delete from reminders where task_id=$1 and sent_at is null', [x.id]);
-    } else continue;
+    if ((await c.query('select status from tasks where id=$1', [x.id])).rows[0]?.status === 'cancelled') continue;
+    if (p.action === 'shift' && x.to) await changeTask(c, req, x.id, { due_at: x.to, postpone: true }, ctx, scope);
+    else if (p.action === 'update') await updateTask(c, req, x.id, p.set || {}, ctx, scope);
+    else if (p.action === 'cancel') await changeTask(c, req, x.id, { status: 'cancelled' }, ctx, scope);
+    else if (p.action === 'complete') await changeTask(c, req, x.id, { status: 'done' }, ctx);
+    else continue;
     done.push(x);
   }
   if (!done.length) throw fail(403, 'Bu tapşırıqları dəyişməyə icazəniz yoxdur');
-  await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, { ...p, items: done }]);
-  return { t: { title: `${done.length} tapşırıq ${ {shift: 'köçürüldü', cancel: 'silindi', complete: 'tamamlandı'}[p.action] }` }, d: {}, edited: done };
+  await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, { ...p, items: done, ...(p.scope && { scope }) }]);
+  return { t: { title: chatText(edits?.lang).done(done.length, p.action) }, d: {}, edited: done };
 }
 
 app.post('/messages/:id/confirm', async req => tx(req.uid, async c => {
   const m = (await c.query("select * from messages where id=$1 and user_id=$2 and proposal_state='pending'", [req.params.id, req.uid])).rows[0];
   if (!m) throw fail(404, 'no pending draft');
-  const { t, d, edited } = await confirmDraft(c, m, req.body, req.uid);
-  if (edited) return { edited, message: await say(c, m.company_id, req.uid, `✅ ${t.title}: ${edited.map(x => '“' + x.title + '”').join(', ')}`, { kind: 'system' }) };
-  const msg = await say(c, m.company_id, req.uid, `✅ Yaradıldı: “${t.title}”${d.subtasks?.length ? ` · ☑ ${d.subtasks.length} addım` : ""}\n${whenLine(d)}`, { kind: "system" });
+  const { t, d, edited, reminder } = await confirmDraft(c, m, req.body, req.uid, req);
+  if (reminder) return { reminders: d.reminders, message: await say(c, m.company_id, req.uid, `⏰ ${chatText(req.body?.lang).pingSet(d.title, d.task_title)}\n${whenLine(d, chatLang(req.body?.lang))}`, { kind: 'system', chat_id: m.chat_id }) };
+  if (!edited) noteAssigned(req, t, d.assignee_ids, d);
+  if (edited) return { edited, message: await say(c, m.company_id, req.uid, `✅ ${t.title}: ${edited.map(x => '“' + x.title + '”').join(', ')}`, { kind: 'system', chat_id: m.chat_id }) };
+  const msg = await say(c, m.company_id, req.uid, `✅ ${chatText(req.body?.lang).created(t.title, d.subtasks?.length)}\n${whenLine(d, chatLang(req.body?.lang))}`, { kind: 'system', chat_id: m.chat_id });
   return { task: t, message: msg };
 }));
 
@@ -945,12 +1172,13 @@ app.post('/messages/batch/:batch/confirm', async req => tx(req.uid, async c => {
   const ms = (await c.query("select * from messages where user_id=$1 and proposal_state='pending' and json_extract(proposal,'$.batch')=$2 order by CAST(json_extract(proposal,'$.batch_i') AS INTEGER)", [req.uid, batchId(req)])).rows;
   if (!ms.length) throw fail(404, 'no pending drafts');
   const made = [];
-  for (const m of ms) made.push(await confirmDraft(c, m, req.body?.edits?.[m.id], req.uid));
-  const created = made.filter(x => !x.edited), changed = made.filter(x => x.edited);
+  for (const m of ms) made.push(await confirmDraft(c, m, req.body?.edits?.[m.id], req.uid, req));
+  const created = made.filter(x => x.t && !x.edited), pings = made.filter(x => x.reminder), changed = made.filter(x => x.edited);
+  for (const x of created) noteAssigned(req, x.t, x.d.assignee_ids, x.d);
   const aIds = [...new Set(created.flatMap(x => x.d.assignee_ids || []))];
   const names = new Map(aIds.length ? (await c.query(`select id, full_name from profiles where id in (${aIds.map((_, i) => `$${i + 1}`).join(',')})`, aIds)).rows.map(r => [r.id, r.full_name]) : []);
-  const lines = created.map(x => `• ${x.t.title}${x.d.assignee_ids?.length ? ' → ' + x.d.assignee_ids.map(id => names.get(id)).filter(Boolean).join(', ') : ''}\n   ${whenLine(x.d)}`);
-  const msg = await say(c, ms[0].company_id, req.uid, [created.length ? `✅ ${created.length} tapşırıq yaradıldı:\n${lines.join('\n')}` : '', ...changed.map(x => `✅ ${x.t.title}`)].filter(Boolean).join('\n'), { kind: 'system' });
+  const lines = created.map(x => `• ${x.t.title}${x.d.assignee_ids?.length ? ' → ' + x.d.assignee_ids.map(id => names.get(id)).filter(Boolean).join(', ') : ''}\n   ${whenLine(x.d, chatLang(req.body?.lang))}`);
+  const msg = await say(c, ms[0].company_id, req.uid, [created.length ? `✅ ${chatText(req.body?.lang).createdN(created.length)}\n${lines.join('\n')}` : '', ...pings.map(x => `⏰ ${chatText(req.body?.lang).pingSet(x.d.title, x.d.task_title)}\n   ${whenLine(x.d, chatLang(req.body?.lang))}`), ...changed.map(x => `✅ ${x.t.title}`)].filter(Boolean).join('\n'), { kind: 'system', chat_id: ms[0].chat_id });
   return { tasks: created.map(x => x.t), message: msg };
 }));
 
@@ -968,7 +1196,7 @@ app.post('/messages/batch/:batch/regenerate', async req => {
     const img = src.has_image ? (await c.query('select mime, data from message_images where message_id=$1', [src.id])).rows[0] : null;
     return { co: src.company_id, members: await companyMembers(c, src.company_id), src, image: img && { mime: img.mime, data: Buffer.from(img.data).toString('base64') } };
   });
-  const cards = await draftCards(co, members, req.uid, src.body, src.id, req.log, image);
+  const cards = await draftCards(co, members, req.uid, src.body, src.id, req.log, image, chatLang(req.body?.lang), src.chat_id);
   return edited ? [src, ...cards] : cards;
 });
 
@@ -979,7 +1207,7 @@ app.post('/messages/:id/reject', async req => tx(req.uid, async c => {
 }));
 
 async function aiConfig(company) {
-  const r = (await pool.query('select provider, base_url, api_key, model from ai_settings where company_id=$1', [company])).rows[0];
+  const r = (await pool.query('select provider, base_url, api_key, model, effort from ai_settings where company_id=$1', [company])).rows[0];
   return r && (r.api_key || r.provider === 'openai') ? { ...r, api_key: decryptKey(r.api_key) } : null;
 }
 const mask = k => k ? (k.length > 12 ? k.slice(0, 7) + '…' + k.slice(-4) : '••••') : null;
@@ -995,14 +1223,15 @@ async function formConfig(company, b = {}) {
   const row = (await pool.query('select * from ai_settings where company_id=$1', [company])).rows[0];
   const saved = row ? { ...row, api_key: decryptKey(row.api_key) } : {};
   const det = detectProvider({ provider: b.provider || saved.provider, base_url: b.base_url ?? saved.base_url, api_key: b.api_key || saved.api_key });
-  return { ...det, api_key: b.api_key || (b.clear_key ? null : saved.api_key) || null, model: (b.model ?? saved.model) || DEFAULT_MODEL[det.provider] || null };
+  return { ...det, api_key: b.api_key || (b.clear_key ? null : saved.api_key) || null, model: (b.model ?? saved.model) || DEFAULT_MODEL[det.provider] || null,
+    effort: EFFORTS.includes(b.effort ?? saved.effort) ? (b.effort ?? saved.effort) : null };
 }
 
 app.get('/companies/:id/ai', async req => tx(req.uid, async c => {
   await requireRole(c, req.uid, req.params.id, ['owner', 'manager']);
-  const r = (await c.query('select provider, base_url, api_key, model, updated_at from ai_settings where company_id=$1', [req.params.id])).rows[0];
+  const r = (await c.query('select provider, base_url, api_key, model, effort, updated_at from ai_settings where company_id=$1', [req.params.id])).rows[0];
   const env = envConfig();
-  return { provider: r?.provider || 'anthropic', base_url: r?.base_url || '', model: r?.model || '', key_masked: mask(decryptKey(r?.api_key)), has_key: !!r?.api_key,
+  return { provider: r?.provider || 'anthropic', base_url: r?.base_url || '', model: r?.model || '', effort: r?.effort || '', key_masked: mask(decryptKey(r?.api_key)), has_key: !!r?.api_key,
            updated_at: r?.updated_at || null, active: r && (r.api_key || r.provider === 'openai') ? 'company' : env ? 'server' : 'rules',
            server_model: env?.model || null };
 }));
@@ -1010,10 +1239,10 @@ app.get('/companies/:id/ai', async req => tx(req.uid, async c => {
 app.put('/companies/:id/ai', async req => {
   await tx(req.uid, c => requireRole(c, req.uid, req.params.id, ['owner']));
   const cfg = await formConfig(req.params.id, req.body);
-  await pool.query(`insert into ai_settings(company_id,provider,base_url,api_key,model,updated_by,updated_at) values ($1,$2,$3,$4,$5,$6,$7)
-    on conflict (company_id) do update set provider=excluded.provider, base_url=excluded.base_url, api_key=excluded.api_key, model=excluded.model, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
-    [req.params.id, cfg.provider, cfg.base_url, encryptKey(cfg.api_key), cfg.model, req.uid, nowIso()]);
-  return { ok: true, provider: cfg.provider, base_url: cfg.base_url, model: cfg.model, key_masked: mask(cfg.api_key) };
+  await pool.query(`insert into ai_settings(company_id,provider,base_url,api_key,model,effort,updated_by,updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8)
+    on conflict (company_id) do update set provider=excluded.provider, base_url=excluded.base_url, api_key=excluded.api_key, model=excluded.model, effort=excluded.effort, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
+    [req.params.id, cfg.provider, cfg.base_url, encryptKey(cfg.api_key), cfg.model, cfg.effort, req.uid, nowIso()]);
+  return { ok: true, provider: cfg.provider, base_url: cfg.base_url, model: cfg.model, effort: cfg.effort, key_masked: mask(cfg.api_key) };
 });
 
 app.post('/companies/:id/ai/test', async req => {
@@ -1023,14 +1252,24 @@ app.post('/companies/:id/ai/test', async req => {
     const r = await testModel(cfg);
     const models = await listModels(cfg).catch(() => []);   // step 4 of the wizard: offer what this key can use
     return { ...r, base_url: cfg.base_url, fixes: cfg.fixes, models };
-  } catch (e) { return { ok: false, provider: cfg.provider, model: cfg.model, base_url: cfg.base_url, fixes: cfg.fixes, ...explainError(e, cfg) }; }
+  } catch (e) { return { ok: false, provider: cfg.provider, model: cfg.model, base_url: cfg.base_url, fixes: cfg.fixes, ...explainError(e, cfg, req.body?.lang) }; }
 });
 
 app.post('/companies/:id/ai/models', async req => {
   await tx(req.uid, c => requireRole(c, req.uid, req.params.id, ['owner']));
   const cfg = await formConfig(req.params.id, req.body);
-  try { return { ok: true, models: await listModels(cfg) }; }
-  catch (e) { return { ok: false, models: [], ...explainError(e, cfg) }; }
+  try { return { ok: true, models: await listModels(cfg, req.log) }; }
+  catch (e) { return { ok: false, models: [], ...explainError(e, cfg, req.body?.lang) }; }
+});
+
+// steps for one job, suggested by the AI; nothing is saved here. { title, description?, hint?, have?: [titles], lang }
+app.post('/ai/steps', async req => {
+  const b = req.body || {}, lang = chatLang(b.lang), title = String(b.title || '').trim().slice(0, 300);
+  if (!title) throw fail(400, 'title required');
+  const cfg = (await aiConfig(await tx(req.uid, c => myCompany(c, req.uid)))) || envConfig();
+  if (!cfg) throw fail(400, 'Süni intellekt qoşulmayıb. Ayarlardan qoşun.');
+  try { return { steps: await suggestSteps(cfg, { title, description: String(b.description || '').slice(0, 2000), hint: String(b.hint || '').slice(0, 500), have: cleanSubtasks(b.have) }, lang) }; }
+  catch (e) { req.log.warn({ err: e?.message }, 'step suggestions failed'); throw fail(502, chatText(lang).aiDown.trim() + ' ' + explainError(e, cfg, lang).error); }
 });
 
 app.get('/push/key', async () => ({ publicKey: publicKey() }));
@@ -1066,23 +1305,23 @@ app.post('/whatsapp/disconnect', async req => {
 });
 app.post('/whatsapp/test', async req => {
   await requireAnyOwner(req);
-  const ph = normPhone(req.body?.phone);
+  const ph = cleanPhone(req.body?.phone);
   const text = String(req.body?.text || 'Tasker WhatsApp bildirişi işləyir ✓');
-  if (ph.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  if (!ph) throw fail(400, 'Telefon nömrəsi düzgün deyil');
   const sent = await wa.sendText(ph, text);
   if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
   return { ok: true };
 });
 app.post('/whatsapp/document', async req => {
   await requireAnyOwner(req);
-  const ph = normPhone(req.body?.phone);
+  const ph = cleanPhone(req.body?.phone);
   const fileName = String(req.body?.fileName || 'report.txt').replace(/[^\w.\-]/g, '_');
   const caption = String(req.body?.caption || '');
   const mimetype = String(req.body?.mimetype || '');
   const buf = req.body?.data
     ? Buffer.from(String(req.body.data), 'base64')
     : Buffer.from(String(req.body?.content || ''), 'utf8');
-  if (ph.length < 7) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  if (!ph) throw fail(400, 'Telefon nömrəsi düzgün deyil');
   const sent = await wa.sendDocument(ph, buf, fileName, caption, mimetype);
   if (!sent) throw fail(400, 'WhatsApp qoşulmayıb');
   return { ok: true, fileName };
@@ -1092,21 +1331,24 @@ async function deliverReminders() {
   try {
     await tx(null, async c => {
       const now = nowIso();
-      const due = (await c.query(`select r.*, t.company_id from reminders r left join tasks t on t.id=r.task_id
+      const due = (await c.query(`select r.*, t.company_id, t.title as task_title, b.full_name as by_name, u.language, u.phone from reminders r left join tasks t on t.id=r.task_id left join profiles b on b.id=r.created_by left join profiles u on u.id=r.user_id
                                   where r.sent_at is null and r.remind_at <= $1 order by r.remind_at limit 50`, [now])).rows;
       for (const r of due) {
         const co = r.company_id || (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [r.user_id])).rows[0]?.company_id;
-        if (co) await say(c, co, r.user_id, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`, { kind: 'system' });
-        pushToUser(pool, r.user_id, { title: '⏰ Xatırlatma', body: r.note || 'tapşırıq', tag: 'r' + r.id, url: '/' }, app.log).catch(() => {});
+        // which task it belongs to (unless the text already says so) and, for a ping from somebody else, who set it
+        const ping = chatText(chatLang(r.language)).ping;   // in the language of the person who gets it
+        const text = [r.note || r.task_title || ping, r.task_title && !r.note?.includes(r.task_title) ? `📋 ${r.task_title}` : '', !r.task_id && r.created_by !== r.user_id && r.by_name ? `— ${r.by_name}` : ''].filter(Boolean).join('\n');
+        if (co) await say(c, co, r.user_id, `⏰ ${ping}: ${text}`, { kind: 'system' });
+        pushToUser(pool, r.user_id, { title: `⏰ ${ping}`, body: text, tag: 'r' + r.id, url: '/' }, app.log).catch(() => {});
         emitToUser(r.user_id, 'alarm', {
           id: r.task_id || ('r-' + r.id),
-          title: r.note || 'Xatırlatma',
-          subtitle: `Xatırlatma | ${new Date(r.remind_at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' })}`,
+          task_id: r.task_id,
+          title: (r.note || r.task_title || ping).split('\n')[0],
+          subtitle: `${ping} | ${new Date(r.remind_at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' })}`,
           due_at: r.remind_at,
           phase: 'start',
         });
-        const uPhone = (await c.query('select phone from profiles where id=$1', [r.user_id])).rows[0]?.phone;
-        if (uPhone) wa.sendText(uPhone, `⏰ Xatırlatma: ${r.note || 'tapşırıq'}`).catch(() => {});
+        if (r.phone) wa.sendText(r.phone, `⏰ ${ping}: ${text}`).catch(() => {});
         await c.query('update reminders set sent_at=$2 where id=$1', [r.id, now]);
       }
     });
@@ -1123,7 +1365,7 @@ async function replanPrompts() {
   try {
     const since = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) - 4 * 3600e3).toISOString();
     const now = nowIso();
-    const people = (await pool.query(`select m.company_id, m.user_id from members m where exists (select 1 from tasks t where t.company_id=m.company_id and t.due_at < $2
+    const people = (await pool.query(`select m.company_id, m.user_id from members m where exists (select 1 from tasks t where t.company_id=m.company_id and t.due_at < $2 and ${LAST_MISSED}
         and t.parent_task_id is null and t.status in ('todo','in_progress','review'))
       and not exists (select 1 from messages x where x.user_id=m.user_id and x.company_id=m.company_id and json_extract(x.proposal,'$.kind')='replan' and x.created_at >= $1)`, [since, now])).rows;
     for (const p of people) {
@@ -1134,6 +1376,11 @@ async function replanPrompts() {
   } catch (e) { app.log.error(e, 'replan worker'); }
 }
 setInterval(replanPrompts, 60_000);
+
+// repeating tasks: keep the days ahead filled
+const fillSeries = () => tx(null, c => extendAll(c)).catch(e => app.log.error(e, 'series worker'));
+await fillSeries();
+setInterval(fillSeries, 3600e3);
 
 // one-time migration: encrypt AI keys still stored as plaintext
 for (const r of (await pool.query('select company_id, api_key from ai_settings where api_key is not null')).rows)

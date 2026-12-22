@@ -57,7 +57,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
       onClick={handleClick}
       aria-label={isDark ? lightLabel : darkLabel}
       title={isDark ? lightLabel : darkLabel}
-      className="clay relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border-0 bg-sheet text-ink transition hover:-translate-y-0.5 active:scale-95"
+      className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl text-ink-2 transition hover:bg-canvas"
     >
       <AnimatePresence mode="wait" initial={false}>
         {isDark ? (
@@ -68,7 +68,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
             exit={{ rotate: 90, scale: 0.3, opacity: 0 }}
             transition={{ type: "spring", stiffness: 520, damping: 28 }}
             style={{ willChange: "transform, opacity" }}
-            className="grid text-lilac-ink"
+            className="grid"
           >
             <Moon size={17} strokeWidth={2.2} />
           </motion.span>
@@ -80,7 +80,7 @@ export function ThemeToggle({ theme, onToggle, lightLabel, darkLabel }: Props) {
             exit={{ rotate: -90, scale: 0.3, opacity: 0 }}
             transition={{ type: "spring", stiffness: 520, damping: 28 }}
             style={{ willChange: "transform, opacity" }}
-            className="grid text-[#e68a2e]"
+            className="grid"
           >
             <Sun size={17} strokeWidth={2.2} />
           </motion.span>

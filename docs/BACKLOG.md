@@ -30,16 +30,16 @@ Priority: M = Must, S = Should, C = Could. Size: S / M / L. Status: ✅ done, �
 | L-029 | Conversational AI: reply, one clarifying question, chat memory, same-name memory | F2 | M | M | ✅ | "Salam" → reply, no card; missing WHAT → question, answer → full task; last chosen of two same-name people preselected |
 | L-081 | Visual task preview card (icon, chips, edit on demand) | F2 | M | M | ✅ | Card shows icon, title, person, day-time and reminder chips; Düzəlt opens the form; Əlavə et creates the task |
 | L-082 | Faster AI answers (target < 5 s) | F2 | M | S | 🔄 | Hedged calls in place; needs a faster provider (direct API key) to reach the target |
-| L-030 | Task fields: icon, colour, duration, subtasks, note | F3 | M | L | 🔄 icon, duration, subtasks, note done; colour open | Fields stored and editable; timeline blocks sized by duration |
+| L-030 | Task fields: icon, colour, duration, subtasks, note | F3 | M | L | ✅ | Fields stored and editable; timeline blocks sized by duration |
 | L-031 | Free-time gaps on the timeline | F3 | S | M | | Gaps between blocks labelled with their length |
-| L-032 | Drag and drop (time, day, inbox↔timeline) | F3 | M | L | | Dragging changes `due_at` and logs a history event; works on touch |
-| L-033 | Week / multi-day / month views | F3 | S | L | | Switchable views show the right tasks |
+| L-032 | Drag and drop (time, day, inbox↔timeline) | F3 | M | L | ✅ | Dragging changes `due_at` and logs a history event; works on touch |
+| L-033 | Week / multi-day / month views | F3 | S | L | 🔄 day, week, month done; 3 days open | Switchable views show the right tasks |
 | L-034 | Inbox (undated) + split pane + shortcut | F3 | M | M | | Undated tasks in Inbox; `I` toggles it; split pane ≥ 1100px |
-| L-035 | Duplicate Day | F3 | C | S | | Copies a day's tasks to another day |
+| L-035 | Duplicate Day | F3 | C | S | 🔄 copy done, repeating tasks left out; preview open | Copies a day's tasks to another day |
 | L-036 | Bulk edit | F3 | C | M | | Multi-select → change date/assignee/status |
 | L-037 | Natural language in the title ("14:00 1 saat") | F3 | C | M | | Typing it sets time and duration |
-| L-040 | Recurring rule model (daily/weekly/monthly, interval, start/end) | F4 | M | L | 🔄 daily/weekly/monthly reminders (rows); series edit open | Rule stored; instances appear on the right days; unit tests |
-| L-041 | Edit this / future / all (detach) | F4 | M | M | | Each option changes only the intended instances |
+| L-040 | Recurring rule model (daily/weekly/monthly, interval, start/end) | F4 | M | L | ✅ | Rule stored; instances appear on the right days; unit tests |
+| L-041 | Edit this / future / all (detach) | F4 | M | M | ✅ | Each option changes only the intended instances |
 | L-042 | Replan: four actions | F4 | S | L | ✅ | Past unfinished tasks offer inbox / reschedule (next day same time, or a picked time) / delete / complete, in chat ("gecikənlər") and in the day plan |
 | L-043 | Replan prompt (evening/morning push) + badge after 3+ postponements | F4 | S | M | ✅ morning only | Card + push once a day at `REPLAN_HOUR` (09:00 Baku); badge shown after the 3rd postponement. Evening prompt open |
 | L-050 | Branch on task + board filter | F5 | M | M | | Task stores branch (from assignee or message); board filters by branch |
@@ -50,22 +50,22 @@ Priority: M = Must, S = Should, C = Could. Size: S / M / L. Status: ✅ done, �
 | L-055 | WhatsApp Business | F5 | C | L | | Same as L-052 over WhatsApp |
 | L-060 | Task search | F6 | S | M | | Search by title/assignee returns matches |
 | L-061 | Inbox sort/filter/deadline | F6 | C | M | | Sort and filter options work |
-| L-062 | Focus timer | F6 | C | M | | Timer on a task logs focus time |
+| L-062 | Focus timer | F6 | C | M | 🔄 25/5 and 50/10 timer done; focused time is not saved | Timer on a task logs focus time |
 | L-063 | Habit / completion statistics | F6 | C | M | | Weekly completion stats per person |
 | L-064 | Error monitoring + feature flags | F6 | C | M | | Errors reported; flags toggle features without a deploy |
 | L-070 | Sign in with Google | F7 | C | M | ⛔ Kənarda saxlanıb (Ali, 2026-12-08)
 | L-071 | Google Calendar / Outlook sync | F7 | C | L | ⛔ Kənarda saxlanıb (Ali, 2026-12-08)
 | L-072 | Microsoft Teams / Slack notifications | F7 | C | M | ⛔ Kənarda saxlanıb (Ali, 2026-12-08)
 | L-044 | Task view: subtasks to tick, Replan when late, history | F3 | S | M | ✅ | Tap a task title on board, day plan or late list → detail with checkboxes and the last 12 history lines |
-| L-045 | Change cards: "Göstər" per task + created/edited/deleted badges | F2 | C | S | | Each row on a change card opens the task; confirmed cards show what happened to each task |
-| L-046 | Date-range change by chat ("15–21 dekabr məzuniyyətdəyəm, hamısını sil, səhər rutini qalsın") | F2 | C | M | | Change card lists only tasks in the range, minus the named exceptions |
+| L-045 | Change cards: "Göstər" per task + created/edited/deleted badges | F2 | C | S | 🔄 "Göstər" done; badges per row open | Each row on a change card opens the task; confirmed cards show what happened to each task |
+| L-046 | Date-range change by chat ("15–21 dekabr məzuniyyətdəyəm, hamısını sil, səhər rutini qalsın") | F2 | C | M | ✅ AI path | Change card lists only tasks in the range, minus the named exceptions |
 | L-047 | Evening Replan prompt + per-user prompt time | F4 | C | S | | User picks morning/evening; card arrives at that time |
 | L-048 | Home-screen widget / watch view of today's tasks | F7 | C | L | | Today's tasks visible without opening the app |
 | L-049 | Edit the request and regenerate; note on the card; 2000-character limit | F2 | S | S | ✅ | "✎ Sorğu" → edited text → new cards; "Qeyd" saved as description; >2000 characters refused |
 | L-080 | Relative order in one message ("sonra", "ardınca") with durations | F3 | C | M | 🔄 AI path done; rule path open | "10:00 iclas, sonra hesabat" → hesabat starts when iclas ends (needs L-030 durations) |
-| L-090 | Atomic subtask operations API + AI tool | F2 | M | M |  | "LT B-dən sonra süd əlavə et", "ikincisini işarələ" change only those subtasks; an invalid id rejects the whole batch with no change |
+| L-090 | Atomic subtask operations API + AI tool | F2 | M | M | 🔄 AI adds and suggests steps; rename, tick and reorder by chat open | "LT B-dən sonra süd əlavə et", "ikincisini işarələ" change only those subtasks; an invalid id rejects the whole batch with no change |
 | L-091 | Per-task time zone (floating vs fixed) | F3 | S | M |  | A floating 09:00 task shows 09:00 in any zone; a fixed Asia/Baku task shows the converted time |
-| L-092 | Energy level per task (−1…3), personal per assignee | F3 | C | S |  | Set by chat or form; shown as a chip; each assignee keeps their own value |
+| L-092 | Energy level per task (−1…3), personal per assignee | F3 | C | S | 🔄 one value per task; own value per assignee open | Set by chat or form; shown as a chip; each assignee keeps their own value |
 | L-093 | Limits endpoint for the AI (`/me/limits`) | F5 | C | S |  | The AI states a limit (e.g. max 5 alerts) before trying, and the API enforces it |
 | L-094 | Multiple alerts per task (start, end, offset, hour-of-day, none), ≤5 | F1 | M | M |  | A task with "15 dəq əvvəl və başlayanda" fires two reminders; a 6th is rejected with a clear message |
 | L-095 | Idempotent AI action results (`target`/`operation`/`status`) | F2 | S | S |  | Completing or deleting twice returns `already_*` without an error; the card shows the outcome |

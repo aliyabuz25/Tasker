@@ -76,6 +76,8 @@ export const TAG_TONE: Record<Tag, Tone> = {
 };
 
 export type Task = {
+  /** names of the real people on the task */
+  people?: string[];
   id: string;
   key: string;
   title: string;
@@ -91,6 +93,9 @@ export type Task = {
   cover?: "carousel" | "settings";
   editing?: PersonId; // live presence on the card
   points?: number; // estimate the copilot adds
+  icon?: string;
+  color?: "lilac" | "sky" | "mint" | "butter" | "peach" | "rose";
+  repeats?: boolean;
 };
 
 export const TASKS: Task[] = [

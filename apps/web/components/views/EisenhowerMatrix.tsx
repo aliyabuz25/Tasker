@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Flame, CalendarClock, Users, Archive } from "lucide-react";
+import { ui } from "@/lib/ui";
+import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ApiTask } from "@/lib/api";
 
@@ -52,15 +53,15 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
     }
   }
 
-  const meta: Array<{ id: QuadId; title: string; sub: string; items: ApiTask[]; icon: React.ReactNode; tone: string }> = [
-    { id: "q1", title: "İndi et", sub: "Təcili və Vacib", items: quads.q1, icon: <Flame size={15} />, tone: "bg-rose/45 text-rose-ink" },
-    { id: "q2", title: "Planlaşdır", sub: "Vacib, təcili deyil", items: quads.q2, icon: <CalendarClock size={15} />, tone: "bg-lilac/50 text-lilac-ink" },
-    { id: "q3", title: "Həvalə et", sub: "Vaxtlı, normal vaciblik", items: quads.q3, icon: <Users size={15} />, tone: "bg-sky/50 text-sky-ink" },
-    { id: "q4", title: "Gözlət / Sonra", sub: "Vaxtsız və aşağı prioritet", items: quads.q4, icon: <Archive size={15} />, tone: "bg-mint/45 text-mint-ink" },
+  const meta: Array<{ id: QuadId; title: string; sub: string; items: ApiTask[]; dot: string }> = [
+    { id: "q1", title: ui("İndi et"), sub: ui("Təcili və Vacib"), items: quads.q1, dot: "bg-rose-deep" },
+    { id: "q2", title: ui("Planlaşdır"), sub: ui("Vacib, təcili deyil"), items: quads.q2, dot: "bg-lilac-deep" },
+    { id: "q3", title: ui("Həvalə et"), sub: ui("Vaxtlı, normal vaciblik"), items: quads.q3, dot: "bg-sky-deep" },
+    { id: "q4", title: ui("Gözlət / Sonra"), sub: ui("Vaxtsız və aşağı prioritet"), items: quads.q4, dot: "bg-mint-deep" },
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3.5 pb-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       {meta.map((q) => (
         <section
           key={q.id}
@@ -75,22 +76,18 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
             e.preventDefault();
             handleDrop(q.id, e.dataTransfer.getData("text/plain"));
           }}
-          className={`flex min-h-[240px] flex-col rounded-[24px] border p-4 transition ${
-            dragOver === q.id ? "border-lilac-deep bg-lilac/15" : "border-line bg-white/85"
+          className={`flex min-h-[180px] flex-col rounded-2xl p-3 transition lg:min-h-[240px] ${
+            dragOver === q.id ? "bg-canvas ring-2 ring-lilac-deep/50" : "bg-canvas"
           }`}
         >
-          <div className="mb-3 flex items-center gap-2.5">
-            <span className={`grid h-8 w-8 place-items-center rounded-xl ${q.tone}`}>{q.icon}</span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h3 className="font-display text-[15px] font-bold text-ink">{q.title}</h3>
-                <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink-2 tabular">{q.items.length}</span>
-              </div>
-              <p className="text-[11.5px] text-ink-3">{q.sub}</p>
-            </div>
+          <div className="mb-2.5 flex items-baseline gap-2 px-1">
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 self-center rounded-full ${q.dot}`} />
+            <h3 className="text-[14px] font-semibold text-ink">{q.title}</h3>
+            <span className="text-[13px] text-ink-3 tabular">{q.items.length}</span>
+            <p className="ml-auto truncate text-[12.5px] text-ink-3">{q.sub}</p>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-1 flex-col gap-1.5">
             {q.items.map((t) => (
               <div
                 key={t.id}
@@ -99,20 +96,20 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
                   e.dataTransfer.setData("text/plain", t.id);
                   e.dataTransfer.effectAllowed = "move";
                 }}
-                className="flex cursor-grab items-center gap-2.5 rounded-2xl border border-line bg-canvas/55 px-3 py-2.5 transition hover:border-line-strong hover:bg-white active:cursor-grabbing"
+                className="flex cursor-grab items-center gap-2.5 rounded-xl border border-line bg-white px-3 py-2.5 transition-colors hover:border-line-strong active:cursor-grabbing"
               >
                 <button
                   type="button"
                   onClick={() => onToggleDone(t)}
-                  aria-label="Tamamla"
-                  className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-ink-3/50 text-transparent hover:border-mint-deep hover:bg-mint-deep hover:text-white"
+                  aria-label={ui("Tamamla")}
+                  className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-ink-3/60 text-transparent transition hover:border-mint-deep hover:bg-mint-deep hover:text-white"
                 >
                   <Check size={11} strokeWidth={3} />
                 </button>
                 <button type="button" onClick={() => onSelectTask(t)} className="min-w-0 flex-1 text-left">
-                  <div className="truncate text-[13.5px] font-semibold text-ink">{t.title}</div>
+                  <div className="truncate text-[14px] font-medium text-ink">{t.title}</div>
                   {t.assignees.length > 0 && (
-                    <div className="truncate text-[11px] text-ink-3">
+                    <div className="truncate text-[12.5px] text-ink-3">
                       {t.assignees.map((a) => a.name).join(", ")}
                     </div>
                   )}
@@ -120,8 +117,8 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
               </div>
             ))}
             {q.items.length === 0 && (
-              <div className="grid flex-1 place-items-center rounded-2xl border border-dashed border-line py-8 text-[12px] text-ink-3">
-                Tapşırığı bura sürüşdürün
+              <div className="grid flex-1 place-items-center py-6 text-[13px] text-ink-3">
+                {ui("Tapşırığı bura sürüşdürün")}
               </div>
             )}
           </div>

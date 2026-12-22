@@ -71,6 +71,14 @@ export type Dict = {
     apiKey: string;
     baseUrl: string;
     model: string;
+    effort: string;
+    effortDefault: string;
+    modelsLoading: string;
+    modelsHint: string;
+    modelsEmpty: string;
+    modelOther: string;
+    modelMissing: string;
+    works: string;
     test: string;
     save: string;
     saving: string;
@@ -109,6 +117,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "Süni intellekt", tabStt: "Səs → mətn", tabWa: "WhatsApp",
       aiTitle: "Süni intellekt bağlantısı", aiRules: "Qaydalarla işləyir (istəsəniz API açarı əlavə edin)", aiActive: "Aktivdir",
       apiKey: "API Açarı", baseUrl: "API Ünvanı", model: "Model adı",
+      effort: "Düşünmə səviyyəsi", effortDefault: "Standart",
+      modelsLoading: "Modellər yüklənir…", modelsHint: "Açarı daxil edin, modellər siyahıda görünəcək.", modelsEmpty: "Açar qəbul olundu, amma provayder model siyahısı vermədi. Model adını əl ilə yazın.", modelOther: "Başqa ad yaz…", modelMissing: "siyahıda yoxdur", works: "İşləyir",
       test: "Yoxla", save: "Yadda saxla", saving: "Saxlanır…", saved: "Yadda saxlanıldı.", checking: "Yoxlanır…",
       sttTitle: "Səs → mətn", sttDesc: "Brauzer səsi (iPhone Safari & Desktop Chrome) aktivdir. Mikrofon düyməsindən birbaşa səsli xatırlatma yarada bilərsiniz.",
       waTitle: "WhatsApp Bildirişləri", status: "Status", connected: "Qoşulub", waitingQr: "QR gözləyir", disconnected: "Bağlıdır",
@@ -132,6 +142,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "Yapay zeka", tabStt: "Ses → metin", tabWa: "WhatsApp",
       aiTitle: "Yapay zeka bağlantısı", aiRules: "Kurallarla çalışıyor (isterseniz API anahtarı ekleyin)", aiActive: "Aktif",
       apiKey: "API Anahtarı", baseUrl: "API Adresi", model: "Model adı",
+      effort: "Düşünme seviyesi", effortDefault: "Varsayılan",
+      modelsLoading: "Modeller yükleniyor…", modelsHint: "Anahtarı girin, modeller listede görünecek.", modelsEmpty: "Anahtar kabul edildi ama sağlayıcı model listesi vermedi. Model adını elle yazın.", modelOther: "Başka ad yaz…", modelMissing: "listede yok", works: "Çalışıyor",
       test: "Test et", save: "Kaydet", saving: "Kaydediliyor…", saved: "Kaydedildi.", checking: "Kontrol ediliyor…",
       sttTitle: "Ses → metin", sttDesc: "Tarayıcı sesi (iPhone Safari & Desktop Chrome) aktiftir. Mikrofon düğmesinden doğrudan sesli hatırlatma oluşturabilirsiniz.",
       waTitle: "WhatsApp Bildirimleri", status: "Durum", connected: "Bağlı", waitingQr: "QR bekleniyor", disconnected: "Bağlı değil",
@@ -155,6 +167,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "AI Assistant", tabStt: "Voice → text", tabWa: "WhatsApp",
       aiTitle: "AI Connection", aiRules: "Running on rules (add an API key if desired)", aiActive: "Active",
       apiKey: "API Key", baseUrl: "API Base URL", model: "Model name",
+      effort: "Thinking effort", effortDefault: "Default",
+      modelsLoading: "Loading models…", modelsHint: "Enter the key to see the models in a list.", modelsEmpty: "The key was accepted, but the provider returned no models. Type the model name.", modelOther: "Type another name…", modelMissing: "not in the list", works: "Works",
       test: "Test", save: "Save", saving: "Saving…", saved: "Saved.", checking: "Testing…",
       sttTitle: "Voice → text", sttDesc: "Browser speech recognition (iPhone Safari & Desktop Chrome) is active. Use the microphone button to create voice reminders.",
       waTitle: "WhatsApp Notifications", status: "Status", connected: "Connected", waitingQr: "Waiting for QR", disconnected: "Disconnected",
@@ -178,6 +192,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "ИИ", tabStt: "Голос → текст", tabWa: "WhatsApp",
       aiTitle: "Подключение ИИ", aiRules: "Работает по правилам (можно добавить API-ключ)", aiActive: "Активно",
       apiKey: "API-ключ", baseUrl: "URL API", model: "Модель",
+      effort: "Глубина размышления", effortDefault: "По умолчанию",
+      modelsLoading: "Загружаю модели…", modelsHint: "Введите ключ, и модели появятся в списке.", modelsEmpty: "Ключ принят, но провайдер не вернул список моделей. Введите имя модели вручную.", modelOther: "Ввести другое имя…", modelMissing: "нет в списке", works: "Работает",
       test: "Проверить", save: "Сохранить", saving: "Сохранение…", saved: "Сохранено.", checking: "Проверка…",
       sttTitle: "Голос → текст", sttDesc: "Распознавание речи (iPhone Safari и Desktop Chrome) активно. Нажмите кнопку микрофона для создания голосовой задачи.",
       waTitle: "Уведомления WhatsApp", status: "Статус", connected: "Подключено", waitingQr: "Ожидание QR", disconnected: "Отключено",
@@ -201,6 +217,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "KI-Assistent", tabStt: "Sprache → Text", tabWa: "WhatsApp",
       aiTitle: "KI-Verbindung", aiRules: "Läuft regelbasiert (API-Schlüssel optional)", aiActive: "Aktiv",
       apiKey: "API-Schlüssel", baseUrl: "API-URL", model: "Modellname",
+      effort: "Denktiefe", effortDefault: "Standard",
+      modelsLoading: "Modelle werden geladen…", modelsHint: "Schlüssel eingeben, dann erscheinen die Modelle in der Liste.", modelsEmpty: "Der Schlüssel wurde akzeptiert, aber der Anbieter liefert keine Modellliste. Modellnamen eingeben.", modelOther: "Anderen Namen eingeben…", modelMissing: "nicht in der Liste", works: "Funktioniert",
       test: "Testen", save: "Speichern", saving: "Speichert…", saved: "Gespeichert.", checking: "Prüft…",
       sttTitle: "Sprache → Text", sttDesc: "Browser-Spracherkennung (iPhone Safari & Desktop Chrome) ist aktiv.",
       waTitle: "WhatsApp-Benachrichtigungen", status: "Status", connected: "Verbunden", waitingQr: "Wartet auf QR", disconnected: "Getrennt",
@@ -224,6 +242,8 @@ export const MEMORY_DICT: Record<LangCode, Dict> = {
       tabAi: "IA", tabStt: "Voix → texte", tabWa: "WhatsApp",
       aiTitle: "Connexion IA", aiRules: "Mode règles actif (clé API optionnelle)", aiActive: "Actif",
       apiKey: "Clé API", baseUrl: "URL API", model: "Modèle",
+      effort: "Niveau de réflexion", effortDefault: "Par défaut",
+      modelsLoading: "Chargement des modèles…", modelsHint: "Saisissez la clé pour afficher la liste des modèles.", modelsEmpty: "La clé est acceptée, mais le fournisseur ne renvoie aucun modèle. Saisissez le nom du modèle.", modelOther: "Saisir un autre nom…", modelMissing: "absent de la liste", works: "Fonctionne",
       test: "Tester", save: "Enregistrer", saving: "Enregistrement…", saved: "Enregistré.", checking: "Test en cours…",
       sttTitle: "Voix → texte", sttDesc: "La reconnaissance vocale du navigateur (iPhone Safari & Desktop Chrome) est active.",
       waTitle: "Notifications WhatsApp", status: "Statut", connected: "Connecté", waitingQr: "QR en attente", disconnected: "Déconnecté",

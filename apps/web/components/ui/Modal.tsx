@@ -1,5 +1,6 @@
 "use client";
 
+import { ui } from "@/lib/ui";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
@@ -33,7 +34,7 @@ export function Modal({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, ease: "easeOut" }}
-                className="fixed inset-0 z-50 bg-ink/45"
+                className="dim fixed inset-0 z-50"
               />
             </Dialog.Overlay>
             <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 pointer-events-none">
@@ -48,16 +49,16 @@ export function Modal({
                 aria-describedby={description ? undefined : undefined}
               >
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.96, y: 40 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.97, y: 32 }}
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 16 }}
                   transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.85 }}
-                  className={`pointer-events-auto clay flex max-h-[90dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[28px] border border-line-strong bg-sheet pb-[env(safe-area-inset-bottom)] text-ink shadow-[0_32px_72px_-16px_rgba(20,16,35,0.45)] outline-none sm:rounded-[28px] sm:pb-0`}
+                  className={`pointer-events-auto flex max-h-[90dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-2xl border border-line bg-sheet pb-[env(safe-area-inset-bottom)] text-ink shadow-[0_24px_60px_-20px_rgba(20,16,35,0.35)] outline-none sm:rounded-2xl sm:pb-0`}
                 >
                   <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-ink/15 sm:hidden" />
-                  <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5 sm:px-6 sm:py-4">
+                  <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-3 sm:px-6 sm:pt-5">
                     <div className="min-w-0">
-                      <Dialog.Title className="font-display text-[19px] font-bold tracking-[-0.02em] text-ink">
+                      <Dialog.Title className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
                         {title}
                       </Dialog.Title>
                       {description ? (
@@ -71,14 +72,14 @@ export function Modal({
                     <Dialog.Close asChild>
                       <button
                         type="button"
-                        aria-label="Bağla"
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-line bg-canvas text-ink-2 transition hover:border-line-strong hover:text-ink"
+                        aria-label={ui("Bağla")}
+                        className="-mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-3 transition hover:bg-canvas hover:text-ink"
                       >
-                        <X size={16} />
+                        <X size={18} />
                       </button>
                     </Dialog.Close>
                   </div>
-                  <div className="soft-scroll overflow-y-auto px-6 py-5">
+                  <div className="soft-scroll overflow-y-auto px-5 py-4 sm:px-6 sm:pb-6">
                     {children}
                   </div>
                 </motion.div>

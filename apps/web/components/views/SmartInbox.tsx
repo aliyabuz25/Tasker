@@ -1,6 +1,8 @@
 "use client";
 
-import { AlertCircle, Calendar, Check, Clock, Inbox as InboxIcon, Play, Plus, Sparkles } from "lucide-react";
+import { dueText } from "@/lib/tasks";
+import { ui, uiLang } from "@/lib/ui";
+import { Check, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
 import { fromBakuInput, parseQuickTaskInput } from "@/lib/alarms";
@@ -21,18 +23,12 @@ function quickDueIso(daysAhead: number, hour: number): string {
   return new Date(`${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}T${pad(hour)}:00:00+04:00`).toISOString();
 }
 
-function fmtShort(iso: string | null): string {
-  if (!iso) return "Tarixsiz";
-  const b = new Date(new Date(iso).getTime() + 4 * 3600e3);
-  return `${pad(b.getUTCDate())}.${pad(b.getUTCMonth() + 1)} · ${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}`;
-}
-
 export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRefresh }: Props) {
   const [quick, setQuick] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  const parsed = useMemo(() => parseQuickTaskInput(quick, members), [quick, members]);
+  const parsed = useMemo(() => parseQuickTaskInput(quick, members), [quick, members, uiLang()]);
 
   const { overdue, unscheduled, today } = useMemo(() => {
     const now = new Date();
@@ -66,7 +62,7 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
     const title = (parsed.cleanTitle || quick).trim();
     if (!title || busy) return;
     if (!projectId) {
-      setErr("Layihə tapılmadı.");
+      setErr(ui("Layihə tapılmadı."));
       return;
     }
     setBusy(true);
@@ -81,12 +77,12 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
         duration_min: parsed.durationMin || 30,
         assignees: parsed.assigneeIds.length ? parsed.assigneeIds : [meId],
         repeat: parsed.repeat,
-        alarms: dueIso ? [{ offset_min: -5, label: "5 dəq sonra başlayır" }, { offset_min: 0, label: "İndi başlayır" }] : [],
+        alarms: dueIso ? [{ offset_min: -5, label: ui("5 dəq sonra başlayır") }, { offset_min: 0, label: ui("İndi başlayır") }] : [],
       });
       setQuick("");
       await onRefresh();
     } catch (ex: any) {
-      setErr(ex?.message || "Əlavə etmək olmadı.");
+      setErr(ex?.message || ui("Əlavə etmək olmadı."));
     } finally {
       setBusy(false);
     }
@@ -97,42 +93,29 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
       await api("PATCH", `/tasks/${id}`, body);
       await onRefresh();
     } catch (ex: any) {
-      setErr(ex?.message || "Yenilənmədi.");
+      setErr(ex?.message || ui("Yenilənmədi."));
     }
   }
 
-  const renderSection = (title: string, icon: React.ReactNode, items: ApiTask[], tone: "rose" | "lilac" | "sky", emptyText: string) => {
-    const badgeCls =
-      tone === "rose"
-        ? "bg-rose/45 text-rose-ink"
-        : tone === "lilac"
-          ? "bg-lilac/55 text-lilac-ink"
-          : "bg-sky/55 text-sky-ink";
-    return (
-      <section className="rounded-[24px] border border-line bg-white/85 p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <span className={`grid h-7 w-7 place-items-center rounded-xl ${badgeCls}`}>{icon}</span>
-          <h3 className="font-display text-[15px] font-bold text-ink">{title}</h3>
-          <span className="ml-1 rounded-full bg-canvas px-2 py-0.5 text-[11.5px] font-bold text-ink-2 tabular">
-            {items.length}
-          </span>
-        </div>
+  const renderSection = (title: string, items: ApiTask[], emptyText: string, late = false) => (
+      <section>
+        <h3 className={`mb-1 text-[14px] font-semibold ${late && items.length ? "text-rose-ink" : "text-ink"}`}>
+          {title} <span className="font-normal text-ink-3 tabular">{items.length}</span>
+        </h3>
         {items.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-[12.5px] font-medium text-ink-3">
-            {emptyText}
-          </div>
+          <p className="py-2 text-[13px] text-ink-3">{emptyText}</p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col divide-y divide-line">
             {items.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-canvas/50 px-3.5 py-2.5 transition hover:border-line-strong hover:bg-white"
+                className="group flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
               >
                 <button
                   type="button"
                   onClick={() => patchTask(t.id, { status: "done" })}
-                  aria-label="Tamamla"
-                  className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-ink-3/50 text-transparent transition hover:border-mint-deep hover:bg-mint-deep hover:text-white"
+                  aria-label={ui("Tamamla")}
+                  className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-ink-3/60 text-transparent transition hover:border-mint-deep hover:bg-mint-deep hover:text-white"
                 >
                   <Check size={11} strokeWidth={3} />
                 </button>
@@ -141,35 +124,33 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
                   onClick={() => onSelectTask(t)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="truncate text-[13.5px] font-semibold text-ink">{t.title}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-3 tabular">
-                    <span>{fmtShort(t.due_at)}</span>
-                    {t.duration_min ? <span>· {t.duration_min} dəq</span> : null}
-                    {t.assignees.length > 0 ? <span>· {t.assignees.map((a) => a.name.split(/\s+/)[0]).join(", ")}</span> : null}
+                  <div className="truncate text-[14px] font-medium text-ink">{t.title}</div>
+                  <div className="truncate text-[12.5px] text-ink-3 tabular">
+                    {[dueText(t), t.duration_min && !t.all_day ? ui(`${t.duration_min} dəq`) : "", t.assignees.map((a) => a.name.split(/\s+/)[0]).join(", ")].filter(Boolean).join(", ")}
                   </div>
                 </button>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="-ml-2.5 flex w-full shrink-0 items-center pl-[30px] md:ml-0 md:w-auto md:pl-0 md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                   <button
                     type="button"
                     onClick={() => patchTask(t.id, { due_at: quickDueIso(0, 18) })}
-                    className="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:text-ink"
+                    className="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-ink/[0.05] hover:text-ink"
                   >
-                    Bu gün 18:00
+                    {ui("Bu gün 18:00")}
                   </button>
                   <button
                     type="button"
                     onClick={() => patchTask(t.id, { due_at: quickDueIso(1, 10) })}
-                    className="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:text-ink"
+                    className="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-ink/[0.05] hover:text-ink"
                   >
-                    Sabah 10:00
+                    {ui("Sabah 10:00")}
                   </button>
                   {t.status === "todo" && (
                     <button
                       type="button"
                       onClick={() => patchTask(t.id, { status: "in_progress" })}
-                      className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+                      className="h-8 rounded-lg px-2.5 text-[12.5px] font-semibold text-lilac-ink hover:bg-lilac/60"
                     >
-                      <Play size={10} /> Başla
+                      {ui("Başla")}
                     </button>
                   )}
                 </div>
@@ -178,35 +159,32 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
           </div>
         )}
       </section>
-    );
-  };
+  );
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
-      <form onSubmit={submitQuick} className="clay rounded-[24px] border border-line bg-white p-3.5">
+    <div className="flex flex-col gap-7">
+      <form onSubmit={submitQuick} className="rounded-2xl border border-line bg-white p-2.5 pl-4 focus-within:border-lilac-deep">
         <div className="flex items-center gap-2.5">
-          <Plus size={18} className="shrink-0 text-lilac-deep" />
+          <Plus size={18} className="shrink-0 text-ink-3" />
           <input
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
-            placeholder="Sürətli əlavə: Sabah 14:30 45 dəq @Rəşad !təcili hesabat hazırla"
-            className="min-w-0 flex-1 bg-transparent text-[14.5px] font-medium text-ink outline-none placeholder:text-ink-3"
+            placeholder={ui("Sürətli əlavə: Sabah 14:30 45 dəq @Rəşad !təcili hesabat hazırla")}
+            className="min-w-0 flex-1 bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-3"
           />
           <button
             type="submit"
             disabled={busy || !quick.trim()}
-            className="shrink-0 rounded-xl bg-ink px-4 py-2 text-[12.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
+            className="h-9 shrink-0 rounded-xl bg-ink px-3.5 text-[13px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
           >
-            {busy ? "…" : "Əlavə et"}
+            {busy ? "…" : ui("Əlavə et")}
           </button>
         </div>
         {parsed.chips.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-            <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-lilac-deep">
-              <Sparkles size={11} /> Tanındı:
-            </span>
+            <span className="text-[12.5px] text-ink-3">{ui("Tanındı:")}</span>
             {parsed.chips.map((ch, idx) => (
-              <span key={idx} className="rounded-full bg-lilac/40 px-2.5 py-0.5 text-[11px] font-semibold text-lilac-ink">
+              <span key={idx} className="rounded-full bg-lilac/40 px-2.5 py-0.5 text-[12.5px] font-medium text-lilac-ink">
                 {ch.label}
               </span>
             ))}
@@ -215,13 +193,9 @@ export function SmartInbox({ tasks, members, meId, projectId, onSelectTask, onRe
         {err && <div className="mt-2 text-[12px] font-semibold text-rose-ink">{err}</div>}
       </form>
 
-      {renderSection("Gecikmiş", <AlertCircle size={15} />, overdue, "rose", "Gecikmiş tapşırıq yoxdur.")}
-      {renderSection("Vaxtsız (Inbox)", <InboxIcon size={15} />, unscheduled, "lilac", "Vaxtsız tapşırıq qalmayıb.")}
-      {renderSection("Bu gün", <Calendar size={15} />, today, "sky", "Bu gün üçün planlanmış açıq tapşırıq yoxdur.")}
-      <div className="flex items-center gap-1.5 px-1 text-[12px] text-ink-3">
-        <Clock size={13} />
-        İpucu: Bütün tapşırıqlara bir kliklə vaxt təyin edib Gələnlər qutusunu sıfırlayın.
-      </div>
+      {renderSection(ui("Gecikmiş"), overdue, ui("Gecikmiş tapşırıq yoxdur."), true)}
+      {renderSection(ui("Bu gün"), today, ui("Bu gün üçün planlanmış açıq tapşırıq yoxdur."))}
+      {renderSection(ui("Vaxtsız (Inbox)"), unscheduled, ui("Vaxtsız tapşırıq qalmayıb."))}
     </div>
   );
 }

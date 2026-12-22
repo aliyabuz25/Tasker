@@ -1,5 +1,6 @@
 "use client";
 
+import { ui } from "@/lib/ui";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, CornerDownLeft, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -7,12 +8,10 @@ import { CopilotOrb, type OrbMode } from "@/components/hero/CopilotOrb";
 import { JELLY } from "@/components/motion";
 import { Modal } from "@/components/ui/Modal";
 import { api, type ApiMember } from "@/lib/api";
+import { getSavedLang } from "@/lib/memory";
 
 type Props = {
-  run: boolean;
-  onStep: (i: number) => void;
   onDone: () => void;
-  onReplay: () => void;
   members?: ApiMember[];
   meId?: string;
   placeholder?: string;
@@ -46,7 +45,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
     setReply("");
     setPending(null);
     try {
-      const msgs = await api<any[]>("POST", "/messages", { body });
+      const msgs = await api<any[]>("POST", "/messages", { body, lang: getSavedLang(), chat_id: "new" });
       const card = msgs.find((m) => m.proposal && m.proposal_state === "pending" && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
       const last = msgs[msgs.length - 1];
       if (card) {
@@ -60,7 +59,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
       setMode("done");
       setPrompt("");
     } catch (e: any) {
-      setErr(e.message || "Xəta baş verdi");
+      setErr(e.message || ui("Xəta baş verdi"));
       setMode("idle");
     }
   }
@@ -71,15 +70,14 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
     setErr("");
     try {
       const due_at = dueInput ? new Date(dueInput + ":00+04:00").toISOString() : null;
-      const remind_at = pending.proposal?.remind_at || due_at;
       await api("POST", `/messages/${pending.id}/confirm`, {
         title: title.trim(),
         assignee_ids: [...selected],
-        due_at,
-        remind_at,
+        ...(pending.proposal?.kind === "reminder" ? {} : { due_at }),
+        lang: getSavedLang(),
       });
       setPending(null);
-      setReply("Tapşırıq təsdiqləndi və lövhəyə əlavə olundu.");
+      setReply(ui("Tapşırıq təsdiqləndi və lövhəyə əlavə olundu."));
       setMode("done");
       onDone();
     } catch (e: any) {
@@ -104,14 +102,14 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
         initial={reduce ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-2xl border border-line bg-white"
+        className="relative overflow-hidden rounded-2xl border-[1.5px] border-lilac-deep/35 bg-white transition-colors focus-within:border-lilac-deep hover:border-lilac-deep/70"
       >
         <div
           onClick={onOpenChat ? () => onOpenChat() : undefined}
           role={onOpenChat ? "button" : undefined}
           tabIndex={onOpenChat ? 0 : undefined}
           onKeyDown={onOpenChat ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenChat(); } } : undefined}
-          className={`relative flex flex-row items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-3.5 ${onOpenChat ? "cursor-pointer transition hover:bg-canvas/40" : ""}`}
+          className={`relative flex flex-row items-center gap-3 py-2.5 pl-3 pr-2.5 ${onOpenChat ? "cursor-pointer" : ""}`}
         >
           {thinking && (
             <div
@@ -121,20 +119,20 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
           )}
 
           <div className="shrink-0 overflow-hidden rounded-full">
-            <CopilotOrb mode={mode} size={40} />
+            <CopilotOrb mode={mode} size={36} />
           </div>
 
           <div className="min-w-0 flex-1">
             {onOpenChat ? (
               <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink-3">
-                  {placeholder || "Kimə, nə, nə vaxt…"}
+                <span className="min-w-0 flex-1 truncate text-[15.5px] text-ink-2">
+                  {placeholder || ui("Kimə, nə, nə vaxt…")}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink text-white"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lilac-deep text-white"
                 >
-                  <CornerDownLeft size={14} />
+                  <CornerDownLeft size={16} />
                 </span>
               </div>
             ) : (
@@ -142,21 +140,21 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
               <input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder={placeholder || "Kimə, nə, nə vaxt…"}
+                placeholder={placeholder || ui("Kimə, nə, nə vaxt…")}
                 className="min-w-0 flex-1 border-0 bg-transparent text-[14.5px] font-medium text-ink placeholder:text-ink-3"
               />
               <button
                 type="submit"
                 disabled={thinking || !prompt.trim()}
-                aria-label="Göndər"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink text-white transition hover:opacity-90 disabled:opacity-35"
+                aria-label={ui("Göndər")}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lilac-deep text-white transition hover:opacity-90 disabled:opacity-35"
               >
-                <CornerDownLeft size={14} />
+                <CornerDownLeft size={16} />
               </button>
             </form>
             )}
 
-            {thinking && <p className="mt-1 text-[11.5px] font-medium text-ink-3">Hazırlanır…</p>}
+            {thinking && <p className="mt-1 text-[11.5px] font-medium text-ink-3">{ui("Hazırlanır…")}</p>}
             {err && !pending && <p className="mt-1.5 text-[12.5px] font-semibold text-rose-ink">{err}</p>}
             {reply && !pending && <p className="mt-1.5 text-[13px] font-medium text-ink-2">{reply}</p>}
           </div>
@@ -167,13 +165,13 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
       <Modal
         open={Boolean(pending)}
         onOpenChange={(o) => { if (!o) rejectPending(); }}
-        title="Tapşırığı təsdiqləyin"
-        description="Məlumatları yoxlayın, icraçıları seçin və təsdiqləyin."
+        title={ui("Tapşırığı təsdiqləyin")}
+        description={ui("Məlumatları yoxlayın, icraçıları seçin və təsdiqləyin.")}
         maxWidthClass="max-w-[450px]"
       >
         <div className="flex flex-col gap-3.5">
-              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Tapşırıq
+              <label className="block text-[12.5px] font-medium text-ink-3">
+                {ui("Tapşırıq")}
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -182,7 +180,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
               </label>
 
               <div>
-                <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-ink-3">İcraçılar</div>
+                <div className="mb-1.5 text-[12.5px] font-medium text-ink-3">{ui("İcraçılar")}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {members.map((m) => {
                     const on = selected.has(m.id);
@@ -200,7 +198,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
                           on ? "border-lilac-deep bg-lilac-deep text-white" : "border-line-strong bg-white text-ink hover:bg-canvas"
                         }`}
                       >
-                        <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold ${on ? "bg-white/25 text-white" : "bg-peach text-peach-ink"}`}>
+                        <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${on ? "bg-white/25 text-white" : "bg-peach text-peach-ink"}`}>
                           {m.full_name.slice(0, 1).toUpperCase()}
                         </span>
                         {m.full_name}
@@ -210,8 +208,8 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
                 </div>
               </div>
 
-              <label className="block text-[11.5px] font-bold uppercase tracking-wider text-ink-3">
-                Vaxt / Xatırlatma
+              <label className="block text-[12.5px] font-medium text-ink-3">
+                {ui("Vaxt")}
                 <input
                   type="datetime-local"
                   value={dueInput}
@@ -223,14 +221,14 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
               {err && <div className="text-[12.5px] font-semibold text-rose-ink">{err}</div>}
 
               <div className="mt-1 flex items-center justify-between gap-2 border-t border-line pt-3.5">
-                <span className="text-[13px] font-semibold text-ink-2">Əlavə etməyə əminsinizmi?</span>
+                <span className="text-[13px] font-semibold text-ink-2">{ui("Əlavə etməyə əminsinizmi?")}</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={rejectPending}
                     className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
                   >
-                    İmtina
+                    {ui("İmtina")}
                   </button>
                   <button
                     type="button"
@@ -239,7 +237,7 @@ export function Copilot({ onDone, members = [], meId = "", placeholder, onOpenCh
                     className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-45"
                   >
                     <Check size={14} />
-                    {saving ? "Yaradılır…" : "Bəli, təsdiqlə"}
+                    {saving ? ui("Yaradılır…") : ui("Bəli, təsdiqlə")}
                   </button>
                 </div>
               </div>

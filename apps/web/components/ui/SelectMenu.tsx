@@ -1,5 +1,6 @@
 "use client";
 
+import { ui } from "@/lib/ui";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -13,7 +14,7 @@ type Props = {
   className?: string;
 };
 
-export function SelectMenu({ value, onChange, options, placeholder = "Seçin", className = "" }: Props) {
+export function SelectMenu({ value, onChange, options, placeholder = ui("Seçin"), className = "" }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 

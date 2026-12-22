@@ -27,7 +27,7 @@ ok(r.status === 200 && draft.proposal_state === 'pending', 'message -> pending d
 ok(JSON.stringify(draft.proposal.assignee_ids) === JSON.stringify([resad.id]), 'assigned to Rəşad');
 const due = new Date(draft.proposal.due_at), bakuHour = (due.getUTCHours() + 4) % 24;
 ok(bakuHour === 15 && due > new Date(), 'due tomorrow 15:00 Baku');
-ok(draft.proposal.remind_at && new Date(draft.proposal.remind_at) < due, 'reminder before due');
+ok(!draft.proposal.kind && due - new Date(draft.proposal.reminders[0].remind_at) === 30 * 60e3, 'a task with one reminder, 30 minutes before');
 const c1 = await call('POST', `/messages/${draft.id}/confirm`, {}, ali.token);
 ok(c1.status === 200 && c1.body.task.id, 'confirm creates task');
 ok((await call('POST', `/messages/${draft.id}/confirm`, {}, ali.token)).status === 404, 'double confirm rejected');
@@ -92,29 +92,32 @@ ok((await call('POST', `/messages/batch/${r.body[0].id}/regenerate`, {}, rLogin.
 // 6) daily repeat: "Nurlana 3 gün xatırlatma yarat" -> one reminder per day for 3 days
 r = await call('POST', '/messages', { body: 'Nurlana 3 gün xatırlatma yarat' }, ali.token);
 const rp = r.body[1].proposal;
-ok(rp.repeat?.count === 3 && rp.assignee_ids[0] === nurlan.id && rp.remind_at, 'draft: daily reminder × 3 for Nurlan');
+ok(rp.kind === 'reminder' && rp.due_at === undefined && rp.reminders[0].repeat?.count === 3 && rp.assignee_ids[0] === nurlan.id, 'draft: daily reminder × 3 for Nurlan');
 const rc = await call('POST', `/messages/${r.body[1].id}/confirm`, {}, ali.token);
 const nLogin = await login(nurlan.phone, 'x');
-const nRem = (await call('GET', '/reminders', null, nLogin.token)).body.filter(x => x.task_id === rc.body.task.id);
+const mineOf = async res => { const ids = res.body.reminders.map(x => x.series); return (await call('GET', '/reminders', null, nLogin.token)).body.filter(x => ids.includes(x.series) && !x.task_id); };
+ok(!rc.body.task, 'a reminder makes no task');
+const nRem = await mineOf(rc);
 const days = nRem.map(x => new Date(x.remind_at).getTime()).sort();
 ok(nRem.length === 3 && days[1] - days[0] === 864e5 && days[2] - days[1] === 864e5, 'Nurlan gets 3 reminders, one day apart');
 ok(/3 gün hər gün/.test(rc.body.message.body), 'confirmation says 3 days');
 r = await call('POST', '/messages', { body: 'Nurlan 3 gün sonra xatırlat' }, ali.token);
-ok(!r.body[1].proposal.repeat, '"3 gün sonra" stays a one-off reminder');
+ok(!r.body[1].proposal.reminders[0].repeat, '"3 gün sonra" stays a one-off reminder');
 const one = await call('POST', `/messages/${r.body[1].id}/confirm`, { repeat: { every: 'day', count: 99 } }, ali.token);
-ok((await call('GET', '/reminders', null, nLogin.token)).body.filter(x => x.task_id === one.body.task.id).length === 60, 'repeat capped at 60 reminders');
+ok((await mineOf(one)).length === 60, 'repeat capped at 60 reminders');
 
 // 6b) weekly and monthly repeats
 r = await call('POST', '/messages', { body: 'Nurlana hər bazar ertəsi və cümə saat 9-da xatırlat ki kassanı yoxlasın' }, ali.token);
 const wp = r.body[1].proposal;
-ok(wp.repeat?.every === 'week' && JSON.stringify(wp.repeat.weekdays) === '[1,5]' && wp.repeat.count === 8, 'weekly: Mon+Fri, 8 reminders');
+const wq = wp.reminders[0].repeat;
+ok(wq?.every === 'week' && JSON.stringify(wq.weekdays) === '[1,5]' && wq.count === 8, 'weekly: Mon+Fri, 8 reminders');
 const wc = await call('POST', `/messages/${r.body[1].id}/confirm`, {}, ali.token);
-const wr = (await call('GET', '/reminders', null, nLogin.token)).body.filter(x => x.task_id === wc.body.task.id);
+const wr = await mineOf(wc);
 const bakuDow = x => new Date(new Date(x.remind_at).getTime() + 4 * 3600e3);
 ok(wr.length === 8 && wr.every(x => [1, 5].includes(bakuDow(x).getUTCDay()) && bakuDow(x).getUTCHours() === 9), 'weekly reminders land on Mon/Fri 09:00');
 r = await call('POST', '/messages', { body: 'Nurlana hər ayın 1-i kirayəni xatırlat' }, ali.token);
 const mc = await call('POST', `/messages/${r.body[1].id}/confirm`, {}, ali.token);
-const mr = (await call('GET', '/reminders', null, nLogin.token)).body.filter(x => x.task_id === mc.body.task.id);
+const mr = await mineOf(mc);
 ok(mr.length === 3 && mr.every(x => bakuDow(x).getUTCDate() === 1), 'monthly: 3 reminders on the 1st');
 r = await call('POST', '/messages', { body: 'Nurlan anbarı yığışdırsın, xatırlat' }, ali.token);
 const ed = await call('POST', `/messages/${r.body[1].id}/confirm`, { repeat: { every: 'week', count: 3, weekdays: [9, 2] } }, ali.token);

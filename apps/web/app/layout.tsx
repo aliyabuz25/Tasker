@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { Onest } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
 // Fonts are wired into Tailwind in app/globals.css (@theme → --font-sans / --font-display).
-const body = DM_Sans({ subsets: ["latin"], variable: "--font-dm", display: "swap" });
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-brico", display: "swap" });
+// One family for all six languages: it has ə (Azerbaijani) and Cyrillic, which most display faces lack.
+const body = Onest({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-onest", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Tasker",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang="en" className={body.variable} suppressHydrationWarning>
       <head>
         <link
           rel="stylesheet"
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           id="jarwis-theme-init"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('jarwis_theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();`,
+            __html: `(function(){try{var d=localStorage.getItem('jarwis_theme')==='dark'&&localStorage.getItem('leyla_token')&&location.hash.indexOf('#invite=')!==0;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();`,
           }}
         />
         {children}

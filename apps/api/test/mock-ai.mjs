@@ -18,18 +18,33 @@ http.createServer((req, res) => {
     const user = Array.isArray(raw) ? raw.filter(p => p.type === 'text').map(p => p.text).join('\n') : raw;
     if (Array.isArray(raw) && raw.some(p => p.type === 'image_url' && /^data:image\/(jpeg|png|webp);base64,/.test(p.image_url?.url || ''))) {
       if (!sys.includes('A PHOTO comes with this message')) { res.statusCode = 400; return res.end('{"error":"no photo rule"}'); }
-      const ids = [...sys.matchAll(/- ([0-9a-f-]{8,}): ([^\n(\[]+)/g)].filter(m => user.toLowerCase().includes(m[2].trim().split(' ')[0].toLowerCase().slice(0, 4)) && !m[0].includes('[sender]')).map(m => m[1]);
+      const ids = [...sys.matchAll(/- ([0-9a-f-]{8,}|p\d+): ([^\n(\[]+)/g)].filter(m => user.toLowerCase().includes(m[2].trim().split(' ')[0].toLowerCase().slice(0, 4)) && !m[0].includes('[sender]')).map(m => m[1]);
       const t = (title, subtasks = []) => ({ title, subtasks, assignee_ids: ids, due_at: null, remind_at: null, priority: 'normal' });
       return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [t('Süd al'), t('Anbarı say', ['un', 'şəkər']), t('Banka zəng et')] }) } }] } }] }));
     }
+    if (sys.startsWith('You break one job')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: 'Olur.', tasks: [{ title: 'x', subtasks: ['Yer ayırt', 'Listeyi çıkar', 'Malzemeyi topla'] }] }) } }] } }] }));
     globalThis.hits = (globalThis.hits || 0) + 1;
     if (user.includes('#down')) { res.statusCode = 503; return res.end('{"error":"overloaded"}'); }        // always failing provider
     if (user.includes('#flaky') && globalThis.hits % 2) { res.statusCode = 502; return res.end('{}'); }  // fails every other call
-    const ids = [...sys.matchAll(/- ([0-9a-f-]{8,}|u\d): ([^\n(\[]+)/g)].filter(m => user.toLowerCase().includes(m[2].trim().split(' ')[0].toLowerCase().slice(0, 4)) && !m[0].includes('[sender]')).map(m => m[1]);
+    const ids = [...sys.matchAll(/- ([0-9a-f-]{8,}|[up]\d+): ([^\n(\[]+)/g)].filter(m => user.toLowerCase().includes(m[2].trim().split(' ')[0].toLowerCase().slice(0, 4)) && !m[0].includes('[sender]')).map(m => m[1]);
     // clarify flow: "#ask" -> one question; the answer (history holds the question) -> full task
     if (user.includes('#ask')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [], edits: [], reply: 'Nəyi xatırladım?' }) } }] } }] }));
     if (sys.includes('Leyla: Nəyi xatırladım?')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [{ title: 'MOCK combined: ' + user.slice(0, 30), assignee_ids: ids, due_at: null, remind_at: null, priority: 'normal' }] }) } }] } }] }));
     const one = (u, who) => ({ title: 'MOCK: ' + u.slice(0, 40), assignee_ids: who, due_at: null, remind_at: null, priority: 'normal' });
+    // "#answer {json}": exactly this answer; {{Title}} becomes the id of that open task, {{@Name}} of that member, {{!Note}} of that saved reminder
+    if (user.includes('#answer')) {
+      const idOf = n => (n[0] === '@' ? sys.match(new RegExp(`- ([0-9a-f-]{36}|[ptr]\\d+): ${n.slice(1)}`)) : n[0] === '!' ? sys.match(new RegExp(`- ([0-9a-f-]{36}|[ptr]\\d+): ${n.slice(1)} · [A-Z]`)) : sys.match(new RegExp(`- ([0-9a-f-]{36}|[ptr]\\d+): ${n} · [0-9a-fp-]`)))?.[1] || 'missing';
+      return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: user.slice(user.indexOf('#answer') + 7).replace(/\{\{(.+?)\}\}/g, (_, n) => idOf(n)) } }] } }] }));
+    }
+    // the current answer shape: a task with two reminders, a separate reminder, a reminder for an open task
+    if (user.includes('#kinds')) {
+      const at = h => new Date(Date.now() + h * 3600e3).toISOString(), me = (sys.match(/- ([0-9a-f-]{36}|[ptr]\d+): [^\n]*\[sender\]/) || [])[1], open = (sys.match(/- ([0-9a-f-]{36}|[ptr]\d+): Sayım /) || [])[1];
+      return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: 'Hazırdır.', tasks: [
+        { kind: 'task', title: 'Teklif', assignee_ids: ids, due_at: at(48), priority: 'normal', reminders: [{ remind_at: at(47), repeat: null, user_ids: [me] }, { remind_at: at(24), repeat: null }] },
+        { kind: 'reminder', title: 'İlaç iç', assignee_ids: [], due_at: at(5), duration_min: 30, subtasks: ['su al'], priority: 'normal', reminders: [{ remind_at: at(3), repeat: { every: 'day', count: 3 } }] },
+        { kind: 'reminder', title: 'Sayım', assignee_ids: [], due_at: null, priority: 'normal', reminders: [{ remind_at: at(2), repeat: null }], task_id: open },
+        { kind: 'task', title: 'Sade', assignee_ids: [], due_at: at(30), priority: 'normal', reminders: [] }] }) } }] } }] }));
+    }
     const lines = user.split('\n').filter(Boolean);
     // several lines -> new list shape { tasks: [...] }; one line -> old single shape (both must work)
     const firstOf = id => (sys.split('\n').find(x => x.startsWith(`- ${id}: `)) || '').slice(id.length + 4).trim().split(' ')[0].toLowerCase().slice(0, 4) || '#';
