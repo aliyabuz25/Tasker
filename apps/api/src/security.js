@@ -3,6 +3,9 @@ import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
+// The sample values are in a public repository: with one of them anybody could sign a session for any user.
+export const sampleSecrets = env => ['JWT_SECRET', 'AI_KEY_SECRET'].filter(k => /^\s*change-me/i.test(env[k] || ''));
+
 export const otpCode = () => String(crypto.randomInt(100000, 1000000));
 
 export function hashOtp(phone, code) {

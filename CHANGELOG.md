@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-22 (no public sample secrets)
+- The API stops at start when `JWT_SECRET` or `AI_KEY_SECRET` still has the sample `change-me…` value, and says which one. `infra/portainer-stack.yml` has no default for them any more. **Set both in Portainer before the next deploy.**
+
 ## 2026-12-22 (closing the gaps to Structured: tasks and AI)
 - **Repeating tasks (L-040, L-041):** day, weekday, week, month, year, with an interval and an end. Rows are made 60 days ahead (`task_series`). Changes and deletion ask: this one, this and later, all.
 - **Day plan (L-032, L-033, L-035):** day, week and month views; drag to another hour, day, "all day" or the undated list (arrow keys move by 15 minutes); push the rest of the day; copy a day (repeating tasks are left out).

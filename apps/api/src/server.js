@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDb, uuid, nowIso } from './db.js';
 import { createWhatsApp } from './whatsapp.js';
-import { otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
+import { sampleSecrets, otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
 import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
 import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lang.js';
 import { synthesize } from './tts.js';
@@ -18,7 +18,9 @@ import { suggestSteps, parseMessage, localIso, cleanReminders, remindersOf, repe
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
-if (!JWT_SECRET) { console.error('JWT_SECRET is required'); process.exit(1); }
+if (!JWT_SECRET?.trim()) { console.error('JWT_SECRET is required'); process.exit(1); }
+const samples = sampleSecrets(process.env);
+if (samples.length) { console.error(`${samples.join(' and ')} still has the public sample value. Set a long random one (openssl rand -hex 32) and start again.`); process.exit(1); }
 
 const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;

@@ -1,6 +1,7 @@
 # Running on your desktop
 1. `cp .env.example .env` and fill in the values:
-   - `DB_PASSWORD`, `JWT_SECRET`: required, use long random values.
+   - `DB_PASSWORD`, `JWT_SECRET`, `AI_KEY_SECRET`: use long random values (`openssl rand -hex 32`). The API does not start with the sample `change-me…` values.
+   - A new `JWT_SECRET` signs everybody out. After a new `AI_KEY_SECRET`, enter the AI key again in the settings.
    - `ANTHROPIC_API_KEY`, `LEYLA_MODEL`: optional server-wide fallback. The usual way is the app's **AI ayarları** page (per company).
    - `DEV_SHOW_OTP=1` shows the login code in the app (no SMS sender yet). Set `0` before giving workers access.
 2. `docker compose up -d --build`. The API and web app run on `127.0.0.1:3000`, Postgres on `127.0.0.1:5434`.
