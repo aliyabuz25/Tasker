@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEven
 import { Habits } from "@/components/Habits";
 import type { ApiTask } from "@/lib/api";
 import { addDays, addMonths, allDayIso, colorOf, dayDate, dayKey, DOT, durText, energyPoints, FILL, foldSeries, hm, isLate, isoAt, isOpen, mondayOf } from "@/lib/tasks";
-import { ui, uiLang, uiWeekday } from "@/lib/ui";
+import { dateText, ui, uiWeekday } from "@/lib/ui";
 
 type Mode = "day" | "week" | "month";
 type Move = { due_at: string | null; all_day: boolean };
@@ -71,7 +71,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
   const overdue = useMemo(() => foldSeries(tasks).filter((t) => isLate(t) && !t.series_id), [tasks, now]);
   const energy = Math.max(0, Math.round(mine.reduce((n, t) => n + energyPoints(t), 0) * 10) / 10);
 
-  const title = new Intl.DateTimeFormat(uiLang(), { timeZone: "UTC", ...(mode === "month" ? { month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" }) }).format(dayDate(day));
+  const title = dateText({ timeZone: "UTC", ...(mode === "month" ? { month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" }) }, dayDate(day));
   const go = (n: number) => setDay(mode === "month" ? addMonths(day, n) : addDays(day, 7 * n));
   const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day), i));
   const month = (() => {
@@ -98,7 +98,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
   function landing(t: ApiTask, x: number, y: number, dy: number): Pick<Drag, "to" | "label" | "over"> {
     const zone = (document.elementFromPoint(x, y)?.closest("[data-drop]") as HTMLElement | null)?.dataset.drop || "";
     const hasTime = Boolean(t.due_at && !t.all_day);
-    const dayName = (k: string) => new Intl.DateTimeFormat(uiLang(), { weekday: "short", day: "numeric", timeZone: "UTC" }).format(dayDate(k));
+    const dayName = (k: string) => dateText({ weekday: "short", day: "numeric", timeZone: "UTC" }, dayDate(k));
     if (zone === "inbox") return { over: zone, to: { due_at: null, all_day: false }, label: ui("Tarixsiz") };
     if (zone === "allday") return { over: zone, to: { due_at: allDayIso(day), all_day: true }, label: ui("Bütün gün") };
     if (zone.startsWith("day:")) {
@@ -237,7 +237,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
               {week.map((k) => {
                 const on = k === day, items = byDay.get(k) || [];
                 return (
-                  <button key={k} type="button" data-drop={`day:${k}`} aria-pressed={on} aria-label={new Intl.DateTimeFormat(uiLang(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(dayDate(k))} onClick={() => { setDay(k); setMode("day"); }}
+                  <button key={k} type="button" data-drop={`day:${k}`} aria-pressed={on} aria-label={dateText({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }, dayDate(k))} onClick={() => { setDay(k); setMode("day"); }}
                     className={`flex flex-col items-center rounded-2xl py-2 transition ${hot(`day:${k}`) || "hover:bg-canvas"}`}>
                     <span className="text-[12.5px] text-ink-3">{uiWeekday(dayDate(k))}</span>
                     <span className={`mt-1 grid h-9 w-9 place-items-center rounded-full text-[15px] font-medium tabular ${on ? "bg-lilac-deep text-white" : k === today ? "text-lilac-ink ring-1 ring-lilac-deep/50" : "text-ink"}`}>{+k.slice(8)}</span>
@@ -259,7 +259,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
               {month.map((k) => {
                 const items = byDay.get(k) || [], inside = k.slice(0, 7) === day.slice(0, 7);
                 return (
-                  <button key={k} type="button" onClick={() => { setDay(k); setMode("day"); }} aria-label={`${new Intl.DateTimeFormat(uiLang(), { day: "numeric", month: "long", timeZone: "UTC" }).format(dayDate(k))}: ${items.length}`}
+                  <button key={k} type="button" onClick={() => { setDay(k); setMode("day"); }} aria-label={`${dateText({ day: "numeric", month: "long", timeZone: "UTC" }, dayDate(k))}: ${items.length}`}
                     className={`flex min-h-[62px] min-w-0 flex-col items-center gap-1 border-t border-line py-1.5 transition hover:bg-canvas sm:min-h-[92px] sm:items-stretch sm:px-1 ${inside ? "" : "opacity-40"}`}>
                     <span className={`grid h-7 w-7 place-items-center self-center rounded-full text-[13px] font-medium tabular ${k === today ? "bg-lilac-deep text-white" : "text-ink"}`}>{+k.slice(8)}</span>
                     <span className="flex max-w-[34px] flex-wrap justify-center gap-0.5 sm:hidden">{items.slice(0, 6).map((t) => <span key={t.id} className={`h-1.5 w-1.5 rounded-full ${DOT[colorOf(t)]}`} />)}</span>

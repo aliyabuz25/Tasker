@@ -1,5 +1,5 @@
 import { type ApiTask } from "@/lib/api";
-import { ui, uiLang } from "@/lib/ui";
+import { dateText, ui } from "@/lib/ui";
 
 const TZ = 4 * 3600e3, DAY = 864e5;   // Baku, no summer time
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -42,13 +42,13 @@ export function durText(min?: number | null) {
 /** "23 Ara, 14:00", or "23 Ara" for an all-day task */
 export function dueText(t: Pick<ApiTask, "due_at" | "all_day">) {
   if (!t.due_at) return ui("Tarixsiz");
-  const day = new Intl.DateTimeFormat(uiLang(), { day: "numeric", month: "short", timeZone: "UTC" }).format(dayDate(dayKey(t.due_at)));
+  const day = dateText({ day: "numeric", month: "short", timeZone: "UTC" }, dayDate(dayKey(t.due_at)));
   return t.all_day ? `${day}, ${ui("bütün gün")}` : `${day}, ${hm(t.due_at)}`;
 }
 export const isOpen = (t: Pick<ApiTask, "status">) => t.status !== "done" && t.status !== "cancelled";
 export const isLate = (t: Pick<ApiTask, "status" | "due_at">) => isOpen(t) && Boolean(t.due_at) && +new Date(t.due_at as string) < Date.now();
 
-export const weekdayShort = (d: number) => new Intl.DateTimeFormat(uiLang(), { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1 + d)));
+export const weekdayShort = (d: number) => dateText({ weekday: "short", timeZone: "UTC" }, new Date(Date.UTC(2023, 0, 1 + d)));
 export function ruleText(r?: Rule | null) {
   if (!r) return "";
   const n = r.interval || 1, days = r.weekdays || [];
@@ -59,7 +59,7 @@ export function ruleText(r?: Rule | null) {
     : r.every === "month" ? (n > 1 ? ui(`Hər ${n} aydan bir`) : ui("Hər ay"))
     : n > 1 ? ui(`Hər ${n} ildən bir`) : ui("Hər il");
   const names = days.length && head !== ui("Hər iş günü") ? ` (${days.map(weekdayShort).join(", ")})` : "";
-  const end = r.until ? `, ${ui("son gün")}: ${new Intl.DateTimeFormat(uiLang(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(dayDate(r.until))}` : r.count ? `, ${ui(`${r.count} dəfə`)}` : "";
+  const end = r.until ? `, ${ui("son gün")}: ${dateText({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }, dayDate(r.until))}` : r.count ? `, ${ui(`${r.count} dəfə`)}` : "";
   return head + names + end;
 }
 

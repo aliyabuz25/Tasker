@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-22 (Azerbaijani dates)
+- Dates in Azerbaijani read "Cümə axşamı, 31 dekabr" instead of "Thu, M12 31": Chrome has no Azerbaijani month and day names, so the app brings its own (`dateText` in `lib/ui.ts`).
+
 ## 2026-12-22 (first setup with WhatsApp, and a way back in)
 - With no owner yet, the site asks for the company, name and phone, then shows the **WhatsApp QR**. It comes back for an owner until a phone is linked or "later" is chosen.
 - `docker exec leyla-api node src/owner-link.js [+phone "Name"]`: a one-hour, one-time sign-in link for an owner who is locked out because WhatsApp is not linked; it can also add an owner.

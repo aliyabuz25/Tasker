@@ -7,7 +7,7 @@ import { type ApiMember } from "@/lib/api";
 import { tChat } from "@/lib/chat";
 import { ScopePicker } from "@/components/TaskFields";
 import { COLOR_NAME, DOT, ENERGY, ruleText, type Color, type Scope } from "@/lib/tasks";
-import { ui, uiLang } from "@/lib/ui";
+import { dateText, ui } from "@/lib/ui";
 import { whenText } from "@/lib/when";
 
 type Props = { card: any; members: ApiMember[]; lang: string; busy: boolean; onApply: (body: { ids: string[]; scope?: Scope }) => void; onDiscard: () => void; onShow: (taskId: string) => void };
@@ -27,7 +27,7 @@ export function ChangeCard({ card, members, lang, busy, onApply, onDiscard, onSh
   const [off, setOff] = useState<Set<string>>(new Set());   // the ones the person leaves out
   const [scope, setScope] = useState<Scope>(p.scope || "one");
   const chosen = items.filter((x) => !off.has(x.id));
-  const when = (iso: string, x: Item) => (x.all_day ? new Intl.DateTimeFormat(uiLang(), { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Baku" }).format(new Date(iso)) : whenText(iso, lang));
+  const when = (iso: string, x: Item) => (x.all_day ? dateText({ weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Baku" }, new Date(iso)) : whenText(iso, lang));
   const rows: [string, ReactNode][] = [];
   if (set.title) rows.push([ui("Yeni ad"), set.title]);
   if (set.assignee_ids) rows.push([ui("Kimə"), set.assignee_ids.map((id: string) => members.find((m) => m.id === id)?.full_name).filter(Boolean).join(", ")]);

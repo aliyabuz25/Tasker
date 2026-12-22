@@ -1,6 +1,6 @@
 import { tChat } from "@/lib/chat";
 import { type Reminder, type Repeat } from "@/lib/reminders";
-import { ui, uiLang } from "@/lib/ui";
+import { dateText, ui, uiLang } from "@/lib/ui";
 
 const TZ = "Asia/Baku";
 export const clock = (d: Date) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(d);
@@ -8,9 +8,9 @@ const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).f
 
 export function dayText(d: Date, lang: string) {
   const C = tChat(lang);
-  const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: TZ }).format(d);
+  const date = dateText({ day: "numeric", month: "long", timeZone: TZ }, d, lang);
   const near = dayKey(d) === dayKey(new Date()) ? C.today : dayKey(d) === dayKey(new Date(Date.now() + 864e5)) ? C.tomorrow : "";
-  return `${near || new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: TZ }).format(d)}, ${date}`;
+  return `${near || dateText({ weekday: "long", timeZone: TZ }, d, lang)}, ${date}`;
 }
 
 /** "Yarın, 23 Aralık, 09:00" */
@@ -28,7 +28,7 @@ export function leadText(iso: string, dueIso?: string | null) {
 }
 
 /** "23 Ara" */
-export const shortDay = (d: Date, lang: string = uiLang()) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: TZ }).format(d);
+export const shortDay = (d: Date, lang: string = uiLang()) => dateText({ day: "numeric", month: "short", timeZone: TZ }, d, lang);
 export const sameDay = (a: Date, b: Date) => dayKey(a) === dayKey(b);
 
 /** "Hər saat", "Hər 2 saatdan bir", "Hər gün" */
@@ -58,6 +58,6 @@ export function rangeText(times: Date[], lang: string = uiLang()) {
 /** "Hər həftə (Pzt, Cum)" */
 export function repeatText(r: Reminder["repeat"], lang: string = uiLang()) {
   if (!r) return "";
-  const days = (r.weekdays || []).map((d) => new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1 + d)))).join(", ");
+  const days = (r.weekdays || []).map((d) => dateText({ weekday: "short", timeZone: "UTC" }, new Date(Date.UTC(2023, 0, 1 + d)), lang)).join(", ");
   return `${everyText(r.every, r.step)}${days ? ` (${days})` : ""}`;
 }

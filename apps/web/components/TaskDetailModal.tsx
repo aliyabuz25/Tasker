@@ -646,7 +646,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
                     <div className="flex items-center justify-between gap-2 text-[12.5px] text-ink-3">
                       <span className="font-semibold text-ink-2">{ev.actor || ui("Üzv")}</span>
                       <span className="tabular">
-                        {new Date(ev.created_at).toLocaleString(uiLang(), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Baku" })}
+                        {new Date(ev.created_at).toLocaleString(uiLang() === "az" ? "tr" : uiLang(), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Baku" })}
                       </span>
                     </div>
                     <div className="mt-0.5 whitespace-pre-wrap break-words text-ink">{parseCommentText(ev.data)}</div>
@@ -696,7 +696,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
                       {ev.actor ? ` · ${ev.actor}` : ""}
                     </span>
                     <span className="shrink-0 text-[12.5px] text-ink-3 tabular">
-                      {new Date(ev.created_at).toLocaleString(uiLang(), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Baku" })}
+                      {new Date(ev.created_at).toLocaleString(uiLang() === "az" ? "tr" : uiLang(), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Baku" })}
                     </span>
                   </div>
                 ))}

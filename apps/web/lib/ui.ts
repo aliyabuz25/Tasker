@@ -18,7 +18,24 @@ export function ui(text: string): string {
   return DICT[key]?.[i].replace(/\{(\d)\}/g, (_, n) => nums[Number(n)] ?? "") ?? text;
 }
 
-const part = (options: Intl.DateTimeFormatOptions, date: Date) => new Intl.DateTimeFormat(current, { timeZone: "UTC", ...options }).format(date);
+// Browsers say they know Azerbaijani, but Chrome has no month or day names for it and writes "Thu, M12 31". So those are ours.
+const AZ_MONTH = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+const AZ_MONTH_SHORT = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
+const AZ_DAY = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
+const AZ_DAY_SHORT = ["B.", "B.e.", "Ç.a.", "Ç.", "C.a.", "C.", "Ş."];
+
+/** Every date with a month or weekday name goes through here: "Cümə axşamı, 31 dekabr", "31 dek", "Dekabr 2026". */
+export function dateText(options: Intl.DateTimeFormatOptions, date: Date, lang: string = current): string {
+  if (lang !== "az") return new Intl.DateTimeFormat(lang, options).format(date);
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: options.timeZone }).format(date).split("-").map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const weekday = options.weekday && (options.weekday === "long" ? AZ_DAY : AZ_DAY_SHORT)[wd];
+  const month = options.month && (options.month === "long" ? AZ_MONTH : AZ_MONTH_SHORT)[m - 1];
+  const text = [weekday, [options.day && d, month, options.year && y].filter(Boolean).join(" ")].filter(Boolean).join(options.month ? ", " : " ");
+  return options.weekday === "long" || options.month === "long" ? text[0].toUpperCase() + text.slice(1) : text;
+}
+
+const part = (options: Intl.DateTimeFormatOptions, date: Date) => dateText({ timeZone: "UTC", ...options }, date);
 /** Short month and weekday names in the app language; the date is already shifted to Baku time. */
 export const uiMonth = (d: Date) => part({ month: "short" }, d);
 export const uiWeekday = (d: Date) => part({ weekday: "short" }, d);
