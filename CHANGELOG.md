@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 (company-size requests)
+- **Planning:** code now also finds "3 days before" that no task got, the second hour of "at 9 and 18", an hourly series that stops before the task, and a series that stands in the reply only. The AI then plans again.
+- **Repeating tasks:** a reminder that is too late for the first occurrence ("3 days before" of a monthly job due tomorrow) is kept for all later ones; the card says so. Reminders of a repeating task may come up to 31 days before it. "Every 25th" begins this month when the 25th is still to come.
+- **Translation:** a text that is already in the reader's language is no longer reworded.
+- "araşdır" no longer gets the telephone sign, "göndər" gets a letter instead of a truck.
+
 ## 2026-12-23 (who is reminded, less on the screen)
 - **"Remind her"** reaches her alone. A task given to somebody else used to remind its author as well, and the card did not say so. With several people in one message each pronoun goes to the person named before it; the card shows "Kimə" whenever somebody else is involved.
 - An hour that was asked for and is missing from the plan is found by code and planned again; a daily series may end on the day the user names; hourly pings stop before the event itself.

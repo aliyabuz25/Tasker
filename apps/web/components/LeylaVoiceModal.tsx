@@ -1437,6 +1437,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                           {rems.length > 0 && (
                             <ReminderList
                               list={rems}
+                              repeats={Boolean(draft.proposal?.repeat && draft.proposal.kind !== "reminder")}
                               dueIso={remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null}
                               lang={appLang}
                               nameOf={(id) => members.find((m) => m.id === id)?.full_name || ""}

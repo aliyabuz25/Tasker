@@ -14,7 +14,7 @@ import { cleanPhone, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
-import { suggestSteps, translateTexts, parseMessage, onlyThem, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
+import { suggestSteps, translateTexts, surelyAz, parseMessage, onlyThem, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
@@ -1103,8 +1103,8 @@ function conflictsOf(d, tasks, members) {
 }
 
 // keyword icon when the AI gave none (rules, old drafts)
-const ICONS = [[/hesabat|report|rapor|отч/i, '📊'], [/zəng|zeng|call|ara|звон/i, '📞'], [/anbar|ambar|depo|sayım|stok|склад/i, '📦'], [/iclas|toplant|meeting|görüş|встреч|совещ/i, '👥'],
-  [/kassa|pul|ödəniş|odenis|bank|kiray|maaş|cash|оплат/i, '💰'], [/təmiz|temiz|yığış|clean|убор/i, '🧹'], [/imtahan|sertifikat|təlim|exam|training|экзам/i, '🎓'], [/çatdır|catdir|göndər|gonder|deliver|достав/i, '🚚'], [/vitrin|mağaza|magaza|store|витрин/i, '🛍️']];
+const ICONS = [[/hesabat|report|rapor|отч/i, '📊'], [/zəng|zeng|call|(?<!\p{L})ara(?!\p{L})|звон/iu, '📞'], [/anbar|ambar|depo|sayım|stok|склад/i, '📦'], [/iclas|toplant|meeting|görüş|встреч|совещ/i, '👥'],
+  [/kassa|pul|ödəniş|odenis|bank|kiray|maaş|cash|оплат/i, '💰'], [/təmiz|temiz|yığış|clean|убор/i, '🧹'], [/imtahan|sertifikat|təlim|exam|training|экзам/i, '🎓'], [/çatdır|catdir|deliver|достав/i, '🚚'], [/göndər|gonder|gönder|отправ/i, '✉️'], [/vitrin|mağaza|magaza|store|витрин/i, '🛍️']];
 const taskIcon = t => (ICONS.find(([re]) => re.test(t || '')) || [, '✅'])[1];
 // turn one pending draft message into a task (+ assignees, reminders)
 async function confirmDraft(c, m, edits, uid, req) {
@@ -1326,6 +1326,7 @@ app.post('/translate', async req => {
   if (!Array.isArray(list) || !list.length || list.length > 40 || list.some(t => typeof t !== 'string' || !t.trim() || t.length > 2000)) throw fail(400, 'texts required');
   const co = await tx(req.uid, c => myCompany(c, req.uid)), hash = list.map(t => createHash('sha256').update(t).digest('hex'));
   const known = new Map((await pool.query('select hash, text from translations where company_id=$1 and lang=$2 and hash in (select value from json_each($3))', [co, lang, JSON.stringify(hash)])).rows.map(r => [r.hash, r.text]));
+  if (lang === 'az') list.forEach((t, i) => surelyAz(t) && known.set(hash[i], t));   // nothing to translate, also when an older answer reworded it
   const todo = [...new Set(hash)].filter(h => !known.has(h));
   if (todo.length) {
     const cfg = (await aiConfig(co)) || envConfig();

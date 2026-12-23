@@ -16,6 +16,8 @@ function known(lang: string) {
   if (!cache[lang]) { try { cache[lang] = JSON.parse(localStorage.getItem(store(lang)) || "{}"); } catch { cache[lang] = {}; } }
   return cache[lang];
 }
+/** Azerbaijani for sure: the letter ə in a word that is no name */
+const same = (t: string, lang: string) => lang === "az" && /(?<!\p{L})\p{Ll}*ə/u.test(t);
 export const translateOn = () => typeof window !== "undefined" && localStorage.getItem(OFF) !== "1";
 export function setTranslate(on: boolean) {
   if (on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, "1");
@@ -55,9 +57,9 @@ export function useTranslated(texts: (string | null | undefined)[], lang: string
   useEffect(() => {
     if (!on) return;
     const have = known(lang);
-    const need = [...new Set((JSON.parse(key) as (string | null)[]).filter((t): t is string => Boolean(t && t.length <= 2000 && /\p{L}{2}/u.test(t) && !have[t] && !asked.has(lang + t))))];
+    const need = [...new Set((JSON.parse(key) as (string | null)[]).filter((t): t is string => Boolean(t && t.length <= 2000 && /\p{L}{2}/u.test(t) && !same(t, lang) && !have[t] && !asked.has(lang + t))))];
     need.forEach((t) => asked.add(lang + t));
     for (let i = 0; i < need.length; i += 25) { const part = need.slice(i, i + 25); queue = queue.then(() => ask(part, lang)); }
   }, [key, lang, on]);
-  return useCallback((t: string) => (on && known(lang)[t]) || t, [on, lang, v]);
+  return useCallback((t: string) => (on && !same(t, lang) && known(lang)[t]) || t, [on, lang, v]);
 }

@@ -263,6 +263,7 @@ const DICT: Record<string, string[]> = {
   "Hər həftə": ["Her hafta", "Every week", "Каждую неделю", "Wöchentlich", "Chaque semaine"],
   "sonuncu": ["sonuncusu", "last", "последнее", "letzte", "dernier"],
   "Yalnız": ["Yalnızca", "Only", "Только", "Nur", "Seulement"],
+  "Növbəti təkrardan başlayaraq": ["Sonraki tekrardan itibaren", "From the next occurrence on", "Начиная со следующего повтора", "Ab der nächsten Wiederholung", "À partir de la prochaine occurrence"],
   "Vaxtı keçib": ["Zamanı geçti", "This time has passed", "Время прошло", "Zeit ist vorbei", "L’heure est passée"],
   "Xatırlatmanı sil": ["Hatırlatmayı sil", "Delete reminder", "Удалить напоминание", "Erinnerung löschen", "Supprimer le rappel"],
   "Vaxt seçin.": ["Zaman seçin.", "Pick a time.", "Выберите время.", "Zeit wählen.", "Choisissez une heure."],

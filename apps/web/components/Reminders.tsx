@@ -54,8 +54,9 @@ function rowsOf(list: Reminder[]): Row[] {
 }
 
 /** The reminders of a card: from when until when, how often, and to whom. A regular series opens to every single time; single times of one day are always shown.
+ * repeats: the task repeats, so a time that is past for this occurrence still counts for the next ones.
  * everyone: who gets a reminder without people of its own; left out when that goes without saying. */
-export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], onRemove }: { list: Reminder[]; dueIso?: string | null; lang: string; nameOf?: (id: string) => string; everyone?: string[]; onRemove?: (i: number) => void }) {
+export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], repeats = false, onRemove }: { list: Reminder[]; repeats?: boolean; dueIso?: string | null; lang: string; nameOf?: (id: string) => string; everyone?: string[]; onRemove?: (i: number) => void }) {
   const rows = rowsOf(list), total = rows.reduce((n, x) => n + x.times.length, 0);
   const [open, setOpen] = useState<string[]>([]);
   const whoOf = (r: Reminder) => (r.user_ids?.length ? r.user_ids : everyone).map((id) => nameOf?.(id)).filter(Boolean).join(", ");
@@ -65,7 +66,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], onRemo
     <ul className="flex flex-col gap-2.5">
       {rows.map(({ r, at, times }) => {
         const many = times.length > 1, last = times[times.length - 1];
-        const past = onRemove && +last < Date.now() - 60e3;
+        const over = onRemove && +last < Date.now() - 60e3, past = over && !repeats;
         const lead = many ? "" : leadText(r.remind_at, dueIso);
         const who = same === null ? whoOf(r) : "";
         const key = r.remind_at + at[0], regular = Boolean(r.repeat), shown = !regular || open.includes(key);
@@ -85,6 +86,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], onRemo
               ) : <div className="text-[12.5px] text-ink-3 tabular">{often}</div>)}
               {many && shown && <TimeChips times={times} lang={lang} onRemove={onRemove && at.length > 1 ? (i) => onRemove(at[i]) : undefined} />}
               {who && <div className="text-[12.5px] text-ink-3">{ui("Kimə")}: {who}</div>}
+              {over && repeats && <div className="text-[12.5px] text-ink-3">{ui("Növbəti təkrardan başlayaraq")}</div>}
               {past && <div className="text-[12px] font-semibold text-rose-ink">{ui("Vaxtı keçib")}</div>}
             </div>
             {onRemove && at.length === 1 && (

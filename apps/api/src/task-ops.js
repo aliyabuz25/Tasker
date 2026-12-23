@@ -9,9 +9,9 @@ const MAX_ROWS = 400;
 export const SCOPES = ['one', 'future', 'all'];
 const minutes = (from, to) => Math.round((+new Date(to) - +new Date(from)) / 60e3);
 
-/** alarms from a form: [{ offset_min, label? }], minutes from the start; up to a week before and a day after */
+/** alarms from a form: [{ offset_min, label? }], minutes from the start; up to 31 days before and a day after */
 export const cleanAlarms = list => (Array.isArray(list) ? list : []).slice(0, 10).map(a => ({ offset_min: Math.round(Number(a?.offset_min)), ...(a?.label && { label: String(a.label).slice(0, 60) }), ...(Array.isArray(a?.users) && a.users.length && { users: a.users }) }))
-  .filter(a => Number.isFinite(a.offset_min) && a.offset_min >= -10080 && a.offset_min <= 1440);
+  .filter(a => Number.isFinite(a.offset_min) && a.offset_min >= -44640 && a.offset_min <= 1440);
 /** reminders with a date → minutes from the task, so every occurrence gets its own; one that repeats is spread out first */
 export const alarmsFrom = (list, due) => cleanAlarms(list.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(at => ({ offset_min: minutes(due, at), users: r.user_ids }))));
 

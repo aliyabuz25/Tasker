@@ -160,7 +160,7 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
             )}
           </div>
           {reminders.length ? (
-            <ReminderList list={reminders} dueIso={p.all_day ? null : iso} lang={lang} nameOf={name} everyone={everyone} onRemove={state === "pending" ? (i) => onReminders(reminders.filter((_, k) => k !== i)) : undefined} />
+            <ReminderList list={reminders} repeats={Boolean(p.repeat)} dueIso={p.all_day ? null : iso} lang={lang} nameOf={name} everyone={everyone} onRemove={state === "pending" ? (i) => onReminders(reminders.filter((_, k) => k !== i)) : undefined} />
           ) : (
             <p className="text-[12.5px] text-ink-3">{ui("Bu tapşırıq üçün xatırlatma yoxdur.")}</p>
           )}
