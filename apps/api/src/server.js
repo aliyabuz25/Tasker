@@ -421,9 +421,11 @@ app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c =>
 }));
 // A personal one-time sign-in link, so a new person needs no code. Whoever holds it becomes that person, so: an owner may make
 // one for anybody in the company, a manager only for employees, and never for someone who also belongs to another owner's company.
+// Owners and managers may also make one for themselves (to open their own account on another device); that one lives an hour.
 const mayInvite = async (c, by, company, target) => {
-  if (by === target) return false;
-  const me = await memberOf(c, by, company), them = await memberOf(c, target, company);
+  const me = await memberOf(c, by, company);
+  if (by === target) return Boolean(me) && me.role !== 'employee';
+  const them = await memberOf(c, target, company);
   if (!me || !them || !(me.role === 'owner' || (me.role === 'manager' && them.role === 'employee'))) return false;
   return !(await c.query(`select 1 from members m where m.user_id=$1 and m.company_id<>$2
     and not exists (select 1 from members o where o.company_id=m.company_id and o.user_id=$3 and o.role='owner')`, [target, company, by])).rowCount;
@@ -432,7 +434,7 @@ const linkHash = t => createHash('sha256').update(String(t || '')).digest('hex')
 app.post('/companies/:id/members/:userId/invite', async req => tx(req.uid, async c => {
   const { id, userId } = req.params;
   if (!(await mayInvite(c, req.uid, id, userId))) throw fail(403, 'Bu adam üçün giriş linki yarada bilməzsiniz');
-  const token = randomBytes(32).toString('base64url'), expires_at = nowIso(7 * 864e5);
+  const token = randomBytes(32).toString('base64url'), expires_at = nowIso(userId === req.uid ? 3600e3 : 7 * 864e5);
   await c.query(`insert into login_links(user_id,company_id,created_by,hash,expires_at) values ($1,$2,$3,$4,$5)
     on conflict (user_id) do update set company_id=excluded.company_id, created_by=excluded.created_by, hash=excluded.hash, expires_at=excluded.expires_at`, [userId, id, req.uid, linkHash(token), expires_at]);
   return { token, expires_at };
@@ -440,9 +442,8 @@ app.post('/companies/:id/members/:userId/invite', async req => tx(req.uid, async
 // { token } shows whose link it is; { token, enter: true } signs in and uses the link up
 app.post('/auth/invite', async req => tx(null, async c => {
   const l = (await c.query('select * from login_links where hash=$1', [linkHash(req.body?.token)])).rows[0];
-  // a link by the person for themselves comes only from src/owner-link.js on the server (mayInvite refuses it here)
   // checked again now: the person may have been removed or promoted since the link was made
-  if (!l || new Date(l.expires_at) < new Date() || !(l.created_by === l.user_id ? (await memberOf(c, l.user_id, l.company_id))?.role === 'owner' : await mayInvite(c, l.created_by, l.company_id, l.user_id))) throw fail(403, 'Bu link artıq işləmir. Admindən yeni link istəyin.');
+  if (!l || new Date(l.expires_at) < new Date() || !(await mayInvite(c, l.created_by, l.company_id, l.user_id))) throw fail(403, 'Bu link artıq işləmir. Admindən yeni link istəyin.');
   const user = (await c.query('select * from profiles where id=$1', [l.user_id])).rows[0];
   if (req.body?.enter !== true) return { full_name: user.full_name, company: (await c.query('select name from companies where id=$1', [l.company_id])).rows[0]?.name };
   await c.query('delete from login_links where user_id=$1', [l.user_id]);

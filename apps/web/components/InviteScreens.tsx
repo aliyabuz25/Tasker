@@ -72,8 +72,8 @@ export function InviteWelcome({ token, currentName }: { token: string; currentNa
   );
 }
 
-/** What the admin sees after adding someone: the link to pass on. */
-export function InviteDialog({ member, companyId, onClose }: { member: ApiMember | null; companyId: string; onClose: () => void }) {
+/** The link to pass on, or (own) the link into one's own account for another device. */
+export function InviteDialog({ member, own, companyId, onClose }: { member: ApiMember | null; own?: boolean; companyId: string; onClose: () => void }) {
   const [link, setLink] = useState("");
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
@@ -96,7 +96,9 @@ export function InviteDialog({ member, companyId, onClose }: { member: ApiMember
   const local = typeof location !== "undefined" && /^(localhost|127\.)/.test(location.hostname);
   return (
     <Modal open={Boolean(member)} onOpenChange={(o) => !o && onClose()} title={member ? `${member.full_name}: ${ui("giriş linki")}` : ""} maxWidthClass="max-w-[440px]">
-      <p className="text-[13.5px] leading-relaxed text-ink-2">{ui("Bu linki yalnız həmin adama göndərin: linki açan kod yazmadan onun hesabına daxil olur. Link bir dəfə işləyir və 7 gün etibarlıdır.")}</p>
+      <p className="text-[13.5px] leading-relaxed text-ink-2">{ui(own
+        ? "Bu link sizin öz hesabınızı kod yazmadan açır. Onu başqa cihazınızda açın və heç kimə verməyin. Link bir dəfə işləyir və 1 saat etibarlıdır."
+        : "Bu linki yalnız həmin adama göndərin: linki açan kod yazmadan onun hesabına daxil olur. Link bir dəfə işləyir və 7 gün etibarlıdır.")}</p>
       {err && <p role="alert" className="mt-3 text-[13.5px] font-semibold text-rose-ink">{err}</p>}
       {!err && (
         <>

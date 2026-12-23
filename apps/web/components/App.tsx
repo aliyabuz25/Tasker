@@ -1026,7 +1026,7 @@ export default function App() {
                           <span>{ui(`${mOpen.length} açıq`)}{mLate ? <span className="text-rose-ink">, {ui(`${mLate} gecikir`)}</span> : null}</span>
                         </div>
                         <div className="-mb-1 -ml-2 mt-auto flex items-center justify-between">
-                          {m.id !== me.id && (co.role === "owner" || (co.role === "manager" && m.role === "employee")) && (
+                          {(co.role === "owner" || (co.role === "manager" && (m.role === "employee" || m.id === me.id))) && (
                             <button type="button" onClick={() => setInviting(m)} className="inline-flex h-9 items-center rounded-lg px-2 text-[13px] font-medium text-lilac-ink hover:bg-lilac/50">
                               {ui("Giriş linki")}
                             </button>
@@ -1214,7 +1214,7 @@ export default function App() {
           </button>
         </div>
       )}
-      <InviteDialog member={inviting} companyId={co.id} onClose={() => setInviting(null)} />
+      <InviteDialog member={inviting} own={inviting?.id === me.id} companyId={co.id} onClose={() => setInviting(null)} />
       <Modal open={Boolean(removing)} onOpenChange={(o) => !o && setRemoving(null)} title={removing ? `${removing.full_name}: ${ui("komandadan çıxarılsın?")}` : ""}>
         <p className="text-[13.5px] leading-relaxed text-ink-2">{ui("Bu adam tətbiqdə şirkətin işlərini daha görməyəcək və xatırlatma almayacaq. Ona verilmiş tapşırıqlar silinmir.")}</p>
         <div className="mt-4 flex justify-end gap-2">

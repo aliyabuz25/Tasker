@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-23 (sign-in link for admins)
+- Owners and managers can make a sign-in link for their own account on the Team page, to open it on another device without a code. It works once and for one hour. Links for other people are as before (7 days; a manager only for employees).
+
 ## 2026-12-23 (calmer cards)
 - **Board:** a card no longer shows its number (it is in the tooltip) nor the general green tick, which looked like "done". A card without a label, priority or sign has no empty top row.
 - **Plan card:** the length is not repeated beside the time range; "add a reminder" is a plus once the task has reminders.

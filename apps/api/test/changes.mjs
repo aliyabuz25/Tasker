@@ -14,7 +14,8 @@ const ayse = await add('Ayşe Kaya', '+905320000012'), can = await add('Can Demi
 const tA = await login('+905320000012'), tC = await login('+905320000013');
 ok((await call('PUT', `/companies/${co.id}/ai`, { provider: 'openai', base_url: process.env.MOCK_URL, api_key: 'test-key-123', model: 'mock-small' }, a)).status === 200, 'the mock AI is connected');
 const pr = (await call('POST', '/projects', { company_id: co.id, name: 'P' }, a)).body;
-const at = h => new Date(Math.ceil(Date.now() / 3600e3) * 3600e3 + h * 3600e3).toISOString();
+const hour = Math.ceil(Date.now() / 3600e3) * 3600e3;   // once: the test may run across a full hour
+const at = h => new Date(hour + h * 3600e3).toISOString();
 const make = (title, x = {}) => call('POST', '/tasks', { project_id: pr.id, title, due_at: at(48), assignees: [ayse.id], ...x }, a).then(r => r.body);
 const teklif = await make('Teklif', { alarms: [{ offset_min: -30 }] }), sayim = await make('Depo sayımı'), afis = await make('Afiş');
 let chat = 'new';

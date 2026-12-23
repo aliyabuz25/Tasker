@@ -25,6 +25,20 @@ const tm = await login('+905320000004');
 ok((await inv(emp2, tm)).status === 200, 'a manager can invite an employee');
 const me = (await call('GET', '/me', null, a)).body.user;
 ok((await inv(me, tm)).status === 403 && (await inv(own2, tm)).status === 403, 'a manager cannot make a link into an owner account');
+for (const [t, u, who] of [[a, me, 'an owner'], [tm, mgr, 'a manager']]) {
+  const r = await inv(u, t), left = new Date(r.body.expires_at) - Date.now();
+  ok(r.status === 200 && left > 0 && left <= 3600e3, who + ' can make a link for themselves, for at most an hour');
+  const own = await use(r.body.token);
+  ok(own.status === 200 && (await call('GET', '/me', null, own.body.token)).body.user.id === u.id, who + "'s own link opens their own account");
+  ok((await use(r.body.token)).status === 403, who + "'s own link works once");
+}
+await add(6);
+const e6 = await login('+905320000006'), e6me = (await call('GET', '/me', null, e6)).body.user;
+ok((await inv(e6me, e6)).status === 403, 'an employee cannot make a link for themselves');
+const mine = (await inv(mgr, tm)).body.token;
+await add(4, 'employee');
+ok((await use(mine)).status === 403, "a manager's own link dies when they become an employee");
+await add(4, 'manager');
 ok((await inv(emp2, null)).status === 401, 'no link without signing in');
 const pend = (await inv(emp2, tm)).body.token;
 await add(3, 'owner');
