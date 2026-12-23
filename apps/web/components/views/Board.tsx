@@ -137,6 +137,9 @@ function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { t
   const [doneN, total] = task.checklist;
   const complete = total > 0 && doneN === total;
   const late = task.dueTone === "late";
+  // the general tick says nothing about the task and looks like "done"
+  const sign = task.icon && task.icon !== "✅" ? task.icon : null;
+  const topRow = Boolean(task.labels?.length || task.priority || sign);
 
   // a slight 3D tilt that follows the mouse
   const rx = useSpring(useMotionValue(0), { stiffness: 260, damping: 18 });
@@ -162,6 +165,7 @@ function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { t
       <motion.div style={{ rotateX: rx, rotateY: ry, transformPerspective: 700 }} onPointerMove={tilt} onPointerLeave={flat} onPointerDown={flat}>
         <article
           draggable
+          title={task.key}
           onDragStart={(e) => {
             e.dataTransfer.setData("text/plain", task.id);
             e.dataTransfer.effectAllowed = "move";
@@ -182,20 +186,18 @@ function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { t
             </>
           ) : (
             <>
-              <div className="flex min-h-[21px] items-center gap-1.5">
+              {topRow && <div className="mb-2.5 flex min-h-[21px] items-center gap-1.5">
                 {(task.labels || []).map((l) => (
                   <span key={l.text} className={`inline-flex h-[21px] min-w-0 items-center truncate rounded-full px-2 text-[11px] font-semibold ${TONE[l.tone].chip}`}>{l.text}</span>
                 ))}
-                {!task.labels?.length && <span className="text-[11px] font-semibold text-ink-3 tabular">{task.key}</span>}
                 <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-ink-3 md:group-hover:opacity-0">
-                  {task.labels?.length ? <span className="tabular">{task.key}</span> : null}
                   {task.priority === "urgent" && <span className="grid h-5 w-5 place-items-center rounded-full bg-rose text-rose-ink" role="img" aria-label={ui("Təcili")} title={ui("Təcili")}><Flame size={12} strokeWidth={2.6} /></span>}
                   {task.priority === "high" && <span className="grid h-5 w-5 place-items-center rounded-full bg-peach text-peach-ink" role="img" aria-label={ui("Vacib")} title={ui("Vacib")}><ArrowUp size={12} strokeWidth={2.8} /></span>}
                 </span>
-              </div>
+              </div>}
 
               {/* the title is the button, so the card also opens from the keyboard */}
-              <button type="button" className="mt-2.5 block w-full text-left text-[14px] font-semibold leading-[1.3] text-ink [overflow-wrap:anywhere]">
+              <button type="button" className={`block w-full text-left text-[14px] font-semibold leading-[1.3] text-ink [overflow-wrap:anywhere] ${topRow ? "" : "md:pr-7"}`}>
                 {task.color && <span aria-hidden="true" className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${DOT[task.color]}`} />}
                 {task.title}
               </button>
@@ -228,8 +230,8 @@ function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { t
         </article>
       </motion.div>
       {/* the task's own sign, stuck on the corner */}
-      {task.icon && !done && (
-        <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 -top-2 z-10 grid h-[28px] w-[28px] -rotate-8 place-items-center"><Emoji e={task.icon} size={30} /></span>
+      {sign && !done && (
+        <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 -top-2 z-10 grid h-[28px] w-[28px] -rotate-8 place-items-center"><Emoji e={sign} size={30} /></span>
       )}
     </motion.div>
   );

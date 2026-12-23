@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 (calmer cards)
+- **Board:** a card no longer shows its number (it is in the tooltip) nor the general green tick, which looked like "done". A card without a label, priority or sign has no empty top row.
+- **Plan card:** the length is not repeated beside the time range; "add a reminder" is a plus once the task has reminders.
+
 ## 2026-12-23 (company-size requests)
 - **Planning:** code now also finds "3 days before" that no task got, the second hour of "at 9 and 18", an hourly series that stops before the task, and a series that stands in the reply only. The AI then plans again.
 - **Repeating tasks:** a reminder that is too late for the first occurrence ("3 days before" of a monthly job due tomorrow) is kept for all later ones; the card says so. Reminders of a repeating task may come up to 31 days before it. "Every 25th" begins this month when the 25th is still to come.

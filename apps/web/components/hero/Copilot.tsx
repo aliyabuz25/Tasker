@@ -60,7 +60,7 @@ export function Copilot({ facts, placeholder, weekLabel, planLabel, onOpenChat, 
                 {facts.next.map((n, i) => (
                   <motion.li key={n.id} className={i > 0 ? `hidden ${i === 1 ? "sm:block" : "2xl:block"}` : ""} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...BOUNCY, delay: 0.3 + i * 0.07 }}>
                     <button type="button" onClick={() => onOpenTask(n.id)} className="flex w-full items-center gap-2.5 rounded-[16px] bg-white/70 px-3 py-2 text-left hover:bg-white">
-                      <Emoji e={n.icon || "📌"} size={26} />
+                      <Emoji e={n.icon && n.icon !== "✅" ? n.icon : "📌"} size={26} />
                       <span className="min-w-0 leading-tight">
                         <span className="block truncate text-[13px] font-semibold">{n.title}</span>
                         <span className="block truncate text-[12px] text-ink-2 tabular">{n.when}</span>

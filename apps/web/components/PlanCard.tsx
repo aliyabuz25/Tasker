@@ -92,8 +92,7 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
       </div>
 
       <div className="mt-1.5 text-[13.5px] font-semibold text-ink-2 tabular">
-        {p.all_day ? ui("Bütün gün") : <>{start && <>{clock(start)}–{clock(new Date(start.getTime() + dur * 60e3))} <span className="font-medium text-ink-3">· </span></>}
-        <span className="font-medium text-ink-3">{durText}</span></>}
+        {p.all_day ? ui("Bütün gün") : <>{start ? `${clock(start)}–${clock(new Date(start.getTime() + dur * 60e3))}` : <span className="font-medium text-ink-3">{durText}</span>}</>}
       </div>
 
       <dl className="mt-3 flex flex-col gap-1.5 text-[13px] leading-snug text-ink-2">
@@ -154,8 +153,8 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
           <div className="flex items-center justify-between gap-2">
             <h5 className="flex items-center gap-1.5 text-[12.5px] font-semibold text-lilac-ink"><Bell size={13} /> {ui("Xatırlatmalar")}</h5>
             {state === "pending" && reminders.length < 10 && (
-              <button type="button" disabled={busy} aria-expanded={adding} onClick={() => setAdding((o) => !o)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-lilac-ink transition hover:opacity-75 disabled:opacity-40">
-                {adding ? ui("Bağla") : <><Plus size={13} /> {ui("Xatırlatma əlavə et")}</>}
+              <button type="button" disabled={busy} aria-expanded={adding} aria-label={ui(adding ? "Bağla" : "Xatırlatma əlavə et")} title={ui(adding ? "Bağla" : "Xatırlatma əlavə et")} onClick={() => setAdding((o) => !o)} className="-my-1 -mr-1 inline-flex min-h-7 min-w-7 justify-center items-center gap-1 text-[12.5px] font-semibold text-lilac-ink transition hover:opacity-75 disabled:opacity-40">
+                {adding ? ui("Bağla") : reminders.length ? <Plus size={15} /> : <><Plus size={13} /> {ui("Xatırlatma əlavə et")}</>}
               </button>
             )}
           </div>
