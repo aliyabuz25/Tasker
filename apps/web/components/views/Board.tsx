@@ -2,7 +2,7 @@
 
 import { AlertCircle, ArrowRight, ArrowUp, Calendar, Check, ChevronDown, CircleDashed, Eye, Flame, ListChecks, Loader, MessageCircle, Plus, Repeat, Rocket } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
-import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Copilot, type Facts } from "@/components/hero/Copilot";
 import { BOUNCY, CountUp, JELLY } from "@/components/motion";
 import { Emoji } from "@/components/ui/Emoji";
@@ -35,8 +35,13 @@ const COLUMN_ICON: Record<ColumnId, ReactNode> = {
   done: <Check size={15} strokeWidth={3} />,
 };
 
+// the cards fly in when the app opens; not again on every search, filter or visit to this page
+let opened = false;
+
 export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onDropTask, onSelectTask, onAddTask, onOpenChat, onPlan }: Props) {
   const reduce = useReducedMotion();
+  const [first, setFirst] = useState(!opened);
+  useEffect(() => { const h = setTimeout(() => { opened = true; setFirst(false); }, 1500); return () => clearTimeout(h); }, []);
   const [doneOpen, setDoneOpen] = useState(false);
   const [dragCol, setDragCol] = useState<ColumnId | null>(null);
   const L = tMemory(lang);
@@ -54,7 +59,7 @@ export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onD
             <motion.section
               key={col.id}
               aria-label={L.cols[col.id]}
-              initial={reduce ? false : { opacity: 0, y: 46, scaleY: 0.9 }}
+              initial={reduce || !first ? false : { opacity: 0, y: 46, scaleY: 0.9 }}
               animate={{ opacity: 1, y: 0, scaleY: 1 }}
               transition={{ ...JELLY, delay: 0.15 + ci * 0.06, opacity: { duration: 0.25, delay: 0.15 + ci * 0.06 } }}
               style={{ originY: 0 }}
@@ -70,7 +75,7 @@ export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onD
             >
               <header className="flex items-center gap-2 px-1.5 pb-2.5 pt-1">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white shadow-[inset_0_-2px_0_rgba(35,33,43,.05),0_3px_8px_-3px_rgba(35,33,43,.2)]" style={{ color: tone.deep }}>
-                  {col.id === "progress" ? <span className="grid animate-spin-slow">{COLUMN_ICON[col.id]}</span> : COLUMN_ICON[col.id]}
+                  {COLUMN_ICON[col.id]}
                 </span>
                 <h3 className="min-w-0 truncate font-display text-[15.5px] font-semibold tracking-[-0.01em]">{L.cols[col.id]}</h3>
                 <motion.span key={items.length} initial={reduce ? false : { scale: 1.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={BOUNCY} className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-white/90 px-1.5 font-display text-[12px] font-bold text-ink-2 tabular">
@@ -100,8 +105,9 @@ export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onD
                 )}
                 {(pile ? items.slice(0, 1) : items).map((task, ri) => (
                   <TaskCard
-                    key={task.id}
+                    key={`${task.id}:${hops[task.id] || 0}`}
                     task={task}
+                    enter={first || hops[task.id] !== undefined}
                     delay={hops[task.id] !== undefined ? 0 : Math.min(0.25 + ci * 0.06 + ri * 0.05, 0.8)}
                     overdueLabel={L.overdue}
                     onAdvance={col.id === "done" ? undefined : () => onAdvance(task.id)}
@@ -129,7 +135,7 @@ export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onD
 
 /* ───────────────────────── Task card ───────────────────────── */
 
-function TaskCard({ task, delay, overdueLabel, onAdvance, onSelect }: { task: Task; delay: number; overdueLabel: string; onAdvance?: () => void; onSelect: () => void }) {
+function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { task: Task; enter: boolean; delay: number; overdueLabel: string; onAdvance?: () => void; onSelect: () => void }) {
   const reduce = useReducedMotion();
   const done = task.column === "done";
   const [doneN, total] = task.checklist;
@@ -156,7 +162,7 @@ function TaskCard({ task, delay, overdueLabel, onAdvance, onSelect }: { task: Ta
   );
 
   return (
-    <motion.div initial={reduce ? false : { opacity: 0, y: -26, scaleX: 0.9, scaleY: 1.08 }} animate={{ opacity: 1, y: 0, scaleX: 1, scaleY: 1 }} transition={{ ...BOUNCY, delay, opacity: { duration: 0.2, delay } }} className="relative">
+    <motion.div initial={reduce || !enter ? false : { opacity: 0, y: -26, scaleX: 0.9, scaleY: 1.08 }} animate={{ opacity: 1, y: 0, scaleX: 1, scaleY: 1 }} transition={{ ...BOUNCY, delay, opacity: { duration: 0.2, delay } }} className="relative">
       <motion.div style={{ rotateX: rx, rotateY: ry, transformPerspective: 700 }} onPointerMove={tilt} onPointerLeave={flat} onPointerDown={flat}>
         <article
           draggable
@@ -227,7 +233,7 @@ function TaskCard({ task, delay, overdueLabel, onAdvance, onSelect }: { task: Ta
       </motion.div>
       {/* the task's own sign, stuck on the corner */}
       {task.icon && !done && (
-        <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 -top-2 z-10 grid h-[28px] w-[28px] -rotate-8 place-items-center drop-shadow-[0_4px_5px_rgba(35,33,43,.28)]"><Emoji e={task.icon} size={30} /></span>
+        <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 -top-2 z-10 grid h-[28px] w-[28px] -rotate-8 place-items-center"><Emoji e={task.icon} size={30} /></span>
       )}
     </motion.div>
   );

@@ -24,9 +24,15 @@ http.createServer((req, res) => {
     }
     if (sys.startsWith('You translate short')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: '', tasks: [{ title: 'translation', assignee_ids: [], subtasks: user.split('\n').filter(l => !l.includes('#skip')).map(l => l.replace('| ', '| XX ')).reverse() }] }) } }] } }] }));
     if (sys.startsWith('You break one job')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply: 'Olur.', tasks: [{ title: 'x', subtasks: ['Yer ayırt', 'Listeyi çıkar', 'Malzemeyi topla'] }] }) } }] } }] }));
+    if (sys.startsWith('You correct speech')) {   // "#wild": an answer that has nothing to do with what was heard
+      if (user.includes('#down')) { res.statusCode = 400; return res.end('{"error":"no"}'); }
+      const reply = user.includes('#wild') ? 'Bakıda hava bu gün çox gözəldir, gəzməyə çıxmaq olar' : (user.split('\n').at(-1) + (sys.includes('Rəşad Məmmədov') ? '.' : ''));
+      return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ reply, tasks: [] }) } }] } }] }));
+    }
+    if (user.includes('#spoken')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [], reply: sys.includes('THIS MESSAGE WAS SPOKEN') ? (sys.match(/also heard:\n- (.*)/) || [])[1] || 'spoken' : 'typed' }) } }] } }] }));
     globalThis.hits = (globalThis.hits || 0) + 1;
     if (user.includes('#down')) { res.statusCode = 503; return res.end('{"error":"overloaded"}'); }        // always failing provider
-    if (user.includes('#flaky') && globalThis.hits % 2) { res.statusCode = 502; return res.end('{}'); }  // fails every other call
+    if (user.includes('#flaky') && (globalThis.flaky = (globalThis.flaky || 0) + 1) % 2) { res.statusCode = 502; return res.end('{}'); }  // fails every other call
     const ids = [...sys.matchAll(/- ([0-9a-f-]{8,}|[up]\d+): ([^\n(\[]+)/g)].filter(m => user.toLowerCase().includes(m[2].trim().split(' ')[0].toLowerCase().slice(0, 4)) && !m[0].includes('[sender]')).map(m => m[1]);
     // clarify flow: "#ask" -> one question; the answer (history holds the question) -> full task
     if (user.includes('#ask')) return res.end(JSON.stringify({ model: j.model, choices: [{ message: { tool_calls: [{ function: { name: 'create_task_draft', arguments: JSON.stringify({ tasks: [], edits: [], reply: 'Nəyi xatırladım?' }) } }] } }] }));

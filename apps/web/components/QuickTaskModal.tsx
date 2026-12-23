@@ -9,7 +9,7 @@ import { api, type ApiMember, type ApiTask } from "@/lib/api";
 import { AiSteps, EnergyPicker, LookPicker, RepeatPicker } from "@/components/TaskFields";
 import { allDayIso, COLORS, dayKey, ruleText, type Color, type Rule } from "@/lib/tasks";
 import { fold } from "@/lib/ui";
-import { buildSpeechGrammar, cleanSpokenTranscript, pickBestAlternative } from "@/lib/voice";
+import { buildSpeechGrammar, cleanSpokenTranscript, mendHeard, otherHearings, pickBestAlternative } from "@/lib/voice";
 import {
   findScheduleConflict,
   formatTimeRangeBaku,
@@ -282,8 +282,7 @@ export function QuickTaskModal({
 
   function toggleDictation() {
     if (dictating) {
-      try { recRef.current?.stop?.(); } catch {}
-      recRef.current = null;
+      try { recRef.current?.stop?.(); } catch {}   // its end brings the last words
       setDictating(false);
       return;
     }
@@ -303,13 +302,16 @@ export function QuickTaskModal({
       buildSpeechGrammar(rec, members);
       let finalChunk = "";
       let interimChunk = "";
+      let parts: string[][] = [];
       rec.onresult = (e: any) => {
         finalChunk = "";
         interimChunk = "";
+        parts = [];
         for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
           const txt = cleanSpokenTranscript(pickBestAlternative(r, members), members);
           if (!txt) continue;
+          parts.push([txt, ...Array.from({ length: r.length }, (_, k) => String(r[k]?.transcript || "").trim())].filter(Boolean));
           if (r.isFinal) finalChunk += (finalChunk ? " " : "") + txt;
           else interimChunk += (interimChunk ? " " : "") + txt;
         }
@@ -324,7 +326,12 @@ export function QuickTaskModal({
       };
       rec.onend = () => {
         const tail = cleanSpokenTranscript([finalChunk, interimChunk].filter(Boolean).join(" "), members);
-        if (tail) setRawInput([base, tail].filter(Boolean).join(" "));
+        const said = [base, tail].filter(Boolean).join(" ");
+        if (tail) {
+          setRawInput(said);
+          // the AI settles doubtful words, unless the text was changed meanwhile
+          mendHeard([said, ...otherHearings(parts, base)], uiLang()).then((better) => setRawInput((now) => (now === said ? better : now)));
+        }
         recRef.current = null;
         setDictating(false);
       };

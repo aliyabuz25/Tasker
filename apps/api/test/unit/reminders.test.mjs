@@ -36,7 +36,7 @@ test('an exam: once a day before it, every hour on the day, none after it starts
   const at = new Date('2026-12-22T06:00:00Z');
   const c = toCard(ruleParse('31 Aralık-ta 14:00-da Sertifika sınavım var. Her gün bir kez, sınav günü saat başı hatırlatma ayarla', [], 'me', at), at);
   assert.equal(c.due_at, '2026-12-31T10:00:00.000Z');
-  assert.ok(c.kind !== 'reminder' && /^Sertifika sınavım/.test(c.title));
+  assert.ok(c.kind !== 'reminder' && c.title === 'Sertifika sınavı');
   const all = c.reminders.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(d => d.toISOString()));
   assert.equal(all.length, 13);
   assert.equal(all.at(-1), '2026-12-31T09:00:00.000Z');
@@ -49,4 +49,19 @@ test('dates with a month name', () => {
   assert.equal(due('December 31 call the bank'), '2026-12-31T14:00:00.000Z');
   assert.equal(due('31 декабря в 14:00 позвонить'), '2026-12-31T10:00:00.000Z');
   assert.equal(due('Yarın 15:00 Mart raporunu hazırla'), '2026-12-23T11:00:00.000Z');
+});
+
+test('the exam request without an AI, in every way it is written', () => {
+  const at = new Date('2026-12-23T08:30:00+04:00'), local = d => new Date(+d + 4 * 3600e3).toISOString().slice(5, 16);
+  const run = (t, now = at) => { const c = toCard(ruleParse(t, [], 'me', now), now); return [c.title, local(new Date(c.due_at)), ...c.reminders.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(local))]; };
+  for (const t of ['31 dekabrda 14:00-da Sertifikat imtahanım var.\nHər gün bir dəfə, imtahan günü  saat başı xatırlatma ayarla ', '31 dekabrda saat 14 de Sertifikat imtahanım var her gun bir defe imtahan gunu saat basi xatirlatma qur']) {
+    const [title, due, ...p] = run(t);
+    assert.deepEqual([title, due, p.length, p[0], p[7], p[8], p.at(-1)], ['Sertifikat imtahanı', '12-31T14:00', 13, '12-23T10:00', '12-30T10:00', '12-31T09:00', '12-31T13:00']);
+  }
+  const own = run('31 dekabrda 14:00-da Sertifikat imtahanım var. Hər gün saat 20:00-da bir dəfə, imtahan günü səhər 8-dən saat başı xatırlat');
+  assert.deepEqual([own[2], own[9], own[10], own.at(-1)], ['12-23T20:00', '12-30T20:00', '12-31T08:00', '12-31T13:00']);
+  assert.equal(run('I have a certificate exam on December 31 at 14:00. Remind me once a day, and every hour on the exam day').length, 15);
+  assert.equal(run('31 декабря в 14:00 у меня экзамен на сертификат. Напоминай раз в день, а в день экзамена каждый час').length, 15);
+  // on the day itself only the hours that are left
+  assert.deepEqual(run('31 dekabrda 14:00-da Sertifikat imtahanım var. Hər gün bir dəfə, imtahan günü saat başı xatırlat', new Date('2026-12-31T10:20:00+04:00')).slice(2), ['12-31T11:00', '12-31T12:00', '12-31T13:00']);
 });

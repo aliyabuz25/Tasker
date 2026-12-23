@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { reviewAnswer, cleanEdits, countUntil, cleanRepeat, notSavedYet } from '../../src/parse.js';
+import { reviewAnswer, cleanEdits, countUntil, cleanRepeat, notSavedYet, firstTen, askedHour } from '../../src/parse.js';
 
 const now = new Date('2026-12-22T10:00:00+04:00');
 const members = [{ id: 'me', full_name: 'Murat Aydın' }, { id: 'can', full_name: 'Can Öztürk' }];
@@ -199,4 +199,35 @@ test("a colleague's job is not told as the sender's own", () => {
   assert.deepEqual(ask('Yarın neler var bende?', 'Teklifi hazırlaman var.'), []);
   assert.deepEqual(ask('Perşembe neler var bende?', 'Sende iş yok; sunucu yedeğini kontrol Can yapacak.'), []);
   assert.deepEqual(ask('Perşembe ekipte neler var?', 'Sunucu yedeği kontrol edilecek.'), []);
+});
+test('"every day until the exam" begins today while its hour is still to come', () => {
+  const exam = (first, nowAt, reply = 'Hazırladım.', text = 'Hər gün bir dəfə xatırlat') => reviewAnswer({ reply, tasks: [T({ due_at: '2026-12-31T14:00:00+04:00', reminders: [{ remind_at: first, repeat: { every: 'day', until: '2026-12-30T23:59:00+04:00', count: 8 } }] })] }, { ...ctx, now: new Date(nowAt), text });
+  assert.match(exam('2026-12-24T10:00:00+04:00', '2026-12-23T08:30:00+04:00')[0], /begins today/);
+  assert.deepEqual(exam('2026-12-23T10:00:00+04:00', '2026-12-23T08:30:00+04:00'), []);
+  assert.deepEqual(exam('2026-12-24T10:00:00+04:00', '2026-12-23T11:00:00+04:00'), []);
+  assert.deepEqual(exam('2026-12-24T10:00:00+04:00', '2026-12-23T08:30:00+04:00', 'Hazırladım.', 'Sabahdan hər gün xatırlat'), []);
+  assert.match(exam('2026-12-23T10:00:00+04:00', '2026-12-23T08:30:00+04:00', 'Sabahdan hər gün xatırladacağam.')[0], /reply says/);
+});
+test('a reminder at this very moment is found, unless it was asked for', () => {
+  const x = { tasks: [T({ due_at: '2026-12-23T14:00:00+04:00', reminders: [{ remind_at: '2026-12-22T10:00:00+04:00' }] })] };
+  assert.match(check(x)[0], /this very moment/);
+  assert.deepEqual(reviewAnswer({ reply: 'Tamam.', ...x }, { ...ctx, text: 'indi də xatırlat' }), []);
+});
+test('the next 10:00 is worked out by code', () => {
+  assert.equal(firstTen(new Date('2026-12-23T08:30:00+04:00')), '2026-12-23T10:00+04:00 (today)');
+  assert.equal(firstTen(new Date('2026-12-31T20:00:00+04:00')), '2027-01-01T10:00+04:00 (tomorrow)');
+});
+test('weekly reminders start on the nearest asked day and count whole weeks', () => {
+  const w = (first, count) => reviewAnswer({ reply: 'Tamam.', tasks: [T({ kind: 'reminder', due_at: null, reminders: [{ remind_at: first, repeat: { every: 'week', weekdays: [1, 4], count } }] })] }, { ...ctx, text: 'her pazartesi ve perşembe 9:30da hatırlat, 4 hafta' });
+  assert.deepEqual(w('2026-12-24T09:30:00+04:00', 8), []);
+  assert.match(w('2026-12-28T09:30:00+04:00', 8)[0], /comes earlier/);
+  assert.match(w('2026-12-24T09:30:00+04:00', 9)[0], /are 8 reminders/);
+});
+test('"am I free at 10" is looked up by code', () => {
+  const t = [{ id: 'a', title: 'Ekip özetini yaz', due_at: '2026-12-23T10:00:00+04:00', duration_min: 30, assignee_ids: ['me'] }, { id: 'b', title: 'Başkasının işi', due_at: '2026-12-23T12:00:00+04:00', duration_min: 60, assignee_ids: ['can'] }];
+  assert.match(askedHour('yarın saat 10 boş muyum', t, 'me', now), /NOT free, there is "Ekip özetini yaz" 10:00-10:30/);
+  assert.match(askedHour('yarın 10:15-də boşam?', t, 'me', now), /NOT free/);
+  assert.match(askedHour('yarın saat 12 boş muyum', t, 'me', now), /nothing at that time/);
+  assert.equal(askedHour('yarın boş muyum', t, 'me', now), '');
+  assert.equal(askedHour('yarın saat 10 toplantı ekle', t, 'me', now), '');
 });

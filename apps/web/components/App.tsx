@@ -14,21 +14,17 @@ import {
   LayoutGrid,
   LogOut,
   MoreHorizontal,
-  Pause,
-  Play,
   Plus,
-  RotateCcw,
   Search,
   Settings,
   MessageCircle,
   ChartGantt,
-  Timer,
   Trash2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPaletteModal } from "@/components/CommandPaletteModal";
 import { LeylaSettings } from "@/components/LeylaSettings";
 import { needsWhatsApp, WhatsAppStep } from "@/components/WhatsAppStep";
@@ -48,7 +44,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Backdrop, Sidebar } from "@/components/Sidebar";
 import { BounceText, CountUp } from "@/components/motion";
 import { BlobTabs } from "@/components/ui/BlobTabs";
-import { LogoMark, PingDot } from "@/components/ui/Brand";
+import { PingDot } from "@/components/ui/Brand";
 import { InkButton, Segmented, Switch } from "@/components/ui/Controls";
 import { PeopleStack, ProgressRing, Stat } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
@@ -545,18 +541,23 @@ export default function App() {
   const shownTasks = useMemo(() => tasks.map((t) => { const title = inMine(t.title); return title === t.title ? t : { ...t, title }; }), [tasks, inMine]);
   const openTask = (id: string) => { const t = tasks.find((x) => x.id === id); if (t) setEditTask(t); };
 
+  const find = useDeferredValue(search);   // the field stays quick, the lists follow
+  // the chosen team's work: every number on the page is counted from it
+  const teamTasks = useMemo(
+    () => shownTasks.filter((t) => t.status !== "cancelled" && (!branchFilter || t.assignees.some((a) => memberBranchMap.get(a.user_id) === branchFilter))),
+    [shownTasks, branchFilter, memberBranchMap],
+  );
+  // the lists also follow the search; the numbers do not
   const filteredTasks = useMemo(() => {
-    const q = fold(search.trim()), written = new Map(q ? tasks.map((t) => [t.id, t.title]) : []);
-    return shownTasks.filter((t) => {
-      if (t.status === "cancelled") return false;
-      if (branchFilter && !t.assignees.some((a) => memberBranchMap.get(a.user_id) === branchFilter)) return false;
-      if (q && !fold(t.title).includes(q) && !fold(written.get(t.id) || "").includes(q)) return false;
-      return true;
-    });
-  }, [tasks, shownTasks, branchFilter, search, memberBranchMap]);
+    const q = fold(find.trim());
+    if (!q) return teamTasks;
+    const written = new Map(tasks.map((t) => [t.id, t.title]));
+    return teamTasks.filter((t) => fold(t.title).includes(q) || fold(written.get(t.id) || "").includes(q));
+  }, [tasks, teamTasks, find]);
 
   // a repeating task is one line everywhere but in the day plan
   const foldedTasks = useMemo(() => foldSeries(filteredTasks), [filteredTasks]);
+  const teamFolded = useMemo(() => foldSeries(teamTasks), [teamTasks]);
 
   const visibleBoardTasks = useMemo(() => {
     return foldedTasks.filter((t) => {
@@ -599,9 +600,9 @@ export default function App() {
   const handleKanboDrop = (id: string, col: ColumnId) => hop(id, { backlog: "todo", progress: "in_progress", review: "review", done: "done" }[col]);
   const handleKanboAdvance = (id: string) => hop(id, ({ todo: "in_progress", in_progress: "review", review: "done", done: "todo" } as Record<string, string>)[tasks.find((x) => x.id === id)?.status || ""]);
 
-  const doneCount = foldedTasks.filter((t) => t.status === "done").length;
-  const openCount = foldedTasks.length - doneCount;
-  const lateCount = foldedTasks.filter((t) => t.due_at && t.status !== "done" && new Date(t.due_at) < new Date()).length;
+  const doneCount = teamFolded.filter((t) => t.status === "done").length;
+  const openCount = teamFolded.length - doneCount;
+  const lateCount = teamFolded.filter((t) => t.due_at && t.status !== "done" && new Date(t.due_at) < new Date()).length;
 
   if (!ready) return null;
 
@@ -683,7 +684,7 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const inboxCount = foldedTasks.filter((t) => t.status !== "done" && (!t.due_at || new Date(t.due_at) < new Date())).length;
+  const inboxCount = teamFolded.filter((t) => t.status !== "done" && (!t.due_at || new Date(t.due_at) < new Date())).length;
 
   const ALL_NAV: { id: ViewId; label: string; icon: React.ReactNode; count?: number; ownerOnly?: boolean }[] = [
     { id: "board", label: L.board, icon: <KanbanSquare size={16} />, count: openCount },
@@ -710,10 +711,10 @@ export default function App() {
   const tally = (list: ApiTask[]) => ({ done: list.filter((t) => t.status === "done").length, total: list.length });
   const alive = shownTasks.filter((t) => t.status !== "cancelled");
   const mineToday = tally(alive.filter((t) => t.due_at && dayKey(t.due_at) === today && t.assignees.some((a) => a.user_id === me.id)));
-  const allToday = tally(filteredTasks.filter((t) => t.due_at && dayKey(t.due_at) === today));
-  const week = tally(filteredTasks.filter((t) => t.due_at && dayKey(t.due_at) >= monday && dayKey(t.due_at) <= addDays(monday, 6)));
-  const nextTasks = foldedTasks.filter((t) => isOpen(t) && t.due_at && !isLate(t)).sort((a, b) => +new Date(a.due_at!) - +new Date(b.due_at!)).slice(0, 3);
-  const shipped = Array.from({ length: 8 }, (_, i) => addDays(today, i - 7)).map((d) => filteredTasks.filter((t) => t.status === "done" && t.completed_at && dayKey(t.completed_at) === d).length);
+  const allToday = tally(teamTasks.filter((t) => t.due_at && dayKey(t.due_at) === today));
+  const week = tally(teamTasks.filter((t) => t.due_at && dayKey(t.due_at) >= monday && dayKey(t.due_at) <= addDays(monday, 6)));
+  const nextTasks = teamFolded.filter((t) => isOpen(t) && t.due_at && !isLate(t)).sort((a, b) => +new Date(a.due_at!) - +new Date(b.due_at!)).slice(0, 3);
+  const shipped = Array.from({ length: 8 }, (_, i) => addDays(today, i - 7)).map((d) => teamTasks.filter((t) => t.status === "done" && t.completed_at && dayKey(t.completed_at) === d).length);
   const everything = foldSeries(alive);
   const teams = [
     { id: null as string | null, name: L.allBranches, tone: "peach" as Tone, ...tally(everything) },
@@ -766,7 +767,6 @@ export default function App() {
       {/* Mobile: brand, search, profile and the teams */}
       <div className="relative z-10 px-4 pb-3 pt-3 md:hidden">
         <div className="flex items-center gap-2.5">
-          <LogoMark size={34} />
           <span className="font-display text-[20px] font-bold tracking-[-0.02em]">Tasker</span>
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink-2">{co.name}</span>
           <button type="button" onClick={() => setMobileSearchOpen((o) => !o)} aria-label={L.search} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/60 text-ink-2">

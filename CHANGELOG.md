@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 (voice, speed, plain wordmark)
+- **Voice chat:** misheard words are mended by the connected AI from everything the recogniser heard, the names of the team and the open tasks (`POST /transcribe/fix`). On a computer the server's own speech-to-text, when connected, listens along as a second opinion. The corrected text can be undone, and a text that does not match what was heard is never used.
+- The planner now knows that a message was spoken. The last words are no longer cut off when the microphone is stopped; a failed recording is kept and can be sent again; silence no longer turns into made-up sentences; ordinary words such as "anbar" no longer become names.
+- **Planning:** "every day until the exam, every hour on the day" begins today when today's hour is still to come, never rings at the very moment of asking, and the reply names the same times as the card. The first day and the number of weekly reminders are checked too; "am I free at 10" is looked up by code.
+- Without an AI answer the built-in reader now plans the same request correctly in Azerbaijani, Turkish, English and Russian ("31 dekabrda" was read as today).
+- **Speed:** nothing on the page moves by itself any more: the backdrop is painted once, the orb rests after a few seconds and wakes under the mouse, cards fly in only when the app opens. Searching no longer restarts the counters or changes the totals.
+- The logo is the word "Tasker", without the sign.
+
 ## 2026-12-22 (new look, 3D emojis, timeline, translated tasks)
 - **Look:** pastel glow behind a floating page, raised cards, tinted columns, tabs with a sliding line, a sidebar with every team's real progress. Light, dark, desktop and phone. Every number on the screen is counted from real tasks. No decorative status badges.
 - **3D emojis:** task signs, the picker (66 signs), comments and chat show Microsoft Fluent 3D emojis from jsDelivr; without the network the plain sign is shown.

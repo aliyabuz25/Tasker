@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createDb, uuid, nowIso } from './db.js';
 import { createWhatsApp } from './whatsapp.js';
 import { sampleSecrets, otpCode, hashOtp, verifyOtpHash, encryptKey, safeDecrypt as decryptKey, isEncrypted, sanitizePayload, createRateLimiter } from './security.js';
-import { sttConfig, sttConfigs, transcribe, fixTranscript, STT_PRESETS } from './parse.js';
+import { sttConfig, sttConfigs, transcribe, fixTranscript, isNoise, mendSpeech, STT_PRESETS } from './parse.js';
 import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lang.js';
 import { synthesize } from './tts.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -835,17 +835,42 @@ app.post('/transcribe', { bodyLimit: 12 * 1024 * 1024 }, async req => {
   if (!cfgs.length) throw fail(501, NO_STT);
   const audio = Buffer.from(String(req.body?.audio || ''), 'base64');
   if (audio.length < 200) throw fail(400, 'Səs yazısı boşdur');
-  const lang = /^(az|tr|ru|en)$/.test(req.body?.lang || '') ? req.body.lang : '';
+  const lang = /^(az|tr|ru|en|de|fr)$/.test(req.body?.lang || '') ? req.body.lang : '';
   // member names as a hint, so Whisper spells "Nurlana", "Aysel" the way the company writes them
   const names = (await pool.query(`select distinct p.full_name n from members m join profiles p on p.id=m.user_id where m.company_id=$1 limit 60`, [co]).catch(() => ({ rows: [] }))).rows.map(r => r.n).filter(Boolean);
-  const VOCAB = { az: 'Tapşırığı tapşır, xatırlat, hesabat, anbar, filial, çərşənbə, sabah, saat. ', tr: 'Görev ata, hatırlat, rapor, depo, şube. ', ru: 'Задача, поручи, напомни, отчёт, склад, филиал. ' };
+  const VOCAB = { az: 'Tapşırığı tapşır, xatırlat, hesabat, anbar, filial, çərşənbə, sabah, saat. ', tr: 'Görev ata, hatırlat, rapor, depo, şube. ', ru: 'Задача, поручи, напомни, отчёт, склад, филиал. ', en: 'Task, assign, remind me, report, stock, branch. ', de: 'Aufgabe, zuweisen, erinnere mich, Bericht, Lager, Filiale. ', fr: 'Tâche, attribue, rappelle-moi, rapport, stock, agence. ' };
   const prompt = ((VOCAB[lang] || '') + (names.length ? names.join(', ') + '.' : '')).trim();
   let last;
   for (const cfg of cfgs) { // our own Whisper first; the company's key if it is down
-    try { return { text: fixTranscript(await transcribe(cfg, audio, String(req.body?.mime || 'audio/webm'), lang, prompt), lang), source: cfg.source }; }
-    catch (e) { last = e; req.log.warn({ source: cfg.source, err: e.message }, 'stt failed'); }
+    for (let again = 0; again < 2; again++) {
+      try {
+        const text = fixTranscript(await transcribe(cfg, audio, String(req.body?.mime || 'audio/webm'), lang, prompt), lang);
+        if (isNoise(text)) throw fail(422, 'Səs eşidilmədi. Mikrofona yaxın danışıb yenidən cəhd edin.');
+        return { text, source: cfg.source };
+      } catch (e) {
+        if (e.statusCode === 422) throw e;
+        last = e; req.log.warn({ source: cfg.source, err: e.message }, 'stt failed');
+        if (!(e.status === 429 || e.status >= 500 || e instanceof TypeError)) break;   // a wrong key stays wrong
+        await new Promise(r => setTimeout(r, 800));
+      }
+    }
   }
   throw fail(502, explainError(last).error);
+});
+
+// the words as they were heard → the words as they were meant. Without an AI, or when it is slow, the first hearing comes back.
+const hearings = v => [...new Set((Array.isArray(v) ? v : []).map(t => String(t || '').trim().slice(0, MAX_TEXT)).filter(Boolean))].slice(0, 5);
+app.post('/transcribe/fix', async req => {
+  const heard = hearings(req.body?.heard), lang = chatLang(req.body?.lang);
+  if (!heard.length) throw fail(400, 'Səs yazısı boşdur');
+  const { co, members, titles } = await tx(req.uid, async c => {
+    const co = await myCompany(c, req.uid);
+    return { co, members: await companyMembers(c, co), titles: [...new Set((await openTasks(c, req.uid, co)).map(t => t.title))] };
+  });
+  const cfg = (await aiConfig(co)) || envConfig();
+  if (!cfg) return { text: heard[0], mended: false };
+  try { const text = await mendSpeech(cfg, heard, { lang, members, titles }); return { text, mended: text !== heard[0] }; }
+  catch (e) { req.log.warn({ err: e.message }, 'speech was not mended'); return { text: heard[0], mended: false }; }
 });
 
 // Leyla's reply → speech (free neural voices, no key)
@@ -881,7 +906,7 @@ app.post('/messages', { bodyLimit: 10 * 1024 * 1024 }, async req => {
     return { co, members: await companyMembers(c, co), userMsg };
   });
   if (!image && REPLAN_ASK.test(norm(body).trim())) return [userMsg, await tx(req.uid, c => replanCard(c, co, req.uid, true, userMsg.chat_id, chatLang(req.body.lang)))];
-  return [userMsg, ...await draftCards(co, members, req.uid, body, userMsg.id, req.log, image, chatLang(req.body.lang), userMsg.chat_id)];
+  return [userMsg, ...await draftCards(co, members, req.uid, body, userMsg.id, req.log, image, chatLang(req.body.lang), userMsg.chat_id, req.body.voice ? hearings([body, ...(Array.isArray(req.body.heard) ? req.body.heard : [])]) : null)];
 });
 
 const REPLAN_ASK = /^(gecikenler|gecikenleri goster|gecikmis(ler| tapsiriqlar| isler)?|geciken tapsiriqlar|yeniden planla|replan|plani yenile|overdue|просроченные)[\s?!.]*$/;
@@ -1000,9 +1025,10 @@ function oneMove(drafts) {
   if (new Set(moves.map(e => e.scope || 'one')).size > 1) return drafts;
   return drafts.flatMap(d => (d === moves[0] ? [{ ...first, moves: parts }] : moves.includes(d) ? [] : [d]));
 }
-async function draftCards(co, members, uid, body, batch, log, image = null, lang = 'az', chat_id = null) {
+async function draftCards(co, members, uid, body, batch, log, image = null, lang = 'az', chat_id = null, heard = null) {
   const T = chatText(lang);
-  const cfg = (await aiConfig(co)) || envConfig();
+  let cfg = (await aiConfig(co)) || envConfig();
+  if (cfg && heard) cfg = { ...cfg, heard };
   const { tasks, history, lastPick, pings } = await tx(uid, async c => ({
     tasks: await openTasks(c, uid, co),
     // this conversation, so "Nəyi xatırladım?" → "hesabatı" is read together with the request; without one, the last two hours

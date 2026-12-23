@@ -1,4 +1,4 @@
-import type { ApiMember } from "@/lib/api";
+import { api, type ApiMember } from "@/lib/api";
 
 export function normPhonetic(s: string): string {
   return s
@@ -32,6 +32,9 @@ function editDist(a: string, b: string): number {
   }
   return dp[n];
 }
+
+// everyday words that sound like a name
+const COMMON = new Set(["salam", "sabah", "hesab", "hesabat", "anbar", "bazar", "nahar", "aksam", "axsam", "alan", "emek", "kamera", "selam", "gelin", "satis", "marka", "meral", "eleme", "aylik", "ayliq", "anlat", "hazir", "nezer", "evden", "elave", "tamam", "tarix", "tarih", "deniz", "omur", "zeyil"]);
 
 const SUFFIX_RE = /(['’]?(?:dan|dən|nin|nın|nun|nün|ya|yə|la|lə|da|də|in|ın|un|ün|a|ə|e))$/i;
 
@@ -102,10 +105,11 @@ export function correctMemberNames(raw: string, members: ApiMember[]): string {
         for (const t of targets) {
           if (!t.norm) continue;
           const d = editDist(sNorm, t.norm);
+          // a short word one letter longer or shorter is usually a word of its own: "anbar" is not Anar, "ayın" not Aylin
           const allowed =
             d === 0 ||
-            (d === 1 && t.norm.length >= 4 && sNorm[0] === t.norm[0]) ||
-            (d === 2 && t.norm.length >= 7 && sNorm[0] === t.norm[0]);
+            (sNorm[0] === t.norm[0] && !COMMON.has(sNorm) && !COMMON.has(normPhonetic(core)) &&
+              ((d === 1 && t.norm.length >= 4 && (t.norm.length >= 7 || sNorm.length === t.norm.length)) || (d === 2 && t.norm.length >= 8)));
           if (allowed && (!best || d < best.dist)) {
             best = { replacement: lead + t.name + suf + trail, dist: d };
           }
@@ -123,16 +127,14 @@ export function cleanSpokenTranscript(raw: string, members: ApiMember[]): string
   let out = raw.replace(/\s+/g, " ").trim();
 
   // Remove consecutive stuttered duplicate words (e.g. "sabah sabah saat" -> "sabah saat")
-  out = out.replace(/\b([^\s,.!?]+)(?:\s+\1\b)+/gi, "$1");
+  // (letters only: "10 10" is a time; "tez tez" and "bir bir" are said that way)
+  out = out.replace(/(?<![\p{L}\p{N}])(\p{L}{2,})(?:\s+\1(?![\p{L}\p{N}]))+/giu, (all, w) => (/^(tez|bir|yavaş|az|çox|ayrı|tək|sıra)$/i.test(w) ? all : w));
 
   // Normalize spoken AZ/TR/EN durations & times
   out = out
-    .replace(/\b(yarım|yarim)\s+saat\b/gi, "30 dəq")
     .replace(/\bsaat\s+([01]?\d|2[0-3])\s+(yarım|yarim|buçuk|bucuk)\b/gi, "saat $1:30")
-    .replace(/\bsaat\s+([01]?\d|2[0-3])\s+([0-5]\d)\b/gi, "saat $1:$2")
+    .replace(/\bsaat\s+([01]?\d|2[0-3])\s+([0-5]\d)\b(?!\s*(?:dəq|deq|dak|dk|min))/gi, "saat $1:$2")
     .replace(/\b([01]?\d|2[0-3])\s+(sıfır\s*sıfır|00)\b/gi, "$1:00")
-    .replace(/\bbir\s+saat\b/gi, "1 saat")
-    .replace(/\biki\s+saat\b/gi, "2 saat")
     .replace(/\s+([,.;:!?])/g, "$1");
 
   return correctMemberNames(out, members).trim();
@@ -180,3 +182,26 @@ export function pickBestAlternative(result: any, members: ApiMember[]): string {
   }
   return bestText;
 }
+
+/** the microphone as speech recognition likes it */
+export const MIC: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } };
+
+/** What else the recogniser may have heard: the whole text once more with its second, third… guess for every part. */
+export function otherHearings(parts: string[][], before = ""): string[] {
+  const n = Math.min(4, Math.max(0, ...parts.map((p) => p.length)));
+  return [...new Set(Array.from({ length: n }, (_, k) => [before, ...parts.map((p) => p[k] ?? p[0])].filter(Boolean).join(" ").trim()))].filter(Boolean);
+}
+
+/** The words as they were meant: the company's AI settles the hearings. When it cannot, the first one stays. */
+export async function mendHeard(heard: string[], lang: string): Promise<string> {
+  const list = [...new Set(heard.map((t) => t.trim()).filter(Boolean))].slice(0, 5);
+  if (!list.length) return "";
+  try { return (await api<{ text: string }>("POST", "/transcribe/fix", { heard: list, lang })).text || list[0]; } catch { return list[0]; }
+}
+
+export const readBase64 = (file: Blob) => new Promise<string>((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
+  fr.onerror = () => reject(new Error("unread"));
+  fr.readAsDataURL(file);
+});

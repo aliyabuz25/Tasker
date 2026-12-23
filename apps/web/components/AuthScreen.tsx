@@ -3,7 +3,6 @@
 import { Loader2 } from "lucide-react";
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useRef, useState } from "react";
 import { Backdrop } from "@/components/Sidebar";
-import { LogoMark } from "@/components/ui/Brand";
 import { LanguageFab } from "@/components/ui/LanguageFab";
 import type { LangCode } from "@/lib/memory";
 import { ui } from "@/lib/ui";
@@ -17,7 +16,7 @@ export function AuthShell({ lang, onLang, children }: { lang?: LangCode; onLang?
     <div className="relative isolate flex min-h-[100dvh] flex-col bg-canvas text-ink">
       <div className="absolute inset-0 -z-10"><Backdrop /></div>
       <header className="flex h-16 shrink-0 items-center justify-between px-6 sm:px-8">
-        <span className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-[-0.02em]"><LogoMark size={34} />Tasker</span>
+        <span className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-[-0.02em]">Tasker</span>
         {lang && onLang && <LanguageFab lang={lang} onChange={onLang} />}
       </header>
       {/* the question hangs from a fixed line, so nothing jumps from step to step */}

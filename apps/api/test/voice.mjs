@@ -43,6 +43,15 @@ const dc = down.body[1]?.proposal;
 ok(down.status === 200 && dc.source === 'rules' && /cəhd/.test(dc.ai_error || ''), 'provider down → retried, rule card with clear AI error: ' + dc?.ai_error);
 const flaky = await call('POST', '/messages', { body: 'Rəşad vitrini yeniləsin #flaky' }, t);
 ok(flaky.body[1]?.proposal?.source === 'ai', 'one 502 then success → AI card after retry');
+// misheard words: every hearing goes to the AI, and only a text that fits them is taken
+const fix = async heard => (await call('POST', '/transcribe/fix', { heard, lang: 'az' }, t)).body;
+const f1 = await fix(['Rəşat anbar sayımını sabah onda', 'Rəşad anbar sayımını sabah 10:00']);
+ok(f1.mended && f1.text === 'Rəşad anbar sayımını sabah 10:00.', 'misheard words are mended with the other hearing and the member names');
+ok((await fix(['Rəşad vitrini yoxlasın #wild'])).text === 'Rəşad vitrini yoxlasın #wild', 'an answer that is not what was said is dropped');
+ok((await fix(['Rəşad vitrini yoxlasın #down'])).mended === false, 'AI down → the words stay as they were heard');
+ok((await call('POST', '/transcribe/fix', { heard: [] }, t)).status === 400, 'nothing heard → refused');
+const sp = async x => (await call('POST', '/messages', { body: '#spoken bir', ...x }, t)).body[1].body;
+ok(await sp({ voice: true, heard: ['#spoken iki'] }) === '#spoken iki' && await sp({}) === 'typed', 'the planner knows a spoken message and sees the other hearing');
 // AI asks when the WHAT is missing, then reads the answer together with the request
 const q = await call('POST', '/messages', { body: 'Rəşada 3 gün xatırlatma yarat #ask' }, t);
 ok(q.body[1] && !q.body[1].proposal && q.body[1].body === 'Nəyi xatırladım?', 'missing WHAT → one question, no card');

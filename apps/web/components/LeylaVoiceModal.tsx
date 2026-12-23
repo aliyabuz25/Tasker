@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, History, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, SquarePen, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ApiMember } from "@/lib/api";
-import { buildSpeechGrammar, cleanSpokenTranscript, pickBestAlternative } from "@/lib/voice";
+import { buildSpeechGrammar, cleanSpokenTranscript, mendHeard, MIC, otherHearings, pickBestAlternative, readBase64 } from "@/lib/voice";
 import { tChat } from "@/lib/chat";
 import { remindersOf, shiftReminders, type Reminder } from "@/lib/reminders";
 import { whenText } from "@/lib/when";
@@ -107,6 +107,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const serverSttRef = useRef(false);
   const wantListenRef = useRef(false);
   const committedTextRef = useRef("");
+  const textRef = useRef(text);
+  textRef.current = text;
+  // speech: what else was heard, the recording that runs beside the browser's own recognition, and the last one that failed
+  const partsRef = useRef<string[][]>([]);
+  const heardRef = useRef<string[] | null>(null);   // set: the text in the box was spoken
+  const backupRef = useRef<{ recorder: MediaRecorder; chunks: Blob[] } | null>(null);
+  const mendRef = useRef(0);
+  const sttRef = useRef<{ server: boolean; hint: string | null } | null>(null);
+  const [mending, setMending] = useState(false);
+  const [asHeard, setAsHeard] = useState("");       // the text before it was mended
+  const [failed, setFailed] = useState<{ audio: string; mime: string } | null>(null);
 
   const listening = voiceMode === "listening";
   const transcribing = voiceMode === "transcribing";
@@ -130,8 +141,21 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     }
   }, []);
 
+  /** ends the recording beside the recognition; its audio, or null */
+  const endBackup = useCallback(async (keep: boolean): Promise<Blob | null> => {
+    const b = backupRef.current;
+    backupRef.current = null;
+    if (!b) return null;
+    const over = new Promise<void>((res) => { b.recorder.onstop = () => res(); });
+    if (b.recorder.state !== "inactive") { try { b.recorder.stop(); } catch {} } else b.recorder.onstop?.(new Event("stop"));
+    await over;
+    b.recorder.stream.getTracks().forEach((t) => t.stop());
+    return keep && b.chunks.length ? new Blob(b.chunks, { type: b.recorder.mimeType || "audio/webm" }) : null;
+  }, []);
+
   const stopAllCapture = useCallback(() => {
     wantListenRef.current = false;
+    void endBackup(false);
     const rec = recRef.current;
     recRef.current = null;
     if (rec) {
@@ -150,7 +174,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     }
     stopAnim();
     setVoiceMode((m) => (m === "listening" ? "idle" : m));
-  }, [stopAnim]);
+  }, [stopAnim, endBackup]);
 
   useEffect(() => {
     const idx = LANGS.findIndex((l) => l.code === appLang);
@@ -187,6 +211,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       serverSttRef.current = false;
       return;
     }
+    api<{ server: boolean; hint: string | null }>("GET", "/transcribe/status").then((s) => { sttRef.current = s; }).catch(() => {});
     switchChat(null);   // every opening is a new conversation; the earlier ones are in the history
     const onVis = () => {
       if (document.hidden) stopAllCapture();
@@ -208,11 +233,65 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setDraft(null);
     setAlertsOpen(false);
     setHistoryOpen(false);
+    forgetVoice();
     setText("");
     setScanImg(null);
     setErr("");
     setBusy(false);
     setAccepting(false);
+  }
+
+  function forgetVoice() {
+    mendRef.current += 1;
+    partsRef.current = [];
+    heardRef.current = null;
+    setMending(false);
+    setAsHeard("");
+    setFailed(null);
+  }
+
+  /** The spoken text is in the box; now it is mended, unless the user changes or sends it first. */
+  async function mend(spoken: string, more: Promise<string> | null = null) {
+    if (!spoken.trim() && !more) return;
+    const mine = ++mendRef.current;
+    setAsHeard("");
+    setMending(true);
+    try {
+      const other = more ? await Promise.race([more.catch(() => ""), new Promise<string>((res) => window.setTimeout(() => res(""), 12_000))]) : "";
+      if (mine !== mendRef.current) return;
+      heardRef.current = [spoken, ...(other ? [other] : []), ...(heardRef.current || [])].filter(Boolean).slice(0, 5);
+      const better = await mendHeard(heardRef.current, appLang);
+      if (mine !== mendRef.current || textRef.current.trim() !== spoken.trim() || !better || better === spoken) return;
+      setText(better);
+      setAsHeard(spoken);
+    } finally {
+      if (mine === mendRef.current) setMending(false);
+    }
+  }
+
+  const written = async (audio: string, mime: string) => cleanSpokenTranscript((await api<{ text: string }>("POST", "/transcribe", { audio, mime, lang: LANGS[langIdx].code })).text || "", members);
+
+  /** A recording → text in the box. When it fails the recording is kept, so nothing has to be said twice. */
+  async function sendRecording(audio: string, mime: string) {
+    const visit = visitRef.current;
+    setErr("");
+    setFailed(null);
+    setVoiceMode("transcribing");
+    try {
+      const said = await written(audio, mime);
+      if (visit !== visitRef.current) return;
+      const next = [textRef.current.trim(), said].filter(Boolean).join(" ");
+      heardRef.current ||= [];
+      setText(next);
+      textRef.current = next;
+      void mend(next);
+    } catch (e: any) {
+      if (visit !== visitRef.current) return;
+      setErr(e?.message || C.sttFailed);
+      setFailed({ audio, mime });
+    } finally {
+      setVoiceMode("idle");
+    }
   }
 
   async function openChat(chat: Chat) {
@@ -253,7 +332,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     let analyser: AnalyserNode | null = null;
     if (useAnalyser && typeof navigator !== "undefined") {
       try {
-        const stream = existingStream || (await navigator.mediaDevices?.getUserMedia({ audio: true }));
+        const stream = existingStream || (await navigator.mediaDevices?.getUserMedia(MIC));
         if (myGen !== animGenRef.current) {
           if (!existingStream && stream) stream.getTracks().forEach((t) => t.stop());
           return;
@@ -305,16 +384,20 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       setErr(C.noSpeechApi);
       return;
     }
+    if (sttRef.current && !sttRef.current.server) {   // say so before recording, not after
+      setErr(ui(sttRef.current.hint || "") || C.sttFailed);
+      return;
+    }
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia(MIC);
     } catch {
       setErr(C.micDenied);
       return;
     }
     const chunks: Blob[] = [];
     const mimeOpt = pickAudioMime();
-    const recorder = mimeOpt ? new MediaRecorder(stream, { mimeType: mimeOpt }) : new MediaRecorder(stream);
+    const recorder = mimeOpt ? new MediaRecorder(stream, { mimeType: mimeOpt, audioBitsPerSecond: 64_000 }) : new MediaRecorder(stream);
     mediaRef.current = { recorder, stream };
 
     recorder.ondataavailable = (e) => {
@@ -331,23 +414,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         return;
       }
       const mime = recorder.mimeType || mimeOpt || (detectIOS() ? "audio/mp4" : "audio/webm");
-      setVoiceMode("transcribing");
       try {
-        const blob = new Blob(chunks, { type: mime });
-        const b64 = await new Promise<string>((resolve, reject) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-          fr.onerror = () => reject(new Error(C.audioUnread));
-          fr.readAsDataURL(blob);
-        });
-        const r = await api<{ text: string }>("POST", "/transcribe", { audio: b64, mime, lang: LANGS[langIdx].code });
-        const corrected = cleanSpokenTranscript(r.text || "", members);
-        const next = (text.trim() ? text.trim() + " " : "") + corrected;
-        setText(next.trim());
-      } catch (e: any) {
-        setErr(e?.message || C.sttFailed);
-      } finally {
+        await sendRecording(await readBase64(new Blob(chunks, { type: mime })), mime);
+      } catch {
         setVoiceMode("idle");
+        setErr(C.audioUnread);
       }
     };
 
@@ -358,33 +429,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       if (mediaRef.current.recorder?.state !== "inactive") {
         try { mediaRef.current.recorder?.stop(); } catch {}
       }
-    }, 60_000);
+    }, 120_000);
   }
 
   async function handleAudioFile(file: File | undefined) {
     if (!file || transcribing) return;
     stopAllCapture();
-    setErr("");
-    setVoiceMode("transcribing");
     try {
-      const b64 = await new Promise<string>((resolve, reject) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-        fr.onerror = () => reject(new Error(C.audioUnread));
-        fr.readAsDataURL(file);
-      });
-      const r = await api<{ text: string }>("POST", "/transcribe", {
-        audio: b64,
-        mime: file.type || (detectIOS() ? "audio/mp4" : "audio/webm"),
-        lang: LANGS[langIdx].code,
-      });
-      const corrected = cleanSpokenTranscript(r.text || "", members);
-      const next = (text.trim() ? text.trim() + " " : "") + corrected;
-      setText(next.trim());
-    } catch (e: any) {
-      setErr(e?.message || C.sttFailed);
+      await sendRecording(await readBase64(file), file.type || (detectIOS() ? "audio/mp4" : "audio/webm"));
+    } catch {
+      setErr(C.audioUnread);
     } finally {
-      setVoiceMode("idle");
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
@@ -392,10 +447,20 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   function toggleVoice(langOverride?: string) {
     if (transcribing) return;
     if (listening) {
-      stopAllCapture();
+      const rec = recRef.current;
+      if (!rec) return stopAllCapture();
+      // let the recogniser finish the last words instead of cutting them off
+      wantListenRef.current = false;
+      setVoiceMode("transcribing");
+      try { rec.stop(); } catch {}
+      window.setTimeout(() => { if (recRef.current === rec) rec.onend?.(); }, 1800);
       return;
     }
     setErr("");
+    setFailed(null);
+    setAsHeard("");
+    mendRef.current += 1;
+    setMending(false);
     stopSpeaking(); // the mic must not hear Leyla's own voice
     if (typeof window !== "undefined" && !window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
       setErr(C.httpsOnly);
@@ -404,7 +469,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     const isIOS = detectIOS();
     const isMobile = detectMobile();
     const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
-    if (!SR || (isMobile && serverSttRef.current)) {
+    if (!SR || serverSttRef.current) {
       startRecorderFallback();
       return;
     }
@@ -412,6 +477,31 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     const lang = langOverride || LANGS[langIdx].bcp;
     wantListenRef.current = true;
     committedTextRef.current = text.trim();
+    const before = text.trim();
+    let doneParts: string[][] = [];
+    partsRef.current = [];
+    // a computer can also record: the server's hearing helps to settle doubtful words (a phone gives the microphone to one at a time)
+    if (!isMobile && sttRef.current?.server && window.MediaRecorder) {
+      navigator.mediaDevices?.getUserMedia(MIC).then((stream) => {
+        if (!wantListenRef.current || backupRef.current) return stream.getTracks().forEach((t) => t.stop());
+        const mimeType = pickAudioMime(), chunks: Blob[] = [];
+        const recorder = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: 64_000 });
+        recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        recorder.start();
+        backupRef.current = { recorder, chunks };
+      }).catch(() => {});
+    }
+    /** listening is over: the text is there, and everything that was heard goes to be mended */
+    const finish = () => {
+      stopAnim();
+      setVoiceMode("idle");
+      const spoken = committedTextRef.current.trim();
+      const audio = endBackup(true).then(async (blob) => (blob && blob.size < 8e6 ? [before, await written(await readBase64(blob), blob.type)].filter(Boolean).join(" ") : ""));
+      audio.catch(() => {});
+      if (spoken === before) return;
+      heardRef.current = otherHearings(partsRef.current, before);
+      void mend(spoken, audio);
+    };
 
     let noSpeechCount = 0;
 
@@ -420,6 +510,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       const base = committedTextRef.current ? committedTextRef.current + " " : "";
       let sessionFinal = "";
       let sessionInterim = "";
+      let sessionParts: string[][] = [];
       const rec = new SR();
       rec.lang = sessionLang;
       rec.interimResults = true;
@@ -442,13 +533,16 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         noSpeechCount = 0;
         let finalPart = "";
         let interimPart = "";
+        sessionParts = [];
         for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
           const chunk = pickBestAlternative(r, members);
           if (!chunk) continue;
+          sessionParts.push([...new Set([chunk, ...Array.from({ length: r.length }, (_, k) => String(r[k]?.transcript || "").trim())])].filter(Boolean));
           if (r.isFinal) finalPart += (finalPart ? " " : "") + cleanSpokenTranscript(chunk, members);
           else interimPart += (interimPart ? " " : "") + cleanSpokenTranscript(chunk, members);
         }
+        partsRef.current = [...doneParts, ...sessionParts];
         sessionFinal = finalPart;
         sessionInterim = interimPart;
         pulseRef.current = 1;
@@ -479,12 +573,16 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
           return startSession("tr-TR");
         }
         wantListenRef.current = false;
+        const kept = [committedTextRef.current, sessionFinal || sessionInterim].filter(Boolean).join(" ").trim();
+        if (kept) { setText(kept); textRef.current = kept; }
         stopAnim();
         setVoiceMode("idle");
-        if (isMobile && ["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
+        if ((isMobile || sttRef.current?.server) && ["network", "service-not-allowed", "language-not-supported"].includes(e.error) && typeof MediaRecorder !== "undefined") {
+          void endBackup(false);
           serverSttRef.current = true;
           return startRecorderFallback();
         }
+        void endBackup(false);
         setErr(
           e.error === "not-allowed"
             ? C.micDenied
@@ -503,6 +601,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
         if (tail) {
           committedTextRef.current = [committedTextRef.current, tail].filter(Boolean).join(" ");
           setText(committedTextRef.current);
+          textRef.current = committedTextRef.current;
+          doneParts = partsRef.current;
         }
         if (wantListenRef.current) {
           window.setTimeout(() => {
@@ -510,8 +610,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
           }, 90);
           return;
         }
-        stopAnim();
-        setVoiceMode("idle");
+        finish();
       };
 
       recRef.current = rec;
@@ -577,6 +676,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     if (voiceReply) unlockSpeech();
     const sentPrompt = text.trim() || C.imagePrompt;
     const sentImg = scanImg;
+    // the planner is told that the words were spoken, and what else they may have been
+    const heard = heardRef.current || partsRef.current.length || listening ? [...new Set([...(heardRef.current || []), asHeard, ...otherHearings(partsRef.current)])].filter((t) => t && t !== sentPrompt).slice(0, 4) : null;
+    forgetVoice();
     setText("");
     setScanImg(null);
     setBusy(true);
@@ -588,7 +690,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     try {
       const returned = await api<any[]>("POST", "/messages", {
         body: sentPrompt,
-        voice: false,
+        voice: Boolean(heard),
+        ...(heard ? { heard } : {}),
         lang: appLang,
         chat_id: chatRef.current || "new",
         ...(sentImg ? { image: { mime: sentImg.mime, data: sentImg.data } } : {}),
@@ -1025,7 +1128,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     rows={1}
                     autoFocus
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      setAsHeard("");
+                      if (!e.target.value.trim()) forgetVoice();
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey && (text.trim() || scanImg)) {
                         e.preventDefault();
@@ -1069,7 +1176,24 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     </button>
                   </div>
                 </div>
-                {err && <p className="px-1 text-[12px] font-semibold text-rose-ink">{err}</p>}
+                {(mending || transcribing || asHeard) && (
+                  <p role="status" className="flex items-center gap-2 px-1 text-[12.5px] text-ink-2">
+                    {asHeard && !mending ? (
+                      <>
+                        {ui("Eşidilən sözlər düzəldildi")}
+                        <button type="button" onClick={() => { setText(asHeard); setAsHeard(""); }} className="font-semibold text-lilac-ink hover:underline">{ui("Geri al")}</button>
+                      </>
+                    ) : (
+                      <><Loader2 size={13} className="animate-spin" />{ui("Səs mətnə çevrilir…")}</>
+                    )}
+                  </p>
+                )}
+                {err && (
+                  <p className="px-1 text-[12px] font-semibold text-rose-ink">
+                    {err}
+                    {failed && !transcribing && <button type="button" onClick={() => sendRecording(failed.audio, failed.mime)} className="ml-2 underline">{ui("Yenidən cəhd et")}</button>}
+                  </p>
+                )}
               </div>
 
               <input

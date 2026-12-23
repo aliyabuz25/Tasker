@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Plus, Search, Settings2, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { BOUNCY, CountUp, JELLY, SOFT } from "@/components/motion";
-import { LogoMark, Mascot } from "@/components/ui/Brand";
+import { Mascot } from "@/components/ui/Brand";
 import { TONE, type Tone } from "@/lib/data";
 import { ui } from "@/lib/ui";
 
@@ -58,7 +58,6 @@ export function Sidebar(p: Props) {
     >
       {/* brand */}
       <div className="flex items-center gap-2.5 px-1.5">
-        <LogoMark size={36} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="font-display text-[21px] font-bold tracking-[-0.02em]">Tasker</div>
           <div className="truncate text-[11.5px] font-medium text-ink-3">{p.company}</div>
@@ -194,22 +193,11 @@ export function Sidebar(p: Props) {
 
 /** Soft pastel glows drifting behind everything, with a faint dot texture. */
 export function Backdrop() {
-  const glows = [
-    { cls: "-left-40 -top-40 h-[640px] w-[640px]", color: "rgba(255,214,194,.85)", dx: "50px", dy: "30px", d: "16s" },
-    { cls: "-bottom-56 -left-32 h-[700px] w-[700px]", color: "rgba(226,217,255,.95)", dx: "40px", dy: "-40px", d: "19s" },
-    { cls: "-right-48 top-[20%] h-[620px] w-[620px]", color: "rgba(207,227,255,.8)", dx: "-40px", dy: "30px", d: "22s" },
-    { cls: "left-[30%] -bottom-72 h-[560px] w-[560px]", color: "rgba(255,241,184,.7)", dx: "30px", dy: "-30px", d: "25s" },
-  ];
+  // painted once and left alone: moving glows kept the graphics card busy all day
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden [contain:strict]">
       <div className="canvas-dots absolute inset-0" />
-      {glows.map((g, i) => (
-        <div
-          key={i}
-          className={`glow absolute animate-drift rounded-full ${g.cls}`}
-          style={{ background: `radial-gradient(closest-side, ${g.color}, rgba(255,255,255,0))`, animationDuration: g.d, ["--dx" as string]: g.dx, ["--dy" as string]: g.dy }}
-        />
-      ))}
+      <div className="glow backdrop-glow absolute inset-0" />
       <div className="grain absolute inset-0 opacity-60" />
     </div>
   );

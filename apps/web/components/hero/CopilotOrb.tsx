@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 
 export type OrbMode = "idle" | "thinking" | "done";
 
-const N = 560;
+const REST_AFTER = 5;   // seconds; a resting orb costs nothing
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 // pastel-deep stops the particles travel through (lilac → peach → sky → mint)
 const STOPS: [number, number, number][] = [
@@ -30,17 +30,20 @@ function mix(t: number): [number, number, number] {
  * The Kanbo copilot orb — a glowing pastel core wrapped in a rotating particle sphere.
  * Canvas 2D with a hand-rolled 3D projection. Particles assemble from a scattered cloud on mount,
  * swirl and ripple while "thinking", and send out a soft ring wave when the plan is ready.
- * One canvas, one rAF loop, paused when off-screen or when the tab is hidden.
+ * One canvas, one rAF loop. It slows down and stops after a few seconds and wakes under the mouse;
+ * it is also paused when off-screen or when the tab is hidden.
  */
 export function CopilotOrb({ size = 200, mode = "idle" }: { size?: number; mode?: OrbMode }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<OrbMode>(mode);
   const waveAt = useRef(-1);
+  const wakeRef = useRef<(() => void) | null>(null);
   const reduce = useReducedMotion();
 
   useEffect(() => {
     if (mode === "done" && modeRef.current !== "done") waveAt.current = performance.now();
     modeRef.current = mode;
+    wakeRef.current?.();
   }, [mode]);
 
   useEffect(() => {
@@ -48,7 +51,8 @@ export function CopilotOrb({ size = 200, mode = "idle" }: { size?: number; mode?
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const N = size < 60 ? 160 : 420;
+    const dpr = Math.min(size < 60 ? 2 : 1.5, window.devicePixelRatio || 1);
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -83,20 +87,24 @@ export function CopilotOrb({ size = 200, mode = "idle" }: { size?: number; mode?
     let raf = 0;
     let visible = true;
     let spin = 0;
+    let clock = 0; // runs with the turning, so everything comes to rest together
     let speed = 0.25;
     let energy = 0; // 0 calm → 1 thinking
     let last = start;
+    let wake = start; // when it was last given a reason to turn
+    let running = true;
 
     function frame(now: number) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const m = modeRef.current;
-      const targetSpeed = m === "thinking" ? 1.6 : m === "done" ? 0.45 : 0.3;
+      const targetSpeed = m === "thinking" ? 1.6 : now - wake > REST_AFTER * 1000 ? 0 : 0.35;
+      clock += dt * Math.min(1, speed / 0.25);
       speed += (targetSpeed - speed) * Math.min(1, dt * 3);
       energy += ((m === "thinking" ? 1 : 0) - energy) * Math.min(1, dt * 2.5);
       spin += speed * dt;
-      const t = (now - start) / 1000;
-      const assemble = reduce ? 1 : Math.min(1, t / 1.5);
+      const t = clock;
+      const assemble = reduce ? 1 : Math.min(1, (now - start) / 1500);
 
       ctx!.clearRect(0, 0, size, size);
 
@@ -176,10 +184,21 @@ export function CopilotOrb({ size = 200, mode = "idle" }: { size?: number; mode?
         ctx!.fill();
       }
 
-      if (!reduce && visible) raf = requestAnimationFrame(frame);
+      const resting = m !== "thinking" && now - wake > REST_AFTER * 1000 && speed < 0.004 && energy < 0.01 && waveAt.current < 0;
+      running = !reduce && visible && !resting;
+      if (running) raf = requestAnimationFrame(frame);
     }
 
     raf = requestAnimationFrame(frame);
+    const go = () => {
+      wake = performance.now();
+      if (running || reduce || !visible) return;
+      running = true;
+      last = wake;
+      raf = requestAnimationFrame(frame);
+    };
+    wakeRef.current = go;
+    canvas.addEventListener("pointerenter", go);
 
     const io = new IntersectionObserver(([e]) => {
       const was = visible;
@@ -203,6 +222,7 @@ export function CopilotOrb({ size = 200, mode = "idle" }: { size?: number; mode?
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("pointerenter", go);
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
     };

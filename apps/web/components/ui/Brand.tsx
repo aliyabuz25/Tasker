@@ -3,37 +3,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { BOUNCY } from "@/components/motion";
 
-/** The logo: three "columns" that spring up like cards on a board. */
-export function LogoMark({ size = 36, delay = 0 }: { size?: number; delay?: number }) {
-  const reduce = useReducedMotion();
-  const bars = [
-    { x: 9, h: 16, c: "#FFD6C2" },
-    { x: 16.5, h: 11, c: "#CDEFD9" },
-    { x: 24, h: 19, c: "#E2D9FF" },
-  ];
-  return (
-    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
-      <rect x="0" y="0" width="36" height="36" rx="11" fill="#23212B" />
-      {bars.map((b, i) => (
-        <motion.rect
-          key={i}
-          x={b.x}
-          y={27 - b.h}
-          width="5.5"
-          height={b.h}
-          rx="2.75"
-          fill={b.c}
-          style={{ originY: 1, transformBox: "fill-box" }}
-          initial={reduce ? false : { scaleY: 0 }}
-          animate={{ scaleY: 1 }}
-          transition={{ ...BOUNCY, delay: delay + 0.12 + i * 0.08 }}
-        />
-      ))}
-      <circle cx="26.75" cy="6.5" r="2" fill="#FFF1B8" />
-    </svg>
-  );
-}
-
 /** Sticky-note mascot — bobs gently, blinks, and its shadow squashes with each bob. */
 export function Mascot({ size = 74 }: { size?: number }) {
   return (

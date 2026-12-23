@@ -44,10 +44,10 @@
   --radius-chunk: 22px;
 
   /* ambient loops — CSS keyframes run on the compositor, so they stay smooth under load */
-  --animate-ping-soft: ping-soft 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-bob: bob 2.8s ease-in-out infinite;
-  --animate-shadow-squash: shadow-squash 2.8s ease-in-out infinite;
-  --animate-blink: blink 3.6s linear infinite;
+  --animate-ping-soft: ping-soft 1.8s cubic-bezier(0, 0, 0.2, 1) 4;
+  --animate-bob: bob 2.8s ease-in-out 4;
+  --animate-shadow-squash: shadow-squash 2.8s ease-in-out 4;
+  --animate-blink: blink 3.6s linear 3;
   --animate-typing: typing 0.9s ease-in-out infinite;
   --animate-spin-slow: spin 6s linear infinite;
   --animate-float: float 2.4s ease-in-out infinite;
@@ -191,6 +191,13 @@
     radial-gradient(60% 80% at 100% 0%, rgba(255, 214, 194, 0.55), transparent 60%),
     radial-gradient(70% 90% at 50% 120%, rgba(207, 227, 255, 0.6), transparent 60%),
     #fffdfa;
+}
+.backdrop-glow {
+  background:
+    radial-gradient(circle 320px at 160px 160px, rgba(255, 214, 194, 0.85), transparent),
+    radial-gradient(circle 350px at 222px calc(100% - 126px), rgba(226, 217, 255, 0.95), transparent),
+    radial-gradient(circle 310px at calc(100% - 118px) calc(20% + 310px), rgba(207, 227, 255, 0.8), transparent),
+    radial-gradient(circle 280px at calc(30% + 280px) calc(100% + 8px), rgba(255, 241, 184, 0.7), transparent);
 }
 .grain {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.14 0 0 0 0 0.13 0 0 0 0 0.17 0 0 0 .45 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
