@@ -49,6 +49,9 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
   const reminders = remindersOf(p);
   // who can be reminded of this task: the people on it, and me
   const around = [...new Set<string>([...(p.assignee_ids || []), meId])].map((id) => ({ id, name: name(id) })).filter((x) => x.name);
+  // whom the reminders reach, said only when somebody else is on the task
+  const mineOnly = around.length === 1 && around[0].id === meId;
+  const everyone = mineOnly ? [] : around.map((x) => x.id).filter((id) => !p.only_them || id !== meId || p.assignee_ids?.includes(meId));
   const steps: string[] = Array.isArray(p.subtasks) ? p.subtasks : [];
   const waiting = needsPick(p);
 
@@ -157,11 +160,11 @@ export function PlanCard({ card, members, lang, busy, onAccept, onEdit, onDiscar
             )}
           </div>
           {reminders.length ? (
-            <ReminderList list={reminders} dueIso={p.all_day ? null : iso} lang={lang} nameOf={name} onRemove={state === "pending" ? (i) => onReminders(reminders.filter((_, k) => k !== i)) : undefined} />
+            <ReminderList list={reminders} dueIso={p.all_day ? null : iso} lang={lang} nameOf={name} everyone={everyone} onRemove={state === "pending" ? (i) => onReminders(reminders.filter((_, k) => k !== i)) : undefined} />
           ) : (
             <p className="text-[12.5px] text-ink-3">{ui("Bu tapşırıq üçün xatırlatma yoxdur.")}</p>
           )}
-          {adding && state === "pending" && <ReminderAdder dueIso={p.all_day ? null : iso} people={around} taken={reminders.map((r) => r.remind_at)} disabled={busy} onAdd={(r) => onReminders([...reminders, r])} />}
+          {adding && state === "pending" && <ReminderAdder dueIso={p.all_day ? null : iso} people={around} taken={reminders.map((r) => r.remind_at)} disabled={busy} onAdd={(r) => onReminders([...reminders, p.only_them && !r.user_ids ? { ...r, user_ids: around.map((x) => x.id) } : r])} />}
         </section>
       )}
 

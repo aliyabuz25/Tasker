@@ -42,11 +42,10 @@ import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Backdrop, Sidebar } from "@/components/Sidebar";
-import { BounceText, CountUp } from "@/components/motion";
+import { BounceText } from "@/components/motion";
 import { BlobTabs } from "@/components/ui/BlobTabs";
-import { PingDot } from "@/components/ui/Brand";
 import { InkButton, Segmented, Switch } from "@/components/ui/Controls";
-import { PeopleStack, ProgressRing, Stat } from "@/components/ui/Stats";
+import { PeopleStack } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
 import { Timeline } from "@/components/views/Timeline";
 import { Celebrate, type Finished } from "@/components/Celebrate";
@@ -711,10 +710,8 @@ export default function App() {
   const tally = (list: ApiTask[]) => ({ done: list.filter((t) => t.status === "done").length, total: list.length });
   const alive = shownTasks.filter((t) => t.status !== "cancelled");
   const mineToday = tally(alive.filter((t) => t.due_at && dayKey(t.due_at) === today && t.assignees.some((a) => a.user_id === me.id)));
-  const allToday = tally(teamTasks.filter((t) => t.due_at && dayKey(t.due_at) === today));
   const week = tally(teamTasks.filter((t) => t.due_at && dayKey(t.due_at) >= monday && dayKey(t.due_at) <= addDays(monday, 6)));
   const nextTasks = teamFolded.filter((t) => isOpen(t) && t.due_at && !isLate(t)).sort((a, b) => +new Date(a.due_at!) - +new Date(b.due_at!)).slice(0, 3);
-  const shipped = Array.from({ length: 8 }, (_, i) => addDays(today, i - 7)).map((d) => teamTasks.filter((t) => t.status === "done" && t.completed_at && dayKey(t.completed_at) === d).length);
   const everything = foldSeries(alive);
   const teams = [
     { id: null as string | null, name: L.allBranches, tone: "peach" as Tone, ...tally(everything) },
@@ -725,7 +722,6 @@ export default function App() {
   const here = NAV.find((n) => n.id === view)!;
   // on a tab the title says whose work this is; the other pages have no tab, so there it is the page's own name
   const title = TABS.includes(view) ? (branchFilter ? team.name : co.name) : here.label;
-  const progress = Math.round((doneCount / Math.max(1, openCount + doneCount)) * 100);
   const canInvite = co.role !== "employee";
   const roleName = ui(co.role === "owner" ? "Admin / Sahib" : co.role === "manager" ? "Menecer" : "İşçi");
   const pickTeam = (id: string | null) => setBranchFilter(id);
@@ -818,36 +814,6 @@ export default function App() {
             </div>
 
             <div className="hidden shrink-0 items-center gap-2.5 md:flex">
-              <div className="hidden items-center gap-2.5 xl:flex">
-                <Stat delay={0.2}>
-                  <span className="relative grid place-items-center">
-                    <ProgressRing value={progress} />
-                    <span className="absolute font-display text-[10.5px] font-bold tabular">{progress}</span>
-                  </span>
-                  <span className="leading-tight">
-                    <span className="block text-[11px] font-medium text-ink-3">{ui("İrəliləyiş")}</span>
-                    <span className="block font-display text-[16px] font-bold tabular"><CountUp value={doneCount} duration={0.9} /><span className="text-ink-3">/{openCount + doneCount}</span></span>
-                  </span>
-                </Stat>
-                <Stat delay={0.26}>
-                  <span className="leading-tight">
-                    <span className="block text-[11px] font-medium text-ink-3">{ui("Bu gün")}</span>
-                    <span className="block font-display text-[16px] font-bold tabular"><CountUp value={allToday.done} duration={0.9} /><span className="text-ink-3">/{allToday.total}</span></span>
-                  </span>
-                  {allToday.total > 0 && (
-                    <span className="grid grid-flow-col grid-rows-2 gap-[3px]" aria-hidden="true">
-                      {Array.from({ length: Math.min(allToday.total, 10) }).map((_, i) => (
-                        <span key={i} className={`h-[9px] w-[9px] rounded-[3px] ${i < Math.round((allToday.done / allToday.total) * Math.min(allToday.total, 10)) ? "bg-ink" : "bg-ink/10"}`} />
-                      ))}
-                    </span>
-                  )}
-                </Stat>
-                <span className="mx-1 h-7 w-px bg-line" />
-              </div>
-              <button type="button" onClick={() => switchView("alarms")} aria-label={L.alarms} className="relative grid h-9 w-9 place-items-center rounded-[13px] border border-line bg-white text-ink-2 hover:text-ink">
-                <BellRing size={17} />
-                {remindersCount ? <PingDot className="absolute right-[7px] top-[7px]" /> : null}
-              </button>
               <button type="button" onClick={() => switchView("team")} aria-label={L.team} className="hidden lg:block">
                 <PeopleStack names={members.map((m) => m.full_name)} max={5} size={32} />
               </button>
@@ -900,7 +866,6 @@ export default function App() {
                 }}
                 onAddTask={(col) => setQuickCreateStatus(({ backlog: "todo", progress: "in_progress", review: "review", done: "done" } as Record<ColumnId, ApiTask["status"]>)[col])}
                 facts={{ week, next: nextTasks.map((t) => ({ id: t.id, title: t.title, when: dueText(t), icon: t.icon })) }}
-                shipped={shipped}
                 onOpenChat={() => setVoiceOpen(true)}
                 onPlan={() => switchView("day")}
               />

@@ -168,10 +168,6 @@ export function Sidebar(p: Props) {
             <span key={i} className={`h-1.5 flex-1 rounded-full ${i < Math.round(part / 10) || (!p.today.total) ? "bg-ink" : "bg-ink/15"}`} />
           ))}
         </span>
-        <span className="relative mt-1.5 flex justify-between text-[10.5px] font-semibold text-ink-2 tabular">
-          <span>{ui("Bu gün")}</span>
-          <span>{p.today.done}/{p.today.total}</span>
-        </span>
       </motion.button>
 
       {/* me */}

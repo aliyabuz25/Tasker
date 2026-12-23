@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 (who is reminded, less on the screen)
+- **"Remind her"** reaches her alone. A task given to somebody else used to remind its author as well, and the card did not say so. With several people in one message each pronoun goes to the person named before it; the card shows "Kimə" whenever somebody else is involved.
+- An hour that was asked for and is missing from the plan is found by code and planned again; a daily series may end on the day the user names; hourly pings stop before the event itself.
+- **Interface:** the counters in the header, the second "add task" button of every column, the chart under the finished tasks and the second way to the alarms are gone: each stood somewhere else already. A regular series on a card is one line that opens to all its times.
+
 ## 2026-12-23 (voice, speed, plain wordmark)
 - **Voice chat:** misheard words are mended by the connected AI from everything the recogniser heard, the names of the team and the open tasks (`POST /transcribe/fix`). On a computer the server's own speech-to-text, when connected, listens along as a second opinion. The corrected text can be undone, and a text that does not match what was heard is never used.
 - The planner now knows that a message was spoken. The last words are no longer cut off when the microphone is stopped; a failed recording is kept and can be sent again; silence no longer turns into made-up sentences; ordinary words such as "anbar" no longer become names.

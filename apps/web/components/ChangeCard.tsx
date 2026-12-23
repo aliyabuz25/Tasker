@@ -79,7 +79,7 @@ export function ChangeCard({ card, members, lang, busy, onApply, onDiscard, onSh
       )}
       {Array.isArray(set.reminders) && (
         <div className="mt-3 text-[13px]">
-          {set.reminders.length ? <ReminderList list={set.reminders} lang={lang} /> : <span className="text-ink-2">{ui("Bütün xatırlatmalar silinəcək")}</span>}
+          {set.reminders.length ? <ReminderList list={set.reminders} lang={lang} nameOf={(id) => members.find((m) => m.id === id)?.full_name || ""} /> : <span className="text-ink-2">{ui("Bütün xatırlatmalar silinəcək")}</span>}
         </div>
       )}
       {pending && p.action !== "complete" && items.some((x) => x.series) && <div className="mt-3"><ScopePicker value={scope} onChange={setScope} disabled={busy} /></div>}

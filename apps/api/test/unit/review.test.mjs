@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { reviewAnswer, cleanEdits, countUntil, cleanRepeat, notSavedYet, firstTen, askedHour } from '../../src/parse.js';
+import { reviewAnswer, cleanEdits, countUntil, cleanRepeat, notSavedYet, firstTen, askedHour, toCard } from '../../src/parse.js';
 
 const now = new Date('2026-12-22T10:00:00+04:00');
 const members = [{ id: 'me', full_name: 'Murat Aydın' }, { id: 'can', full_name: 'Can Öztürk' }];
@@ -80,7 +80,7 @@ test('a wrong answer gets one correction round; a failed round keeps the first a
   } finally { srv.close(); }
 });
 test('until decides how many pings there are', () => {
-  const n = (remind_at, repeat) => countUntil({ tasks: [T({ reminders: [{ remind_at, repeat }] })] }).tasks[0].reminders[0].repeat.count;
+  const n = (remind_at, repeat) => countUntil({ tasks: [T({ reminders: [{ remind_at, repeat }] })] }, now).tasks[0].reminders[0].repeat.count;
   assert.equal(n('2026-12-31T09:00:00+04:00', { every: 'hour', step: 1, count: 4, until: '2026-12-31T13:59:00+04:00' }), 5);
   assert.equal(n('2026-12-23T10:00:00+04:00', { every: 'day', count: 7, until: '2026-12-30T23:59:00+04:00' }), 8);
   assert.equal(n('2026-12-23T10:00:00+04:00', { every: 'week', weekdays: [1, 3, 5], count: 2, until: '2027-01-05T00:00:00+04:00' }), 6);
@@ -230,4 +230,24 @@ test('"am I free at 10" is looked up by code', () => {
   assert.match(askedHour('yarın saat 12 boş muyum', t, 'me', now), /nothing at that time/);
   assert.equal(askedHour('yarın boş muyum', t, 'me', now), '');
   assert.equal(askedHour('yarın saat 10 toplantı ekle', t, 'me', now), '');
+});
+test('a daily series may end early when the message names that day', () => {
+  const t = T({ title: 'İmtahan', due_at: '2026-12-31T14:00:00+04:00', reminders: [{ remind_at: '2026-12-22T20:00:00+04:00', repeat: { every: 'day', count: 8 } }] });
+  const say = text => reviewAnswer({ reply: 'Tamam.', tasks: [t] }, { ...ctx, text });
+  assert.deepEqual(say('31 dekabrda 14:00-da imtahanım var. 29 dekabradək hər gün 20:00-da xatırlat'), []);
+  assert.match(say('31 dekabrda 14:00-da imtahanım var. Hər gün 20:00-da xatırlat')[0] || '', /daily reminder ends/);
+});
+test('an hour that was asked for and forgotten is found', () => {
+  const due = '2026-12-31T14:00:00+04:00', day = h => ({ remind_at: `2026-12-22T${h}:00+04:00`, repeat: { every: 'day', count: 9 } });
+  const say = (text, reminders) => reviewAnswer({ reply: 'Tamam.', tasks: [T({ title: 'İmtahan', due_at: due, reminders })] }, { ...ctx, text }).filter(w => /names/.test(w));
+  const both = '31 dekabrda 14:00-da imtahanım var. Hər gün 12:00 və 20:00-da xatırlat';
+  assert.deepEqual(say(both, [day('12:00'), day('20:00')]), []);
+  assert.match(say(both, [day('12:00')])[0], /20:00/);
+  assert.deepEqual(say('31 dekabrda 14:00-da imtahanım var. Hər gün 12:00-dan 21:00-dək 2 saatdan bir xatırlat', [day('12:00')]), []);
+  assert.deepEqual(say('31 dekabrda 13:00 yox 14:00-da imtahanım var, 12:00-da xatırlat', [day('12:00')]), []);
+});
+test('hourly pings stop before the event itself', () => {
+  const card = (count, kind) => toCard({ title: 'x', kind, due_at: '2026-12-31T10:00:00.000Z', reminders: [{ remind_at: '2026-12-31T08:00:00.000Z', repeat: { every: 'hour', step: 1, count } }] }, now).reminders[0].repeat;
+  assert.equal(card(3).count, 2);
+  assert.equal(card(2).count, 2);
 });

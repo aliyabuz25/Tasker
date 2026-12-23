@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertCircle, ArrowRight, ArrowUp, Calendar, Check, ChevronDown, CircleDashed, Eye, Flame, ListChecks, Loader, MessageCircle, Plus, Repeat, Rocket } from "lucide-react";
+import { AlertCircle, ArrowRight, ArrowUp, Calendar, Check, ChevronDown, CircleDashed, Eye, Flame, ListChecks, Loader, MessageCircle, Plus, Repeat } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Copilot, type Facts } from "@/components/hero/Copilot";
-import { BOUNCY, CountUp, JELLY } from "@/components/motion";
+import { BOUNCY, JELLY } from "@/components/motion";
 import { Emoji } from "@/components/ui/Emoji";
 import { PeopleStack } from "@/components/ui/Stats";
 import { COLUMNS, TONE, type ColumnId, type Task } from "@/lib/data";
@@ -18,8 +18,6 @@ type Props = {
   hops: Record<string, number>;
   lang?: string;
   facts: Facts;
-  /** finished tasks on each of the last days, oldest first */
-  shipped: number[];
   onAdvance: (id: string) => void;
   onDropTask: (id: string, col: ColumnId) => void;
   onSelectTask: (id: string) => void;
@@ -38,7 +36,7 @@ const COLUMN_ICON: Record<ColumnId, ReactNode> = {
 // the cards fly in when the app opens; not again on every search, filter or visit to this page
 let opened = false;
 
-export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onDropTask, onSelectTask, onAddTask, onOpenChat, onPlan }: Props) {
+export function Board({ tasks, hops, lang = "az", facts, onAdvance, onDropTask, onSelectTask, onAddTask, onOpenChat, onPlan }: Props) {
   const reduce = useReducedMotion();
   const [first, setFirst] = useState(!opened);
   useEffect(() => { const h = setTimeout(() => { opened = true; setFirst(false); }, 1500); return () => clearTimeout(h); }, []);
@@ -114,17 +112,15 @@ export function Board({ tasks, hops, lang = "az", facts, shipped, onAdvance, onD
                     onSelect={() => onSelectTask(task.id)}
                   />
                 ))}
-                {items.length === 0 && <div className="grid h-24 place-items-center rounded-[20px] border-2 border-dashed border-ink/10 text-[12.5px] font-medium text-ink-2">{ui("Boşdur")}</div>}
+                {items.length === 0 && (col.id === "done" ? (
+                  <div className="grid h-24 place-items-center rounded-[20px] border-2 border-dashed border-ink/10 text-[12.5px] font-medium text-ink-2">{ui("Boşdur")}</div>
+                ) : (
+                  <button type="button" onClick={() => onAddTask(col.id)} className="flex h-24 items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-ink/10 text-[12.5px] font-semibold text-ink-2 transition-colors hover:border-ink/20 hover:bg-white/50 hover:text-ink">
+                    <Plus size={14} strokeWidth={2.6} />
+                    {ui("Tapşırıq əlavə et")}
+                  </button>
+                ))}
               </div>
-
-              {col.id === "done" ? (
-                !doneOpen && shipped.some(Boolean) && <Shipped days={shipped} onAll={items.length > 1 ? () => setDoneOpen(true) : undefined} />
-              ) : (
-                <button type="button" onClick={() => onAddTask(col.id)} className="mt-2.5 flex h-10 items-center justify-center gap-1.5 rounded-[16px] border-2 border-dashed border-ink/10 text-[12.5px] font-semibold text-ink-2 transition-colors hover:border-ink/20 hover:bg-white/50 hover:text-ink">
-                  <Plus size={14} strokeWidth={2.6} />
-                  {ui("Tapşırıq əlavə et")}
-                </button>
-              )}
             </motion.section>
           );
         })}
@@ -236,31 +232,5 @@ function TaskCard({ task, enter, delay, overdueLabel, onAdvance, onSelect }: { t
         <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 -top-2 z-10 grid h-[28px] w-[28px] -rotate-8 place-items-center"><Emoji e={task.icon} size={30} /></span>
       )}
     </motion.div>
-  );
-}
-
-/** Under the finished pile: how many tasks were finished on each of the last days. */
-function Shipped({ days, onAll }: { days: number[]; onAll?: () => void }) {
-  const reduce = useReducedMotion();
-  const top = Math.max(...days);
-  return (
-    <div className="mt-3 rounded-[20px] bg-white/60 p-3.5">
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[10px] bg-mint-deep text-white shadow-[inset_0_-2px_0_rgba(0,0,0,.15)]"><Rocket size={14} strokeWidth={2.4} /></span>
-        <div className="min-w-0 leading-tight">
-          <div className="text-[11.5px] font-semibold text-ink-2">{ui(`Son ${days.length} gündə bitən`)}</div>
-          <div className="font-display text-[20px] font-bold tracking-[-0.02em] tabular"><CountUp value={days.reduce((a, b) => a + b, 0)} delay={0.4} duration={0.9} /></div>
-        </div>
-      </div>
-      <div className="mt-3 flex h-14 items-end gap-1.5" aria-hidden="true">
-        {days.map((n, i) => (
-          <motion.span key={i} style={{ height: `${Math.max(8, (n / top) * 100)}%`, originY: 1 }} initial={reduce ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ ...BOUNCY, delay: 0.5 + i * 0.05 }} className={`flex-1 rounded-[7px] ${!n ? "bg-mint-deep/15" : i === days.length - 1 ? "bg-mint-deep" : "bg-mint-deep/45"}`} />
-        ))}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-ink-2">
-        {onAll ? <button type="button" onClick={onAll} className="text-mint-ink hover:underline">{ui("Hamısına bax")}</button> : <span />}
-        <span>{ui("Bu gün")}</span>
-      </div>
-    </div>
   );
 }

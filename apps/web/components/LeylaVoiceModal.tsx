@@ -1440,6 +1440,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                               dueIso={remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null}
                               lang={appLang}
                               nameOf={(id) => members.find((m) => m.id === id)?.full_name || ""}
+                              everyone={selected.size === 1 && selected.has(meId) ? [] : [...new Set([...selected, ...(draft.proposal?.only_them ? [] : [meId])])]}
                               onRemove={(i) => setRems(rems.filter((_, k) => k !== i))}
                             />
                           )}
@@ -1448,7 +1449,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                               dueIso={remindAt ? new Date(remindAt + ":00+04:00").toISOString() : null}
                               people={members.filter((m) => selected.has(m.id) || m.id === meId).map((m) => ({ id: m.id, name: m.full_name }))}
                               taken={rems.map((r) => r.remind_at)}
-                              onAdd={(r) => setRems([...rems, r])}
+                              onAdd={(r) => setRems([...rems, draft.proposal?.only_them && !r.user_ids ? { ...r, user_ids: [...new Set([...selected, meId])] } : r])}
                             />
                           )}
                         </div>

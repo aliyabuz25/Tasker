@@ -14,7 +14,7 @@ import { cleanPhone, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
-import { suggestSteps, translateTexts, parseMessage, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
+import { suggestSteps, translateTexts, parseMessage, onlyThem, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
@@ -1042,7 +1042,7 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
   }));
   const seen = new Set(tasks.map(t => t.id)), saved = pings.filter(r => r.mine || seen.has(r.task_id));
   const folded = foldSeries(tasks).slice(0, 80);
-  const drafts = oneMove(await parseMessage(body, members, uid, log, cfg, folded, history, image && { mime: image.mime, data: image.data }, lang, saved));   // outside the transaction: may take seconds
+  const drafts = onlyThem(oneMove(await parseMessage(body, members, uid, log, cfg, folded, history, image && { mime: image.mime, data: image.data }, lang, saved)), body, uid, tasks, members);   // outside the transaction: may take seconds
   const movable = [...tasks, ...saved.filter(r => !r.task_id).map(r => ({ id: r.id, title: String(r.note || '').split('\n')[0] || T.ping, due_at: r.remind_at, ping: true }))];
   const cards = drafts.filter(d => d.kind !== 'reply'), n = cards.length;
   return tx(uid, async c => {
@@ -1150,13 +1150,13 @@ async function confirmDraft(c, m, edits, uid, req) {
     icon: cleanIcon(d.icon) || taskIcon(d.title), color: cleanColor(d.color), energy: cleanEnergy(d.energy), all_day, assignees: d.assignee_ids, subtasks: d.subtasks };
   let t;
   if (rule) {   // a repeating task: every occurrence gets the reminders at the same distance
-    const made = await createSeries(c, { ...x, alarms: alarmsFrom(d.reminders, d.due_at), remind_creator: true }, rule);
+    const made = await createSeries(c, { ...x, alarms: alarmsFrom(d.reminders, d.due_at), remind_creator: !d.only_them }, rule);
     if (!made.length) throw fail(400, 'Bu təkrar qaydası heç bir günə düşmür');
     t = made[0]; d.due_at = t.due_at;
   } else {
     t = await insertTask(c, x);
     // the reminders asked for on the card, up to 60 pings each (L-040); a task without them has none
-    d.reminders = await saveReminders(c, { list: d.reminders, users: [uid, ...d.assignee_ids], co: m.company_id, taskId: t.id, note: d.title, uid });
+    d.reminders = await saveReminders(c, { list: d.reminders, users: d.only_them ? d.assignee_ids : [uid, ...d.assignee_ids], co: m.company_id, taskId: t.id, note: d.title, uid });
   }
   await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, { ...d, task_id: t.id }]);
   return { t, d };

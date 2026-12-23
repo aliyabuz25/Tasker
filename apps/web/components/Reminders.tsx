@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Plus, X } from "lucide-react";
+import { Bell, ChevronDown, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { fromBakuInput, toBakuInput } from "@/lib/alarms";
 import { reminderTimes, type Reminder, type Repeat } from "@/lib/reminders";
@@ -53,27 +53,38 @@ function rowsOf(list: Reminder[]): Row[] {
   return rows.flatMap((x) => (!x.r.repeat && x.times.length === 2 ? x.at.map((i, k) => ({ r: list[i], at: [i], times: [x.times[k]] })) : [x]));   // two are quicker to read as two lines
 }
 
-/** The reminders of a card: from when until when, how often, and every single time. */
-export function ReminderList({ list, dueIso, lang, nameOf, onRemove }: { list: Reminder[]; dueIso?: string | null; lang: string; nameOf?: (id: string) => string; onRemove?: (i: number) => void }) {
+/** The reminders of a card: from when until when, how often, and to whom. A regular series opens to every single time; single times of one day are always shown.
+ * everyone: who gets a reminder without people of its own; left out when that goes without saying. */
+export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], onRemove }: { list: Reminder[]; dueIso?: string | null; lang: string; nameOf?: (id: string) => string; everyone?: string[]; onRemove?: (i: number) => void }) {
   const rows = rowsOf(list), total = rows.reduce((n, x) => n + x.times.length, 0);
+  const [open, setOpen] = useState<string[]>([]);
+  const whoOf = (r: Reminder) => (r.user_ids?.length ? r.user_ids : everyone).map((id) => nameOf?.(id)).filter(Boolean).join(", ");
+  const same = rows.length > 0 && rows.every((x) => whoOf(x.r) === whoOf(rows[0].r)) ? whoOf(rows[0].r) : null;   // one line for all instead of one under each
+  const foot = [rows.length > 1 && total > rows.length && ui(`Cəmi ${total} xatırlatma`), same && `${ui("Kimə")}: ${same}`].filter(Boolean).join(" · ");
   return (
     <ul className="flex flex-col gap-2.5">
       {rows.map(({ r, at, times }) => {
         const many = times.length > 1, last = times[times.length - 1];
         const past = onRemove && +last < Date.now() - 60e3;
         const lead = many ? "" : leadText(r.remind_at, dueIso);
-        const who = (r.user_ids || []).map((id) => nameOf?.(id)).filter(Boolean).join(", ");
+        const who = same === null ? whoOf(r) : "";
+        const key = r.remind_at + at[0], regular = Boolean(r.repeat), shown = !regular || open.includes(key);
+        const often = [r.repeat ? repeatText(r.repeat, lang) : gapText(times), ui(`${times.length} dəfə`)].filter(Boolean).join(", ");
         return (
-          <li key={r.remind_at + at[0]} className="flex items-start gap-2 text-[13px] leading-snug">
+          <li key={key} className="flex items-start gap-2 text-[13px] leading-snug">
             <Bell size={13} className="mt-[3px] shrink-0 text-lilac-deep" aria-hidden="true" />
             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <div className={`tabular ${past ? "text-ink-3 line-through" : "text-ink"}`}>
                 {rangeText(times, lang)}
                 {lead && <span className="text-ink-3"> · {lead}</span>}
               </div>
-              {many && <div className="text-[12.5px] text-ink-3 tabular">{[r.repeat ? repeatText(r.repeat, lang) : gapText(times), ui(`${times.length} dəfə`)].filter(Boolean).join(", ")}</div>}
-              {many && <TimeChips times={times} lang={lang} onRemove={onRemove && at.length > 1 ? (i) => onRemove(at[i]) : undefined} />}
-              {who && <div className="text-[12.5px] text-ink-3">{ui("Yalnız")}: {who}</div>}
+              {many && (regular ? (
+                <button type="button" aria-expanded={shown} onClick={() => setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]))} className="inline-flex items-center gap-1 text-left text-[12.5px] text-ink-3 tabular transition hover:text-ink">
+                  {often} <ChevronDown size={13} className={`shrink-0 transition-transform ${shown ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+              ) : <div className="text-[12.5px] text-ink-3 tabular">{often}</div>)}
+              {many && shown && <TimeChips times={times} lang={lang} onRemove={onRemove && at.length > 1 ? (i) => onRemove(at[i]) : undefined} />}
+              {who && <div className="text-[12.5px] text-ink-3">{ui("Kimə")}: {who}</div>}
               {past && <div className="text-[12px] font-semibold text-rose-ink">{ui("Vaxtı keçib")}</div>}
             </div>
             {onRemove && at.length === 1 && (
@@ -84,7 +95,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, onRemove }: { list: R
           </li>
         );
       })}
-      {rows.length > 1 && total > rows.length && <li className="text-[12.5px] text-ink-3 tabular">{ui(`Cəmi ${total} xatırlatma`)}</li>}
+      {foot && <li className="text-[12.5px] text-ink-3 tabular [overflow-wrap:anywhere]">{foot}</li>}
     </ul>
   );
 }

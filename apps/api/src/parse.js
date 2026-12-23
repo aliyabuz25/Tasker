@@ -310,7 +310,7 @@ const TOOL = {
         remind_at: { type: ['string', 'null'], description: 'ISO 8601 with offset: when it comes, or the FIRST time when it repeats (no time said: 10:00 Asia/Baku on the first matching day, today included while 10:00 is still to come)' },
         repeat: { type: ['object', 'null'], description: 'null for a single ping. every: minute|hour|day|week|month; step: only for hour and minute, the gap between two pings ("2 saatte bir" -> hour, step 2; "yarım saatte bir" -> minute, step 30; "saat başı" -> hour, step 1); count: pings in total, for a window the first and the last hour both count (10:00-18:00 every 2 hours -> 5; no end said: until 18:00, or 5); ("3 gün" -> day,3; "hər gün" with no end -> day,7, for a task with a date instead until = the end of the day before it; "hər bazar ertəsi" -> week,4,[1]; "hafta içi her gün / every weekday" -> week with weekdays [1,2,3,4,5]; ""hər həftə" -> week,4; "hər ayın 1-i" -> month,3,month_day 1); weekdays 0=Sunday..6',
           properties: { every: { type: 'string', enum: ['minute', 'hour', 'day', 'week', 'month'] }, step: { type: ['integer', 'null'] }, until: { type: ['string', 'null'], description: 'ISO 8601: the last moment a ping may come. Give it whenever the end is a time or a day ("until 18:00", "for two weeks", "up to the exam": just before the exam; daily pings before an event: the end of the day before); the count is then worked out from it, do not count yourself' }, count: { type: 'integer' }, weekdays: { type: 'array', items: { type: 'integer' } }, month_day: { type: ['integer', 'null'] } } },
-        user_ids: { type: 'array', items: { type: 'string' }, description: 'only for a task, only when the message says who is reminded and it is not everyone on the task ("Ayşe hazırlasın, bana hatırlat" -> the sender id); else empty' } } } },
+        user_ids: { type: 'array', items: { type: 'string' }, description: 'only for a task, only when the message says who is reminded and it is not everyone on the task ("Ayşe hazırlasın, bana hatırlat" -> the sender id; "Ayşe sunum yapacak, ona hatırlat" -> only Ayşe\'s id); else empty: then the people of the task and the sender all get it' } } } },
       task_id: { type: ['string', 'null'], description: 'only for kind "reminder" that belongs to a task from the open task list ("depo sayımı görevine yarın 9 için hatırlatma ekle"): its id; else null' },
     },
     required: ['kind', 'title', 'assignee_ids', 'due_at', 'reminders', 'priority'],
@@ -820,7 +820,8 @@ export function reviewAnswer(out, { members, senderId, now = new Date(), tasks =
       else if (times[0] < past && !gapOf(rep)) wrong.push(`"${t}": the first reminder, ${say(times[0])}, is already past; start with the next one and keep the number the user asked for`);
       else if (due && times.at(-1) > due + 60e3) wrong.push(`"${t}": the last reminder comes at ${say(times.at(-1))}, after the task itself (${say(due)}); correct the count, the first time or due_at`);
       // "every day until the exam" that stops a few days early: the usual slip of a model that counts days
-      else if (due && rep?.every === 'day' && rep.count >= 5 && due - times.at(-1) > 1.5 * 864e5 && due - times.at(-1) < 4 * 864e5) wrong.push(`"${t}": the daily reminder ends at ${say(times.at(-1))}, the task is at ${say(due)}. If the user did not say how many days, let it go on to the day before the task`);
+      else if (due && rep?.every === 'day' && rep.count >= 5 && due - times.at(-1) > 1.5 * 864e5 && due - times.at(-1) < 4 * 864e5
+        && !new RegExp(`(?<![\\d:.])${toLocal(new Date(times.at(-1))).getUTCDate()}(?![\\d:])`).test(plain)) wrong.push(`"${t}": the daily reminder ends at ${say(times.at(-1))}, the task is at ${say(due)}. If the user did not say how many days, let it go on to the day before the task`);
     }
   };
   for (const t of list) {
@@ -867,6 +868,20 @@ export function reviewAnswer(out, { members, senderId, now = new Date(), tasks =
     spans.sort((a, b) => a[0] - b[0]);
     let till = 0; const real = spans.some(([a, b]) => { const hit = a < till; till = Math.max(till, b); return hit; });
     if (!real) wrong.push('the reply says that something clashes, but nothing overlaps: look at the days and hours again and take that sentence out');
+  }
+  // "every day at 10:00 and 20:00": an hour that was asked for and stands nowhere in the drafts was forgotten. Ends of a span ("21:00-dək") may fall between two pings
+  if (list.length && !editList(out).length && REMINDS.test(plain)) {
+    const hhmm = ms => { const l = toLocal(new Date(ms)); return l.getUTCHours() * 60 + l.getUTCMinutes(); }, there = new Set();
+    for (const t of list) {
+      const due = at(t.due_at);
+      if (due) { there.add(hhmm(due)); there.add(hhmm(due + (cleanDuration(t.duration_min) || 0) * 60e3)); }
+      for (const r of [...(Array.isArray(t.reminders) ? t.reminders : []), ...(t.remind_at ? [t] : [])]) if (at(r?.remind_at)) for (const x of repeatTimes(r.remind_at, cleanRepeat(r.repeat))) there.add(hhmm(+x));
+    }
+    for (const m of plain.matchAll(/(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/g)) {
+      const before = plain.slice(0, m.index), after = plain.slice(m.index + m[0].length);
+      if (there.has(+m[1] * 60 + +m[2]) || /(?:[-–—]|\b(?:to|until|till|by|bis|a)|(?<=\s)до)\s*$/.test(before) || /^\s*['’-]?\s*(?:y?[ae] )?(?:dek|deki|qeder|kadar|kimi)(?!\p{L})/u.test(after) || /^\s*['’-]?(?:da|de|ta|te|a|e|ya|ye)?[\s,]*(?:yox|yok|hayir|xeyr|no|нет)(?!\p{L})/u.test(after)) continue;
+      wrong.push(`the message names ${m[0]}, but no task and no reminder stands at that time. If a reminder was asked for then, add it (two hours a day are two entries, each with its own repeat)`);
+    }
   }
   // "09:00-12:00 deep work" stays one block, also when an open task lies inside it
   for (const [, h1, m1, h2, m2] of String(text).matchAll(/(?<!\d)(\d{1,2})[:.](\d\d) ?[-–—] ?(\d{1,2})[:.](\d\d)(?!\d)/g)) {
@@ -1006,6 +1021,39 @@ export function cleanReminders(list) {
   }).filter(r => { const k = JSON.stringify(r); return r && !seen.has(k) && seen.add(k); })
     .sort((a, b) => a.remind_at.localeCompare(b.remind_at)).slice(0, MAX_REMINDERS);
 }
+const REMINDS = /xatirla[td]|hatirla[td]|yada sal|remind|напом|erinner|rappel/;
+const THEM = /(?<!\p{L})(ona|onlara)(?!\p{L})|remind(?:er)?s?(?: to| for)? (?:him|her|them)(?!\p{L})|(?<!\p{L})(ему|ей|им|ihm|ihr|ihnen|ihn|lui|leur)(?!\p{L})/u;
+const ME_TOO = /(?<!\p{L})(mene|bana|bize|hami(?:ya|miza)|herkese|hepimize|ikimize|me|us|everyone|everybody|мне|нам|всем|mir|mich|uns|moi|nous)(?!\p{L})/u;
+/** "Ayşe will present. Remind her every day": the pings are for her, not for the person who wrote it */
+export const remindsThem = text => String(text || '').split(/[.!?;\n]+/).map(norm).some(s => REMINDS.test(s) && THEM.test(s) && !ME_TOO.test(s));
+/** the first names "ona / her / ему" stand for, one per such sentence: the last person named before it ('' when nobody was) */
+function themNames(text, members) {
+  const firsts = [...new Set(members.map(m => norm(m.full_name || '').split(/\s+/)[0]).filter(w => w.length > 2))], out = [];
+  let last = '';
+  for (const raw of String(text || '').split(/[.!?;\n]+/)) {
+    const s = norm(raw), hit = remindsThem(raw) ? s.match(THEM) : null;
+    const lastIn = part => { let at = -1, who = ''; for (const f of firsts) for (const m of part.matchAll(new RegExp(`(?<!\\p{L})${f}`, 'gu'))) if (m.index > at) { at = m.index; who = f; } return who; };
+    if (hit) out.push(lastIn(s.slice(0, hit.index)) || last);
+    last = lastIn(s) || last;
+  }
+  return out;
+}
+/** marks the task cards whose reminders go only to the people of the task (only_them), and says so on changes of saved tasks */
+export function onlyThem(drafts, text, senderId, tasks = [], members = []) {
+  const jobs = drafts.filter(d => !['reply', 'edit', 'reminder'].includes(d.kind)), said = remindsThem(text), names = themNames(text, members);
+  const meant = d => jobs.length === 1 || (d.assignee_ids || []).some(id => names.includes(norm(members.find(m => m.id === id)?.full_name || '-').split(/\s+/)[0]));
+  for (const d of jobs) {
+    const who = d.assignee_ids || [], rs = d.reminders || [];
+    if (!rs.length || who.includes(senderId) || !(who.length || d.ambiguous?.length)) continue;
+    const exact = who.length > 0 && rs.every(r => r.user_ids?.length === who.length && r.user_ids.every(id => who.includes(id)));
+    if (exact || (said && meant(d) && rs.every(r => !r.user_ids?.length))) { d.only_them = true; d.reminders = rs.map(({ user_ids, ...r }) => r); }
+  }
+  if (said) for (const d of drafts) if (d.kind === 'edit' && d.set?.reminders?.length) {
+    const who = d.set.assignee_ids || [...new Set((d.task_ids || []).flatMap(id => tasks.find(t => t.id === id)?.assignee_ids || []))];
+    if (who.length && !who.includes(senderId)) d.set.reminders = d.set.reminders.map(r => (r.user_ids?.length ? r : { ...r, user_ids: who }));
+  }
+  return drafts;
+}
 // what a card holds; cards saved before tasks and reminders were separated have one remind_at + repeat instead of the list
 export const remindersOf = p => cleanReminders(Array.isArray(p?.reminders) ? p.reminders : p?.remind_at ? [p] : []);
 
@@ -1017,6 +1065,8 @@ export function toCard(d, now = new Date()) {
   const list = cleanReminders(raw.map(r => {
     const x = { due_at, remind_at: r.remind_at, repeat: cleanRepeat(r.repeat) };
     if (x.repeat) { finishDraft(x, now); due_at = x.due_at; }
+    // "every hour until the exam" rings before it, not at the very moment it begins
+    if (d.kind !== 'reminder' && !d.all_day && gapOf(x.repeat) && due_at && +repeatTimes(x.remind_at, x.repeat).at(-1) === +new Date(due_at)) x.repeat = cleanRepeat({ ...x.repeat, count: x.repeat.count - 1 });
     return { ...r, remind_at: x.remind_at, repeat: x.repeat };
   }));
   if (d.kind !== 'reminder') return { ...card, due_at, reminders: list, ...(Array.isArray(reminders) && repeat && { repeat }) };

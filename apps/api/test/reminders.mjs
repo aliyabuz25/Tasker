@@ -43,6 +43,16 @@ c = await call('POST', `/messages/${r.body[1].id}/confirm`, { reminders: [{ remi
 let of = await list(a, `?task_id=${c.body.task.id}`);
 ok(of.length === 4 && new Set(of.map(x => x.series)).size === 2, 'several reminders on one card: everybody ×1, only me ×2, the past one left out');
 ok((await list(tA)).filter(x => x.task_id === c.body.task.id).length === 1, 'Ayşe gets only the one for everybody');
+// "remind her": her alone, also when the task is handed to somebody else on the card
+r = await call('POST', '/messages', { body: 'Ayşe yarın 17:00 sunum yapsın, ona 1 saat önce hatırlat' }, a);
+ok(r.body[1].proposal.only_them === true && r.body[1].proposal.reminders.length === 1, 'the card knows that only she is reminded');
+c = await call('POST', `/messages/${r.body[1].id}/confirm`, {}, a);
+of = (await list(a, `?task_id=${c.body.task.id}`));
+ok(of.length === 1 && of[0].user_id === ayse.id, '"ona hatırlat" reaches only Ayşe');
+r = await call('POST', '/messages', { body: 'Ayşe yarın 18:00 vitrini silsin, ona 1 saat önce hatırlat' }, a);
+c = await call('POST', `/messages/${r.body[1].id}/confirm`, { assignee_ids: [can.id] }, a);
+of = (await list(a, `?task_id=${c.body.task.id}`));
+ok(of.length === 1 && of[0].user_id === can.id, 'handed to Can on the card: Can is reminded instead');
 
 // chat: a reminder for a task that is already open
 r = await call('POST', '/messages', { body: `${stok.title} görevine yarın 9:00 için hatırlatma ekle` }, a);
