@@ -11,6 +11,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env}
       RESET_TOKEN: ${RESET_TOKEN:-}
       ALLOW_SKIP_LOGIN: ${ALLOW_SKIP_LOGIN:-1}
+      TRANSLATE_URL: ${TRANSLATE_URL:-}
       STT_BASE_URL: ${STT_BASE_URL:-}
       STT_MODEL: ${STT_MODEL:-large-v3}
     volumes:

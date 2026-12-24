@@ -14,6 +14,7 @@ services:
       AI_KEY_SECRET: ${AI_KEY_SECRET:?set AI_KEY_SECRET to a long random value}
       RESET_TOKEN: ${RESET_TOKEN:-}
       ALLOW_SKIP_LOGIN: ${ALLOW_SKIP_LOGIN:-1}
+      TRANSLATE_URL: ${TRANSLATE_URL:-}
       DEV_SHOW_OTP: ${DEV_SHOW_OTP:-1}
       AI_ALLOW_PRIVATE: ${AI_ALLOW_PRIVATE:-0}
       LEYLA_MODEL: ${LEYLA_MODEL:-claude-haiku-5-5}

@@ -13,6 +13,7 @@
 - Authorization is checked in API code (`memberOf`, `requireRole`, `taskCompany` with employee visibility). The DB RLS policies are **not enforced** (the API connects as the DB owner); `test/isolation.mjs` proves cross-company and role isolation. Postgres is bound to 127.0.0.1.
 - Employees see only tasks they created, are assigned to, or that someone in their branch works on. Only the owner can add managers or owners.
 - The server calls the AI endpoint the owner typed. Private, loopback, link-local and metadata addresses are refused and redirects are not followed; `AI_ALLOW_PRIVATE=1` lifts this for a local Ollama. DNS rebinding is still open (see TECHNICAL_DEBT.md).
+- Translation sends the texts of tasks and comments (no names of accounts, no numbers of members, no company name) to Google's public translate endpoint, without a key. `TRANSLATE_URL=off` stops that; then only the connected AI translates. Each person can switch translation off in the profile.
 - Notification buttons: `POST /ring` needs no session but a token for one ring of one person, signed with a key derived from `JWT_SECRET`, valid one day. It can only answer that ring.
 - Proofs of finished tasks (`task_proofs`): added by the people on the task, its author or a manager; the photo is served only to those who can see the task.
 

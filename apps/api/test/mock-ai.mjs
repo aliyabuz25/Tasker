@@ -5,6 +5,11 @@ http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', () => {
     const body = Buffer.concat(chunks);
     res.setHeader('content-type', 'application/json');
+    if (req.url.startsWith('/translate')) {   // the keyless translator; "#free-down": it refuses
+      const q = new URLSearchParams(body.toString()).getAll('q');
+      if (q.some(t => t.includes('#free-down'))) { res.statusCode = 429; return res.end('{}'); }
+      return res.end(JSON.stringify(q.map(t => t.includes('#skip') ? ['', 'az'] : t.startsWith('Already') ? ['Reworded', 'en'] : ['FREE ' + t, 'az'])));
+    }
     if (req.headers.authorization !== 'Bearer test-key-123') { res.statusCode = 401; return res.end('{"error":"bad key"}'); }
     if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: [{ id: 'mock-small' }, { id: 'mock-large' }, { id: 'whisper-1' }] }));
     if (req.url.endsWith('/audio/transcriptions')) {

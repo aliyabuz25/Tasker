@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 
-// What people wrote, in the language of the reader. The server asks the company's AI once for each text and remembers it;
+// What people wrote, in the language of the reader. The server has each text translated once (no key needed) and remembers it;
 // this device remembers it too. The original is never changed.
 const OFF = "tasker_translate_off", store = (lang: string) => `tasker_tr_${lang}`;
 const cache: Record<string, Record<string, string>> = {};
@@ -41,7 +41,7 @@ async function ask(texts: string[], lang: string) {
     try { localStorage.setItem(store(lang), JSON.stringify(have)); } catch {}
     tell();
   } catch {
-    // no AI connected, or it is down: the originals stay on the screen and we try again later
+    // the translator is down: the originals stay on the screen and we try again later
     pausedUntil = Date.now() + 5 * 60e3;
     texts.forEach((t) => asked.delete(lang + t));
   }

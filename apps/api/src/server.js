@@ -14,6 +14,7 @@ import { cleanPhone, guestSpace, isGuest, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
+import { freeOn, translateFree } from './translate.js';
 import { suggestSteps, translateTexts, surelyAz, parseMessage, onlyThem, localIso, cleanReminders, cleanStyle, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
@@ -1544,11 +1545,19 @@ app.post('/translate', async req => {
   if (lang === 'az') list.forEach((t, i) => surelyAz(t) && known.set(hash[i], t));   // nothing to translate, also when an older answer reworded it
   const todo = [...new Set(hash)].filter(h => !known.has(h));
   if (todo.length) {
-    const cfg = (await aiConfig(co)) || envConfig();
-    if (!cfg) throw fail(400, 'Süni intellekt qoşulmayıb. Ayarlardan qoşun.');
+    const texts = todo.map(h => list[hash.indexOf(h)]);
     let out;
-    try { out = await translateTexts(cfg, todo.map(h => list[hash.indexOf(h)]), lang); }
-    catch (e) { req.log.warn({ err: e?.message }, 'translation failed'); throw fail(502, chatText(lang).aiDown.trim() + ' ' + explainError(e, cfg, lang).error); }
+    // the free translator first; the company's AI, when there is one, only while that does not answer
+    if (freeOn()) try {
+      const spoken = (await pool.query('select distinct p.language from members m join profiles p on p.id=m.user_id where m.company_id=$1', [co])).rows.map(r => r.language).filter(Boolean);
+      out = await translateFree(texts, lang, spoken);
+    } catch (e) { req.log.warn({ err: e?.message }, 'free translation failed'); }
+    if (!out) {
+      const cfg = (await aiConfig(co)) || envConfig();
+      if (!cfg) throw fail(503, 'Tərcümə hazırda işləmir. Bir azdan yenidən yoxlayın.');
+      try { out = await translateTexts(cfg, texts, lang); }
+      catch (e) { req.log.warn({ err: e?.message }, 'translation failed'); throw fail(502, chatText(lang).aiDown.trim() + ' ' + explainError(e, cfg, lang).error); }
+    }
     for (const [i, h] of todo.entries()) if (out[i]) {
       known.set(h, out[i]);
       await pool.query('insert into translations(company_id, lang, hash, text) values ($1,$2,$3,$4) on conflict do nothing', [co, lang, h, out[i]]);

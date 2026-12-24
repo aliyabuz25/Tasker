@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-24 (translation without a key)
+- Tasks and comments are translated by a free service that needs no key, so it works without a connected AI. If it refuses, the connected AI takes over for a minute. A text already in the reader's language stays word for word. `TRANSLATE_URL=off` turns the service off.
+
 ## 2026-12-24 (first visit, skip, notifications on a computer)
 - **Sign-in can be skipped, for now.** "Skip" opens a space of one's own with every function (`POST /auth/skip`). It is kept on that device and sees no real company, no request to join and not the linked WhatsApp. `ALLOW_SKIP_LOGIN=0` turns it off.
 - **A tour on the first visit,** step by step, on the real parts of the page. A hand writes a sample request, sends it and adds the card; a second scene shows how the AI is connected; at the end the sample can be sent for real. The first time it is gone through to the end (kept with the account, `profiles.tour_seen`); opened again from the profile it can be closed at any time.

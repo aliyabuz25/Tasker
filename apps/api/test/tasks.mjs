@@ -120,8 +120,9 @@ const st = await call('POST', '/ai/steps', { title: 'Fuar standı hazırla', hav
 ok(st.status === 200 && st.body.steps.join() === 'Listeyi çıkar,Malzemeyi topla', 'steps are suggested, those already there are left out');
 ok((await call('POST', '/ai/steps', { title: ' ' }, a)).status === 400 && (await call('POST', '/ai/steps', { title: 'x' })).status === 401, 'no title or no sign-in: no suggestion');
 const tl = (texts, lang = 'en', who = a) => call('POST', '/translate', { texts, lang }, who);
-const tr1 = await tl(['Süd al', 'Bir\nİki', 'Süd al', '#skip']);
-ok(tr1.status === 200 && JSON.stringify(tr1.body.texts) === JSON.stringify(['XX Süd al', 'XX Bir\nİki', 'XX Süd al', null]), 'texts are translated in order, line breaks stay, a missing one is null');
-ok((await tl(['Süd al'])).body.texts[0] === 'XX Süd al' && (await tl([])).status === 400 && (await tl(Array(41).fill('x'))).status === 400 && (await tl(['x'.repeat(2001)])).status === 400 && (await tl(['x'], 'en', null)).status === 401, 'the second time it is remembered; too much or no sign-in is refused');
+const tr1 = await tl(['Süd al', 'Bir\nİki', 'Süd al', '#skip', 'Already here']);
+ok(tr1.status === 200 && JSON.stringify(tr1.body.texts) === JSON.stringify(['FREE Süd al', 'FREE Bir\nİki', 'FREE Süd al', null, 'Already here']), 'texts are translated in order, line breaks stay, a missing one is null');
+ok((await tl(['Süd al'])).body.texts[0] === 'FREE Süd al' && (await tl([])).status === 400 && (await tl(Array(41).fill('x'))).status === 400 && (await tl(['x'.repeat(2001)])).status === 400 && (await tl(['x'], 'en', null)).status === 401, 'the second time it is remembered; too much or no sign-in is refused');
+ok((await tl(['Çörək #free-down'])).body.texts[0] === 'XX Çörək #free-down' && (await tl(['Süd al'])).body.texts[0] === 'FREE Süd al', 'when the free translator refuses, the connected AI translates; what is known stays');
 await call('POST', `/tasks/${one.id}/comments`, { body: 'Salam' }, a);
 ok((await named('Bir'))[0].comment_count === 1, 'the list says how many comments a task has');
