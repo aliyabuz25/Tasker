@@ -15,7 +15,7 @@ if (rawPhone && !phone) stop('This phone number is not usable. Write it with the
 const db = createDb(process.env.SQLITE_PATH || './data/leyla.sqlite');
 const result = await db.tx(null, async c => {
   const owners = (await c.query(`select p.id, p.full_name, p.phone, m.company_id, co.name as company from members m
-    join profiles p on p.id=m.user_id join companies co on co.id=m.company_id where m.role='owner' order by co.created_at, p.created_at`, [])).rows;
+    join profiles p on p.id=m.user_id join companies co on co.id=m.company_id where m.role='owner' and coalesce(p.phone,'') not like 'guest-%' order by co.created_at, p.created_at`, [])).rows;
   if (!owners.length) return { error: 'There is no owner yet. Open the site: it starts with the setup.' };
   const list = owners.map(o => `  ${o.phone}  ${o.full_name} (${o.company})`).join('\n');
   let who = phone ? owners.find(o => cleanPhone(o.phone) === phone) : owners.length === 1 ? owners[0] : null, added = false;

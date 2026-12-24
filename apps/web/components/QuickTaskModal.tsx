@@ -16,7 +16,6 @@ import {
   fromBakuInput,
   parseQuickTaskInput,
   playAlarmSound,
-  saveTaskAlarmPref,
   toBakuInput,
   type AlarmSound,
 } from "@/lib/alarms";
@@ -246,7 +245,7 @@ export function QuickTaskModal({
         ...(endAlert ? [{ offset_min: durationMin, label: ui("Müddət bitdi") }] : []),
       ];
 
-      const created = await api<ApiTask & { created_count?: number }>("POST", "/tasks", {
+      await api<ApiTask & { created_count?: number }>("POST", "/tasks", {
         project_id: projectId,
         title,
         description: description.trim() || null,
@@ -261,16 +260,9 @@ export function QuickTaskModal({
         color,
         energy,
         all_day: Boolean(dueIso && allDay),
-        alarms: dueIso && !allDay ? alarmList : [],
+        alarms: dueIso && !allDay ? alarmList.map((a) => ({ ...a, sound, nag: nagging })) : [],
       });
 
-      if (created?.id) {
-        saveTaskAlarmPref(created.id, {
-          sound,
-          nagging,
-          offsets: [...offsets, ...(endAlert ? [9999] : [])],
-        });
-      }
       await onCreated();
       onClose();
     } catch (ex: unknown) {

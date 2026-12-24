@@ -37,12 +37,15 @@ type StepProps = {
   /** false keeps the button off until the field holds something usable */
   ready?: boolean;
   onBack?: () => void;
+  backLabel?: string;
+  /** under the buttons */
+  footer?: ReactNode;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void | Promise<void>;
   children: ReactNode;
 };
 
 /** One step: one question, one field, one button. Give it a key per step, so the field is new and focused. */
-export function AuthStep({ step = 1, of = 1, title, hint, error, action, ready = true, onBack, onSubmit, children }: StepProps) {
+export function AuthStep({ step = 1, of = 1, title, hint, error, action, ready = true, onBack, backLabel, footer, onSubmit, children }: StepProps) {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -73,9 +76,10 @@ export function AuthStep({ step = 1, of = 1, title, hint, error, action, ready =
       </button>
       {onBack && (
         <button type="button" onClick={onBack} disabled={busy} className="mt-2 h-11 w-full rounded-xl text-[14px] font-medium text-ink-2 transition-colors hover:text-ink">
-          {ui("Geri")}
+          {backLabel || ui("Geri")}
         </button>
       )}
+      {footer}
     </form>
   );
 }
@@ -87,5 +91,32 @@ export function AuthField({ label, className = "", ...input }: { label: string }
       aria-label={label}
       className={`auth-field h-14 w-full border-0 border-b border-line-strong bg-transparent px-0 text-[22px] font-medium tracking-[-0.01em] text-ink transition-colors placeholder:font-normal placeholder:text-ink-3/50 focus:border-lilac-deep ${className}`}
     />
+  );
+}
+
+/** Six boxes drawn under one real field, so pasting and the phone's code suggestion work as in any other field. */
+export function CodeField({ label, value, invalid, onChange }: { label: string; value: string; invalid?: boolean; onChange: (code: string) => void }) {
+  return (
+    <div className="code-field relative">
+      <div aria-hidden="true" className="flex justify-between gap-2">
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} data-next={i === Math.min(value.length, 5) || undefined} className={`grid h-14 min-w-0 flex-1 place-items-center rounded-xl border bg-white text-[24px] font-semibold text-ink tabular ${invalid ? "border-rose-deep" : "border-line-strong"}`}>{value[i]}</span>
+        ))}
+      </div>
+      <input
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        autoFocus
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        value={value}
+        onChange={(e) => {
+          const code = e.target.value.replace(/\D/g, "").slice(0, 6), form = e.target.form;
+          onChange(code);
+          if (code.length === 6 && value.length < 6) setTimeout(() => form?.requestSubmit(), 0);   // the last digit is the answer, no extra press
+        }}
+        className="absolute inset-0 h-full w-full cursor-text border-0 bg-transparent text-transparent caret-transparent outline-none"
+      />
+    </div>
   );
 }

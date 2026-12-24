@@ -63,7 +63,7 @@ export function EisenhowerMatrix({ tasks, onSelectTask, onUpdateTask, onToggleDo
   ];
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {meta.map((q) => (
         <section
           key={q.id}

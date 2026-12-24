@@ -130,6 +130,11 @@ CREATE TABLE IF NOT EXISTS reminders (
   sent_at TEXT,
   series TEXT,                            -- same value on every row that was set as one reminder (its repeats and its people)
   personal INTEGER NOT NULL DEFAULT 0,    -- 1: set for chosen people, so somebody who joins the task later does not get it
+  sound TEXT,                             -- nudge (null), chime, urgent, silent
+  nag INTEGER NOT NULL DEFAULT 0,         -- 1: rings again until it is answered
+  rang INTEGER NOT NULL DEFAULT 0,        -- how often it has rung
+  ring_at TEXT,                           -- when it rings again
+  acked_at TEXT,                          -- answered: seen, put off or done
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(remind_at) WHERE sent_at IS NULL;
@@ -159,11 +164,33 @@ CREATE TABLE IF NOT EXISTS message_images (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+-- what a person hands in with a finished task: a few words, a photo or both
+CREATE TABLE IF NOT EXISTS task_proofs (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES profiles(id),
+  note TEXT,
+  mime TEXT,
+  data BLOB,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_task_proofs_task ON task_proofs(task_id, created_at);
+
 CREATE TABLE IF NOT EXISTS otp_codes (
   phone TEXT PRIMARY KEY,
   code TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0
+);
+
+-- people who asked to join from the sign-in page; the row goes when an owner has decided
+CREATE TABLE IF NOT EXISTS join_requests (
+  id TEXT PRIMARY KEY,
+  phone TEXT NOT NULL UNIQUE,
+  full_name TEXT NOT NULL,
+  note TEXT,
+  lang TEXT NOT NULL DEFAULT 'az',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
 CREATE TABLE IF NOT EXISTS login_links (
@@ -269,6 +296,11 @@ export function createDb(filePath) {
   const remCols = sqlite.prepare('PRAGMA table_info(reminders)').all().map(c => c.name);
   if (!remCols.includes('series')) sqlite.exec('ALTER TABLE reminders ADD COLUMN series TEXT');
   if (!remCols.includes('personal')) sqlite.exec('ALTER TABLE reminders ADD COLUMN personal INTEGER NOT NULL DEFAULT 0');
+  for (const [name, type] of [['sound', 'TEXT'], ['nag', 'INTEGER NOT NULL DEFAULT 0'], ['rang', 'INTEGER NOT NULL DEFAULT 0'], ['ring_at', 'TEXT']])
+    if (!remCols.includes(name)) sqlite.exec(`ALTER TABLE reminders ADD COLUMN ${name} ${type}`);
+  // what rang before answers existed counts as answered
+  if (!remCols.includes('acked_at')) sqlite.exec('ALTER TABLE reminders ADD COLUMN acked_at TEXT; UPDATE reminders SET acked_at=sent_at WHERE sent_at IS NOT NULL');
+  sqlite.exec('CREATE INDEX IF NOT EXISTS idx_reminders_open ON reminders(user_id, sent_at) WHERE sent_at IS NOT NULL AND acked_at IS NULL');
   // rows from before the column: what was set together on a task (its repeats and people share task, author and text) is one reminder
   sqlite.exec(`UPDATE reminders SET series = (SELECT min(g.id) FROM reminders g WHERE g.task_id=reminders.task_id AND g.created_by=reminders.created_by AND coalesce(g.note,'')=coalesce(reminders.note,''))
     WHERE series IS NULL AND task_id IS NOT NULL`);
@@ -293,6 +325,7 @@ export function createDb(filePath) {
   for (const [name, type] of [['color', 'TEXT'], ['all_day', 'INTEGER NOT NULL DEFAULT 0'], ['energy', 'INTEGER'], ['series_id', 'TEXT'], ['occurrence_at', 'TEXT'], ['detached', 'INTEGER NOT NULL DEFAULT 0']])
     if (!taskCols.includes(name)) sqlite.exec(`ALTER TABLE tasks ADD COLUMN ${name} ${type}`);
   if (!sqlite.prepare('PRAGMA table_info(profiles)').all().some(c => c.name === 'energy_limit')) sqlite.exec('ALTER TABLE profiles ADD COLUMN energy_limit INTEGER');
+  if (!sqlite.prepare('PRAGMA table_info(profiles)').all().some(c => c.name === 'tour_seen')) sqlite.exec('ALTER TABLE profiles ADD COLUMN tour_seen INTEGER');   // the first tour was finished
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(series_id, occurrence_at); CREATE INDEX IF NOT EXISTS idx_reminders_task ON reminders(task_id)');
 
   const client = {

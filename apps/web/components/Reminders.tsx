@@ -11,7 +11,7 @@ type Person = { id: string; name: string };
 const chip = "rounded-full border px-2.5 py-1 text-[12px] font-semibold transition disabled:opacity-40";
 const off = "border-line-strong bg-transparent text-ink-2 hover:text-ink";
 const on = "border-lilac-deep/50 bg-lilac text-lilac-ink";
-const field = "min-h-9 rounded-xl border border-line-strong bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-lilac-deep";
+const field = "min-h-9 rounded-xl border border-line-strong bg-white px-2.5 text-[13px] text-ink outline-none focus:border-lilac-deep";
 
 const FOLD = 8;
 /** Every time it will ring: hours when it is all one day, days when the hour stays the same. */
@@ -85,6 +85,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], repeat
                 </button>
               ) : <div className="text-[12.5px] text-ink-3 tabular">{often}</div>)}
               {many && shown && <TimeChips times={times} lang={lang} onRemove={onRemove && at.length > 1 ? (i) => onRemove(at[i]) : undefined} />}
+              {(r.nag || r.sound === "silent") && <div className="text-[12.5px] text-ink-3">{[r.nag && ui("Cavab verənə qədər çalır"), r.sound === "silent" && ui("Səssiz")].filter(Boolean).join(" · ")}</div>}
               {who && <div className="text-[12.5px] text-ink-3">{ui("Kimə")}: {who}</div>}
               {over && repeats && <div className="text-[12.5px] text-ink-3">{ui("Növbəti təkrardan başlayaraq")}</div>}
               {past && <div className="text-[12px] font-semibold text-rose-ink">{ui("Vaxtı keçib")}</div>}
@@ -104,7 +105,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], repeat
 
 const STEPS: [Repeat["every"], number?][] = [["minute", 30], ["hour", 1], ["hour", 2], ["hour", 3], ["day"], ["week"], ["month"]];
 /** How often: every half hour up to every month; a gap the chat found ("every 45 minutes") stays selectable. */
-function RepeatSelect({ value, onChange }: { value?: Repeat | null; onChange: (r: Repeat | null) => void }) {
+export function RepeatSelect({ value, onChange }: { value?: Repeat | null; onChange: (r: Repeat | null) => void }) {
   const key = (e: Repeat["every"], s?: number) => (e === "hour" || e === "minute" ? `${e}:${s || 1}` : e);
   const now = value ? key(value.every, value.step) : "";
   const options = [...STEPS, ...(value && !STEPS.some(([e, s]) => key(e, s) === now) ? [[value.every, value.step] as [Repeat["every"], number?]] : [])];

@@ -3,12 +3,13 @@
 import { ui } from "@/lib/ui";
 import { Plus, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PushCard } from "@/components/PushCard";
+import { RepeatSelect } from "@/components/Reminders";
 import { ReminderGroups } from "@/components/ReminderGroups";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
 import { groupReminders, type Repeat, type ReminderRow } from "@/lib/reminders";
 import {
   fromBakuInput,
-  getTaskAlarmPref,
   playAlarmSound,
   toBakuInput,
   type AlarmSound,
@@ -45,10 +46,11 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
   const [whenInput, setWhenInput] = useState(() => toBakuInput(new Date(Date.now() + 30 * 60e3).toISOString()));
   const [sound, setSound] = useState<AlarmSound>("chime");
   const [who, setWho] = useState("");
-  const [every, setEvery] = useState<"" | Repeat["every"]>("");
-  const [count, setCount] = useState(5);
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [nag, setNag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
 
   const loadReminders = useCallback(async () => {
     try {
@@ -86,44 +88,50 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
     if (!note.trim() || !remindIso) return;
     setBusy(true);
     setMsg("");
+    setErr("");
     try {
       await api("POST", "/reminders", {
         note: note.trim(),
         remind_at: remindIso,
         user_ids: [who || meId],
-        repeat: every ? { every, count: Math.min(Math.max(Math.round(count) || 2, 2), 60) } : null,
+        repeat: repeat && { ...repeat, count: Math.min(Math.max(Math.round(repeat.count) || 2, 2), 60) },
+        sound,
+        nag,
       });
       playAlarmSound(sound);
       setNote("");
-      setEvery("");
+      setRepeat(null);
       setMsg(ui("Xatırlatma quruldu. Vaxtında tətbiqə və WhatsApp-a gələcək."));
       await loadReminders();
       await onRefresh();
     } catch (ex: any) {
-      setMsg(ex?.message || ui("Xatırlatma əlavə edilmədi"));
+      setErr(ex?.message || ui("Xatırlatma əlavə edilmədi"));
     } finally {
       setBusy(false);
     }
   }
 
   async function deleteReminder(id: string) {
+    setMsg("");
+    setErr("");
     try {
       await api("DELETE", `/reminders/${id}?all=1`);
       await loadReminders();
       await onRefresh();
     } catch (ex: any) {
-      setMsg(ex?.message || ui("Xatırlatma silinmədi"));
+      setErr(ex?.message || ui("Xatırlatma silinmədi"));
     }
   }
 
   // a reminder for the task; the time of the task itself does not change
   async function remindLater(t: ApiTask, mins: number) {
     setMsg("");
+    setErr("");
     try {
       await api("POST", "/reminders", { task_id: t.id, remind_at: new Date(Date.now() + mins * 60e3).toISOString() });
       setMsg(ui("Xatırlatma quruldu. Vaxtında tətbiqə və WhatsApp-a gələcək."));
     } catch (ex: any) {
-      setMsg(ex?.message || ui("Xatırlatma əlavə edilmədi"));
+      setErr(ex?.message || ui("Xatırlatma əlavə edilmədi"));
     }
     await loadReminders();
     await onRefresh();
@@ -136,6 +144,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
 
   return (
     <div className="flex flex-col gap-8">
+      <PushCard />
       {/* Quick Alarm Studio */}
       <form onSubmit={createAlarm} className="column rounded-[26px] bg-gradient-to-br from-lilac/70 via-peach/35 to-sky/50 p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -171,17 +180,15 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
               {members.map((m) => <option key={m.id} value={m.id}>{m.id === meId ? ui("Mənə") : m.full_name}</option>)}
             </select>
           </label>
-          <select value={every} onChange={(e) => setEvery(e.target.value as "" | Repeat["every"])} aria-label={ui("Təkrar")} className={field}>
-            <option value="">{ui("Bir dəfə")}</option>
-            <option value="day">{ui("Hər gün")}</option>
-            <option value="week">{ui("Hər həftə")}</option>
-            <option value="month">{ui("Hər ay")}</option>
-          </select>
-          {every && (
+          <RepeatSelect value={repeat} onChange={setRepeat} />
+          {repeat && (
             <label className="inline-flex items-center gap-1.5">
-              <input type="number" min={2} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} className={`${field} w-16`} /> {ui("dəfə")}
+              <input type="number" min={2} max={60} value={repeat.count || ""} onChange={(e) => setRepeat({ ...repeat, count: Number(e.target.value) })} className={`${field} w-16`} /> {ui("dəfə")}
             </label>
           )}
+          <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5">
+            <input type="checkbox" checked={nag} onChange={(e) => setNag(e.target.checked)} className="h-4 w-4 accent-[var(--color-ink)]" /> {ui("Cavab verənə qədər çalsın")}
+          </label>
           <span className="inline-flex items-center gap-1">
             <select value={sound} onChange={(e) => { setSound(e.target.value as AlarmSound); playAlarmSound(e.target.value as AlarmSound); }} aria-label={ui("səs")} className={field}>
               <option value="nudge">{ui("Yumşaq")}</option>
@@ -199,7 +206,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
           <button type="button" onClick={() => setQuickMinutes(10)} className="h-8 rounded-lg bg-white px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">+{ui("10 dəq")}</button>
           <button type="button" onClick={() => setQuickMinutes(30)} className="h-8 rounded-lg bg-white px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">+{ui("30 dəq")}</button>
           <button type="button" onClick={() => setQuickMinutes(60)} className="h-8 rounded-lg bg-white px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">+{ui("1 saat")}</button>
-          <button type="button" onClick={() => setTodayAt(18)} className="h-8 rounded-lg bg-white px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">{ui("Bu gün 18:00")}</button>
+          {new Date(Date.now() + 4 * 3600e3).getUTCHours() < 18 && <button type="button" onClick={() => setTodayAt(18)} className="h-8 rounded-lg bg-white px-2.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">{ui("Bu gün 18:00")}</button>}
           <button
             type="submit"
             disabled={busy}
@@ -208,7 +215,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
             <Plus size={14} /> {ui("Xatırlatmanı qur")}
           </button>
         </div>
-        {msg && <div className="mt-2.5 text-[12px] font-semibold text-mint-ink">{msg}</div>}
+        {(msg || err) && <div role={err ? "alert" : "status"} className={`mt-2.5 text-[12.5px] font-semibold ${err ? "text-rose-ink" : "text-mint-ink"}`}>{err || msg}</div>}
       </form>
 
       {([
@@ -251,32 +258,20 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
         ) : (
           <div className="flex flex-col divide-y divide-line">
             {upcomingTasks.map((t) => {
-              const pref = getTaskAlarmPref(t.id);
               const late = new Date(t.due_at!).getTime() < Date.now();
               return (
                 <div key={t.id} className="flex flex-wrap items-center gap-2 py-2.5">
                   <button type="button" onClick={() => onSelectTask(t)} className="min-w-0 flex-1 text-left">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-[14px] font-medium text-ink">{t.title}</span>
-                      {pref.nagging && (
-                        <span className="shrink-0 rounded-full bg-rose-deep px-2 py-0.5 text-[10px] font-semibold text-white">{ui("İSRARLI")}</span>
-                      )}
                     </div>
                     <div className="text-[12.5px] text-ink-3 tabular">
-                      {fmtBakuDateTime(t.due_at!)} · {ui(`${t.duration_min || 30} dəq`)} · {ui("səs")}: {ui({ nudge: "Yumşaq", chime: "Zəng", urgent: "Təcili", silent: "Səssiz" }[pref.sound])}
+                      {fmtBakuDateTime(t.due_at!)} · {ui(`${t.duration_min || 30} dəq`)}
                     </div>
                   </button>
                   <span className={`text-[12.5px] tabular ${late ? "font-medium text-rose-ink" : "text-ink-2"}`}>
                     {fmtCountdown(t.due_at!)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => playAlarmSound(pref.sound)}
-                    className="hidden h-8 w-8 place-items-center rounded-lg text-ink-3 hover:bg-canvas hover:text-ink sm:grid"
-                    title={ui("Səsi yoxla")}
-                  >
-                    <Volume2 size={14} />
-                  </button>
                   <button
                     type="button"
                     onClick={() => remindLater(t, 15)}

@@ -35,11 +35,12 @@ export function ReminderGroups({ groups, dueIso, inTask, meId, onDelete, onOpenT
                 </button>
               )}
               <div className={`tabular ${inTask ? "text-[14px] font-medium text-ink" : ""}`}>
-                {g.count > 1 ? rangeText(times) : whenText(g.remind_at)}
+                {g.count > 1 ? [rangeText(times), gapText(times), ui(`${g.count} dəfə`)].filter(Boolean).join(" · ") : whenText(g.remind_at)}
                 {lead && <span className="font-normal text-ink-3"> · {lead}</span>}
               </div>
-              {g.count > 1 && <div className="text-ink-3 tabular">{[gapText(times), ui(`${g.count} dəfə`)].filter(Boolean).join(", ")}</div>}
-              {g.count > 1 && <TimeChips times={times} />}
+              {/* an even rhythm is already said in words */}
+              {g.count > 1 && !gapText(times) && <TimeChips times={times} />}
+              {(Boolean(g.nag) || g.sound === "silent") && <div className="text-ink-3">{[g.nag && ui("Cavab verənə qədər çalır"), g.sound === "silent" && ui("Səssiz")].filter(Boolean).join(" · ")}</div>}
               {inTask && text && <div>{text}</div>}
               {others && <div className="mt-0.5 flex items-start gap-1.5"><Users size={12} className="mt-[3px] shrink-0 text-ink-3" aria-hidden="true" /> {others}</div>}
             </div>

@@ -12,23 +12,20 @@ const cyrillic = Onest({ subsets: ["cyrillic"], variable: "--font-onest", displa
 export const metadata: Metadata = {
   title: "Tasker",
   description: "Tasker — task assignment, voice reminders, and team planning.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  appleWebApp: { capable: true, title: "Tasker" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${body.variable} ${display.variable} ${cyrillic.variable}`} suppressHydrationWarning>
-      <head>
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/@chatscope/chat-ui-kit-styles@1.4.0/dist/default/styles.min.css"
-        />
-      </head>
       <body className="font-sans antialiased">
         <Script
           id="jarwis-theme-init"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=localStorage.getItem('jarwis_theme')==='dark'&&localStorage.getItem('leyla_token')&&location.hash.indexOf('#invite=')!==0;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();`,
+            __html: `(function(){try{var d=localStorage.getItem('jarwis_theme')==='dark'&&(sessionStorage.getItem('leyla_token')||localStorage.getItem('leyla_token'))&&location.hash.indexOf('#invite=')!==0;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();`,
           }}
         />
         {children}

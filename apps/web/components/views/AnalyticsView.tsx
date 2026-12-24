@@ -63,7 +63,7 @@ export function AnalyticsView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end md:gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         {[
           [`${stats.completionPct}%`, ui("Tamamlanma"), `${stats.done}/${stats.active} ${ui("tapşırıq")}`],
           [`${stats.onTimePct}%`, ui("Vaxtında icra"), `${stats.overdue} ${ui("gecikən")}`],
@@ -75,12 +75,9 @@ export function AnalyticsView({
             <div className="text-[12.5px] text-ink-2 tabular">{more}</div>
           </div>
         ))}
-        <button type="button" onClick={onExportCsv} className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-[13px] border border-line bg-white px-3 text-[13px] font-semibold text-ink hover:border-line-strong md:col-span-1">
-          <Download size={15} /> {ui("CSV ixrac et")}
-        </button>
       </div>
 
-      {/* 7-day SVG activity + Status distribution */}
+      {/* 7-day activity + Status distribution */}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -90,22 +87,18 @@ export function AnalyticsView({
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-mint-deep" /> {ui("Bitirilən")}</span>
             </div>
           </div>
-          <svg viewBox="0 0 420 155" className="h-[155px] w-full">
-            {stats.days.map((d, i) => {
-              const x = 16 + i * 58;
-              const h1 = Math.max(2, Math.round((d.created / stats.maxDay) * 112));
-              const h2 = Math.max(2, Math.round((d.completed / stats.maxDay) * 112));
-              return (
-                <g key={d.label}>
-                  <rect x={x} y={124 - h1} width="16" height={h1} rx="6" className="fill-lilac-deep" />
-                  <rect x={x + 20} y={124 - h2} width="16" height={h2} rx="6" className="fill-mint-deep" />
-                  <text x={x + 18} y="144" textAnchor="middle" fontSize="10.5" fill="currentColor" opacity="0.55">
-                    {d.label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+          <div className="grid h-[165px] grid-cols-7 gap-2">
+            {stats.days.map((d) => (
+              <div key={d.label} title={`${d.label}: ${ui("Yaradılan")} ${d.created}, ${ui("Bitirilən")} ${d.completed}`} className="flex min-w-0 flex-col items-center gap-2">
+                <div className="flex w-full flex-1 items-end justify-center gap-1 border-b border-line">
+                  {[[d.created, "bg-lilac-deep"], [d.completed, "bg-mint-deep"]].map(([n, cls]) => (
+                    <span key={cls} className={`w-full max-w-6 rounded-t-lg ${cls}`} style={{ height: n ? `max(6px, ${(Number(n) / stats.maxDay) * 100}%)` : 0 }} />
+                  ))}
+                </div>
+                <span className="text-[11.5px] text-ink-3 tabular">{d.label}</span>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
@@ -131,7 +124,12 @@ export function AnalyticsView({
 
       {/* Team completion leaderboard */}
       <section className="min-w-0 clay rounded-[24px] border border-white bg-white p-4 md:p-5">
-        <h3 className="mb-3 font-display text-[16px] font-semibold text-ink">{ui("Komanda Məhsuldarlıq Cədvəli")}</h3>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="font-display text-[16px] font-semibold text-ink">{ui("Komanda Məhsuldarlıq Cədvəli")}</h3>
+          <button type="button" onClick={onExportCsv} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line-strong bg-white px-3 text-[13px] font-semibold text-ink-2 hover:text-ink">
+            <Download size={15} /> {ui("CSV ixrac et")}
+          </button>
+        </div>
         <table className="w-full text-left text-[14px] tabular">
           <thead className="text-[12.5px] text-ink-3">
             <tr>

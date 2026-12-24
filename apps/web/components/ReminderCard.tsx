@@ -64,6 +64,7 @@ export function ReminderCard({ card, members, lang, busy, waiting, onAccept, onM
           <ListTodo size={13} className="mt-[2px] shrink-0 text-ink-3" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">{ui("Tapşırıq")}: {p.task_title}</span>
         </div>
       )}
+      {p.instead && state !== "rejected" && <p className="mt-1 text-[12.5px] text-ink-2">{ui("Əvvəlki xatırlatmanı əvəz edir")}</p>}
       {p.description && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{p.description}</p>}
 
       <div className="mt-3">{edit ? <ReminderFields list={list} onChange={(reminders) => onChange({ reminders })} /> : <ReminderList list={list} lang={lang} />}</div>
@@ -100,19 +101,19 @@ export function ReminderCard({ card, members, lang, busy, waiting, onAccept, onM
       ))}
 
       {state === "pending" && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-strong pt-2.5 text-[13px]">
-          <button type="button" disabled={busy || waiting || !p.title?.trim()} onClick={onAccept} className="inline-flex items-center gap-1 py-1 font-semibold text-lilac-ink transition hover:opacity-75 disabled:opacity-40">
+        <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line-strong pt-3">
+          <button type="button" disabled={busy || waiting || !p.title?.trim()} onClick={onAccept} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-lilac-deep px-4 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-40">
             <Bell size={13} /> {ui("Xatırlatmanı qur")}
           </button>
-          <button type="button" disabled={busy} aria-expanded={edit} onClick={() => setEditing((o) => !o)} className="inline-flex items-center gap-1 py-1 font-semibold text-ink-2 transition hover:text-ink disabled:opacity-40">
+          <button type="button" disabled={busy} aria-expanded={edit} onClick={() => setEditing((o) => !o)} className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 transition hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40">
             {edit ? <Check size={13} /> : <Pencil size={13} />} {edit ? ui("Oldu") : C.edit}
           </button>
           {!p.task_id && (
-            <button type="button" disabled={busy || waiting} onClick={onMakeTask} className="inline-flex items-center gap-1 py-1 font-semibold text-ink-2 transition hover:text-ink disabled:opacity-40">
+            <button type="button" disabled={busy || waiting} onClick={onMakeTask} className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 transition hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40">
               <ListTodo size={13} /> {ui("Tapşırıq et")}
             </button>
           )}
-          <button type="button" disabled={busy} onClick={onDiscard} className="ml-auto inline-flex items-center gap-1 py-1 font-semibold text-ink-3 transition hover:text-rose-ink disabled:opacity-40">
+          <button type="button" disabled={busy} onClick={onDiscard} className="ml-auto inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-ink-3 transition hover:text-rose-ink disabled:opacity-40">
             <X size={13} /> {C.cancel}
           </button>
         </div>

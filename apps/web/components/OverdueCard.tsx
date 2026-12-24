@@ -27,7 +27,7 @@ export function OverdueCard({ card, lang, onItems, onError }: { card: any; lang:
   }
 
   return (
-    <ul className="mt-2 flex flex-col divide-y divide-line rounded-2xl border border-line-strong bg-canvas px-3.5">
+    <ul className="mt-2 flex flex-col divide-y divide-line rounded-2xl border border-line-strong bg-white px-3.5">
       {items.map((x) => (
         <li key={x.id} className="py-3">
           <div className="text-[14px] font-medium text-ink [overflow-wrap:anywhere]">{x.title}</div>

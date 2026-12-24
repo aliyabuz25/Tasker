@@ -11,7 +11,7 @@ The owner writes a message in the chat ("Rəşad sabah saat 15:00-a qədər depo
   - Rule parser (az/tr) as fallback, or when there is no key: names with suffixes, "sabah", "birigün", weekdays, "N gün/həftə sonra", "saat 15:00", "N dəqiqə əvvəl xatırlat", urgency words.
   - Two people with the same first name → the card asks which one.
   - The card shows "AI ilə hazırlandı · model" or "Qayda ilə oxundu".
-- **Reminders:** a worker checks every 30 s (`REMINDER_POLL_MS`), posts "⏰ Xatırlatma: …" into the person's chat and sends a web push to their subscribed devices.
+- **Reminders:** a worker checks every 5 s (`REMINDER_POLL_MS`), posts "⏰ Xatırlatma: …" into the person's chat and sends a web push to their subscribed devices.
 - **Voice:** mic button next to the composer, language chip AZ/TR/RU/EN. The browser's speech recognition fills the text live; if the browser lacks it, the recording is sent to `POST /transcribe` (needs an OpenAI/Groq key in AI ayarları or `STT_BASE_URL`). The user checks the text, then sends it.
 - **PWA + push:** installable (manifest, service worker). The chat shows a "Bildirişləri aç" banner; on iPhone the app must be added to the home screen first.
 - **Gün planı:** week strip, hourly timeline with a "now" line, reminders, check to mark done, overdue and undated lists.
@@ -54,10 +54,12 @@ A new migration on an existing DB is not applied automatically: `docker exec -i 
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /auth/request {phone}` → `{dev_code?}`, `POST /auth/verify {phone, code, full_name?}` → `{token, user}`, `GET/PATCH /me` |
+| Joining | `POST /auth/join {full_name, phone, note?}` (public), `GET /companies/:id/join-requests`, `POST /companies/:id/join-requests/:requestId {approve, role?, branch_id?}` (owner) |
 | Company | `POST /companies`, `GET/POST /companies/:id/branches`, `GET/POST /companies/:id/members` |
 | Tasks | `GET/POST /tasks` (`?mine=1`, with `sub_total`/`sub_done`), `GET/PATCH /tasks/:id`, `POST /tasks/:id/replan`, `POST /tasks/:id/assign`, `POST /tasks/:id/handoff`, `GET /tasks/:id/events`, `GET/POST /projects` |
 | Chat | `GET/POST /messages`, `POST /messages/:id/confirm` (card overrides: title, assignee_ids, due_at, remind_at), `POST /messages/:id/reject` |
-| Reminders | `GET/POST /reminders` |
+| Reminders | `GET/POST /reminders`, `GET /reminders/ringing`, `POST /reminders/:id/answer {action: ok, snooze, done; minutes, until}`, `POST /ring` (buttons of a notification), `PUT /tasks/:id/alarm-style {sound, nag, scope}` |
+| Finished tasks | `POST /tasks/:id/complete {note, image}`, `GET /tasks/:id/proofs/:proof` |
 | Voice / push | `POST /transcribe {audio(base64), mime, lang}`, `GET /push/key` (public), `POST /push/subscribe`, `POST /push/unsubscribe`, `POST /push/test` |
 | AI settings | `GET /companies/:id/ai` (owner/manager), `PUT …/ai`, `POST …/ai/test`, `POST …/ai/models` (owner) |
 

@@ -12,11 +12,11 @@ import { allDayIso, COLORS, dayKey, ruleText, type Color, type Rule, type Scope 
 import { ReminderAdder } from "@/components/Reminders";
 import { ReminderGroups } from "@/components/ReminderGroups";
 import { groupReminders, type Reminder, type ReminderRow } from "@/lib/reminders";
+import { ProofBox, type Proof } from "@/components/ProofBox";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
 import {
-  getTaskAlarmPref,
   playAlarmSound,
-  saveTaskAlarmPref,
+  SOUNDS,
   toBakuInput,
   type AlarmSound,
 } from "@/lib/alarms";
@@ -74,6 +74,7 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
   const [scope, setScope] = useState<Scope>("one");
   const [alarmSound, setAlarmSound] = useState<AlarmSound>("nudge");
   const [nagging, setNagging] = useState(false);
+  const [proofs, setProofs] = useState<Proof[]>([]);
   const [reminders, setReminders] = useState<ReminderRow[]>([]);
   const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
@@ -96,6 +97,9 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
         api<ReminderRow[]>("GET", `/reminders?task_id=${id}`).catch(() => []),
       ]);
       setReminders(Array.isArray(rems) ? rems : []);
+      setAlarmSound(rems[0]?.sound || "nudge");
+      setNagging(Boolean(rems[0]?.nag));
+      setProofs(detail.proofs || []);
       setSubtasks(Array.isArray(detail.subtasks) ? detail.subtasks.filter((s: Subtask) => s.status !== "cancelled") : []);
       const active = (detail.assignees || [])
         .filter((a: any) => a.state === "active")
@@ -121,9 +125,9 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
     setEnergy(task.energy);
     setRepeat(task.rule || null);
     setScope("one");
-    const pref = getTaskAlarmPref(task.id);
-    setAlarmSound(pref.sound);
-    setNagging(pref.nagging);
+    setAlarmSound("nudge");
+    setNagging(false);
+    setProofs([]);
     setReminders([]);
     setAssignedIds(new Set(task.assignees.map((a) => a.user_id)));
     setSubtasks([]);
@@ -167,14 +171,24 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
       if (whole !== Boolean(task.all_day) || (due_at ? !task.due_at || +new Date(due_at) !== +new Date(task.due_at) : task.due_at)) Object.assign(set, { due_at, all_day: whole });
       if (due && JSON.stringify(repeat) !== JSON.stringify(task.rule || null)) set.repeat = repeat;
       if (Object.keys(set).length) await api("PATCH", `/tasks/${task.id}`, { ...set, ...(serial && { scope }) });
-      const prevPref = getTaskAlarmPref(task.id);
-      saveTaskAlarmPref(task.id, { ...prevPref, sound: alarmSound, nagging });
       await onChanged();
       onClose();
     } catch (e: any) {
       setErr(e?.message || ui("Yadda saxlamaq olmadı"));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** how the reminders of this task ring; saved at once */
+  async function setStyle(style: { sound?: AlarmSound; nag?: boolean }) {
+    if (!task) return;
+    setErr("");
+    try {
+      await api("PUT", `/tasks/${task.id}/alarm-style`, { ...style, ...(serial && { scope }) });
+      await loadDetail(task.id);
+    } catch (e: any) {
+      setErr(e?.message || ui("Dəyişmək olmadı"));
     }
   }
 
@@ -458,53 +472,6 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
           {due && <RepeatPicker value={repeat} from={due.slice(0, 10)} onChange={setRepeat} />}
           <EnergyPicker value={energy} onChange={setEnergy} />
 
-          {!allDay && <div className="flex flex-col gap-2 rounded-2xl border border-line bg-canvas/55 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-ink-3">
-                <BellRing size={12} /> {ui("Alarm və səs")}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !nagging;
-                  setNagging(next);
-                  saveTaskAlarmPref(task.id, { ...getTaskAlarmPref(task.id), sound: alarmSound, nagging: next });
-                }}
-                className={`rounded-full border px-2.5 py-0.5 text-[12.5px] font-medium transition ${
-                  nagging ? "border-rose-deep bg-rose-deep text-white" : "border-line bg-white text-ink-2 hover:text-ink"
-                }`}
-              >
-                {ui("İsrarlı:")} {nagging ? ui("Açıq") : ui("Bağlı")}
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Volume2 size={12} className="text-ink-3" />
-              {(
-                [
-                  ["nudge", ui("Yumşaq")],
-                  ["chime", ui("Zəng")],
-                  ["urgent", ui("Təcili")],
-                  ["silent", ui("Səssiz")],
-                ] as Array<[AlarmSound, string]>
-              ).map(([sVal, sLbl]) => (
-                <button
-                  key={sVal}
-                  type="button"
-                  onClick={() => {
-                    setAlarmSound(sVal);
-                    saveTaskAlarmPref(task.id, { ...getTaskAlarmPref(task.id), sound: sVal, nagging });
-                    playAlarmSound(sVal);
-                  }}
-                  className={`rounded-full border px-2.5 py-0.5 text-[12.5px] font-medium transition ${
-                    alarmSound === sVal ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:text-ink"
-                  }`}
-                >
-                  {sLbl}
-                </button>
-              ))}
-            </div>
-          </div>}
-
           {/* reminders of this task: separate from its time, as many as needed */}
           <section aria-label={ui("Xatırlatmalar")} className="flex flex-col gap-2.5 rounded-2xl border border-lilac-deep/35 bg-lilac/20 p-3">
             <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-lilac-ink">
@@ -514,6 +481,16 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
               <ReminderGroups groups={groupReminders(reminders)} dueIso={task.all_day ? null : task.due_at} inTask={task.title} onDelete={removeReminder} />
             ) : (
               <p className="text-[12.5px] text-ink-3">{ui("Bu tapşırıq üçün xatırlatma yoxdur.")}</p>
+            )}
+            {reminders.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
+                <select value={alarmSound} onChange={(e) => { const s = e.target.value as AlarmSound; playAlarmSound(s); setStyle({ sound: s }); }} aria-label={ui("səs")} className="min-h-9 rounded-xl border border-line-strong bg-canvas px-2.5 text-[13px] text-ink">
+                  {SOUNDS.map(([v, l]) => <option key={v} value={v}>{ui(l)}</option>)}
+                </select>
+                <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5">
+                  <input type="checkbox" checked={nagging} onChange={(e) => setStyle({ nag: e.target.checked })} className="h-4 w-4 accent-[var(--color-ink)]" /> {ui("Cavab verənə qədər çalsın")}
+                </label>
+              </div>
             )}
             {task.status === "done" || task.status === "cancelled" ? null : due !== toBakuInput(task.due_at) && !(allDay && task.all_day && due.slice(0, 10) === dayKey(task.due_at!)) ? (
               <p className="text-[12.5px] text-ink-3">{ui("Vaxt dəyişib. Əvvəlcə tapşırığı yadda saxlayın, sonra xatırlatma əlavə edin.")}</p>
@@ -527,6 +504,17 @@ export function TaskDetailModal({ task, members, meId, canManageAssignees, onClo
               />
             )}
           </section>
+
+          {task.status !== "cancelled" && (
+            <ProofBox
+              key={task.id}
+              taskId={task.id}
+              done={task.status === "done"}
+              giver={task.created_by !== meId ? members.find((m) => m.id === task.created_by)?.full_name || "" : ""}
+              proofs={proofs}
+              onDone={async () => { await onChanged(); onClose(); }}
+            />
+          )}
 
           <div>
             <div className="mb-1.5 text-[12.5px] font-medium text-ink-3">{ui("İcraçılar")}</div>

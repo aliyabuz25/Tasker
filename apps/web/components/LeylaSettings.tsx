@@ -170,7 +170,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                     className={`rounded-xl border px-3 py-1.5 text-[12.5px] font-semibold transition ${
                       active
                         ? "border-lilac-deep bg-lilac text-lilac-ink ring-1 ring-lilac-deep/40"
-                        : "border-line-strong bg-canvas text-ink-2 hover:bg-line hover:text-ink"
+                        : "border-line-strong bg-white text-ink-2 hover:bg-line hover:text-ink"
                     }`}
                   >
                     {x.l}
@@ -186,7 +186,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder={aiInfo?.has_key ? `(${aiInfo.key_masked})` : "sk-…"}
-                  className="w-full rounded-xl border border-line bg-canvas py-2 pl-3 pr-10 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                  className="w-full rounded-xl border border-line-strong bg-white py-2 pl-3 pr-10 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
                 />
                 <button
                   type="button"
@@ -206,7 +206,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                   onChange={(e) => setBaseUrl(e.target.value)}
                   onBlur={() => setListUrl(baseUrl.trim())}
                   placeholder="https://api.anthropic.com"
-                  className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                  className="mt-1.5 w-full rounded-xl border border-line-strong bg-white px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
                 />
               </label>
               <label className="block text-[12.5px] font-medium text-ink-3">
@@ -215,7 +215,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                   <select
                     value={model}
                     onChange={(e) => (e.target.value === "__other__" ? setTypeModel(true) : setModel(e.target.value))}
-                    className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep"
+                    className="mt-1.5 w-full rounded-xl border border-line-strong bg-white px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep"
                   >
                     {!models.includes(model) && <option value={model}>{model ? `${model} (${L.modelMissing})` : "—"}</option>}
                     {models.map((m) => (
@@ -228,7 +228,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                     placeholder="claude-haiku-5-5"
-                    className="mt-1.5 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
+                    className="mt-1.5 w-full rounded-xl border border-line-strong bg-white px-3 py-2 text-[13.5px] font-normal text-ink outline-none focus:border-lilac-deep focus:bg-white"
                   />
                 )}
                 <span className={`mt-1 block text-[11.5px] font-medium ${listErr && !listing ? "text-rose-ink" : "text-ink-3"}`} aria-live="polite">
@@ -245,7 +245,7 @@ export function LeylaSettings({ companyId, myPhone, lang = "az" }: Props) {
                     type="button"
                     aria-pressed={effort === v}
                     onClick={() => setEffort(v)}
-                    className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition ${effort === v ? "border-lilac-deep bg-lilac text-lilac-ink" : "border-line bg-canvas text-ink-2 hover:text-ink"}`}
+                    className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition ${effort === v ? "border-lilac-deep bg-lilac text-lilac-ink" : "border-line-strong bg-white text-ink-2 hover:text-ink"}`}
                   >
                     {v || L.effortDefault}
                   </button>

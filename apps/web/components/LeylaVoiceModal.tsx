@@ -1,22 +1,24 @@
 "use client";
 
-import { EmojiText } from "@/components/ui/Emoji";
+import { Emoji, EmojiText } from "@/components/ui/Emoji";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Bell, Briefcase, Calendar, Check, ChevronLeft, ChevronRight, Clock, History, ListChecks, Loader2, Mic, Pencil, Plus, Repeat, ScanLine, Square, SquarePen, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Bell, Calendar, Check, ChevronLeft, ChevronRight, Clock, History, Image as ImageIcon, ListChecks, Loader2, Mic, Square, SquarePen, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ApiMember } from "@/lib/api";
 import { buildSpeechGrammar, cleanSpokenTranscript, mendHeard, MIC, otherHearings, pickBestAlternative, readBase64 } from "@/lib/voice";
 import { tChat } from "@/lib/chat";
 import { remindersOf, shiftReminders, type Reminder } from "@/lib/reminders";
-import { whenText } from "@/lib/when";
+import { dayText } from "@/lib/when";
 import { ui } from "@/lib/ui";
 import { ChangeCard } from "@/components/ChangeCard";
+import { CopilotOrb } from "@/components/hero/CopilotOrb";
 import { ChatHistory, type Chat } from "@/components/ChatHistory";
 import { OverdueCard } from "@/components/OverdueCard";
 import { needsPick, PlanCard } from "@/components/PlanCard";
 import { ReminderCard } from "@/components/ReminderCard";
 import { ReminderAdder, ReminderList } from "@/components/Reminders";
+import { shrinkPhoto } from "@/lib/photo";
 import { setVoiceReply, speak, stopSpeaking, unlockSpeech, voiceReplyOn } from "@/lib/speech";
 
 const LANGS = [
@@ -32,6 +34,8 @@ type VoiceMode = "idle" | "listening" | "transcribing";
 
 type Props = {
   open: boolean;
+  /** a first message to start from, put into the box but not sent */
+  starter?: string;
   onClose: () => void;
   members: ApiMember[];
   meId: string;
@@ -58,7 +62,7 @@ function detectMobile() {
   return /Android|iP(hone|ad|od)|Mobile/i.test(navigator.userAgent) || detectIOS();
 }
 
-export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = "az", onCreated, onShowTask }: Props) {
+export function LeylaVoiceModal({ open, starter = "", onClose, members, meId, lang: appLang = "az", onCreated, onShowTask }: Props) {
   const C = tChat(appLang);
   const initialLangIdx = Math.max(0, LANGS.findIndex((l) => l.code === appLang));
   const [langIdx, setLangIdx] = useState(initialLangIdx);
@@ -83,10 +87,12 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const [subtasksText, setSubtasksText] = useState("");
   const [scanImg, setScanImg] = useState<{ mime: string; data: string; name: string } | null>(null);
   const [voiceReply, setVoiceReplyState] = useState(true);
+  const [voiceChat, setVoiceChat] = useState(false);   // speaking and listening: only when asked for
   const [speakingId, setSpeakingId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const chatRef = useRef<string | null>(null);   // the conversation on the screen; null until its first message is sent
   const visitRef = useRef(0);
+  const lockRef = useRef(false);   // two quick taps: the second comes before the button is drawn as disabled
   const openRef = useRef(open);
   openRef.current = open;
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -195,6 +201,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     }
   }
 
+  function openVoice() {
+    setVoiceChat(true);
+    toggleVoice();
+  }
+  function closeVoice() {
+    setVoiceChat(false);
+    stopSpeaking();
+    stopAllCapture();
+    liveRef.current?.focus();
+  }
+
   function toggleVoiceReply() {
     const on = !voiceReply;
     setVoiceReplyState(on);
@@ -208,11 +225,13 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       stopAllCapture();
       setErr("");
       setMicReady(false);
+      setVoiceChat(false);
       serverSttRef.current = false;
       return;
     }
     api<{ server: boolean; hint: string | null }>("GET", "/transcribe/status").then((s) => { sttRef.current = s; }).catch(() => {});
     switchChat(null);   // every opening is a new conversation; the earlier ones are in the history
+    if (starter) setText(starter);
     const onVis = () => {
       if (document.hidden) stopAllCapture();
     };
@@ -237,6 +256,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     setText("");
     setScanImg(null);
     setErr("");
+    lockRef.current = false;
     setBusy(false);
     setAccepting(false);
   }
@@ -641,13 +661,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     if (!file) return;
     setErr("");
     try {
-      const b64 = await new Promise<string>((resolve, reject) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result || "").split(",")[1] || "");
-        fr.onerror = () => reject(new Error(C.imageUnread));
-        fr.readAsDataURL(file);
-      });
-      setScanImg({ mime: file.type || "image/jpeg", data: b64, name: file.name || "scan.jpg" });
+      setScanImg({ ...(await shrinkPhoto(file)), name: file.name || "scan.jpg" });
       if (!text.trim()) setText(C.imagePrompt);
     } catch (e: any) {
       setErr(e?.message || C.imageUnread);
@@ -671,9 +685,11 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   }
 
   async function prepare() {
-    if ((!text.trim() && !scanImg) || busy) return;
+    if ((!text.trim() && !scanImg) || busy || lockRef.current) return;
+    lockRef.current = true;
     stopAllCapture();
-    if (voiceReply) unlockSpeech();
+    const aloud = voiceChat && voiceReply;
+    if (aloud) unlockSpeech();
     const sentPrompt = text.trim() || C.imagePrompt;
     const sentImg = scanImg;
     // the planner is told that the words were spoken, and what else they may have been
@@ -708,15 +724,16 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       const replies = returned.filter((m) => m.sender === "ai" && m.body);
       // Leyla's own words say it all; the card texts are read only when there are none (no AI)
       const spoken = replies.some((m) => !m.proposal) ? replies.filter((m) => !m.proposal) : replies;
-      if (spoken.length && voiceReplyOn()) void say(spoken[0].id, spoken.map((m) => m.body).join("\n"));
+      if (spoken.length && aloud && voiceReplyOn()) void say(spoken[0].id, spoken.map((m) => m.body).join("\n"));
     } catch (e: any) {
       if (visit !== visitRef.current) return;
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setText(sentPrompt);
+      if (!textRef.current.trim()) setText(sentPrompt);   // not over something typed in the meantime
+      setScanImg((cur) => cur || sentImg);
       setErr(e?.message || C.error);
     } finally {
       window.clearTimeout(phaseTimer);
-      if (visit === visitRef.current) setBusy(false);
+      if (visit === visitRef.current) { lockRef.current = false; setBusy(false); }
     }
   }
 
@@ -769,7 +786,8 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   }
 
   async function acceptCards(cards: any[], asTask = false) {
-    if (!cards.length) return;
+    if (!cards.length || lockRef.current) return;
+    lockRef.current = true;
     setBusy(true);
     setAccepting(true);
     setErr("");
@@ -783,6 +801,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
       setErr(e?.message || C.saveError);
     } finally {
       if (saved) onCreated();
+      lockRef.current = false;
       setBusy(false);
       setAccepting(false);
     }
@@ -790,7 +809,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const quickAcceptCard = (card: any) => acceptCards([card]);
 
   async function applyChange(card: any, choice: { ids: string[]; scope?: string }) {
+    if (lockRef.current) return;
+    lockRef.current = true;
     setBusy(true);
+    setAccepting(true);   // saving is not thinking
     setErr("");
     try {
       await api("POST", `/messages/${card.id}/confirm`, { ...choice, lang: appLang });
@@ -799,7 +821,9 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     } catch (e: any) {
       setErr(e?.message || C.saveError);
     } finally {
+      lockRef.current = false;
       setBusy(false);
+      setAccepting(false);
     }
   }
 
@@ -808,12 +832,18 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
   const acceptAllPending = () => acceptCards(pendingCards.filter((m) => !needsPick(m.proposal)));
 
   async function discardCard(card: any) {
-    await api("POST", `/messages/${card.id}/reject`).catch(() => {});
-    setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "rejected" } : m)));
+    setErr("");
+    try {
+      await api("POST", `/messages/${card.id}/reject`);
+      setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "rejected" } : m)));
+    } catch (e: any) {
+      setErr(e?.message || C.saveError);
+    }
   }
 
   async function confirm() {
-    if (!draft || !title.trim() || !selected.size) return;
+    if (!draft || !title.trim() || !selected.size || lockRef.current) return;
+    lockRef.current = true;
     setBusy(true);
     setErr("");
     try {
@@ -846,6 +876,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
     } catch (e: any) {
       setErr(e?.message || C.saveError);
     } finally {
+      lockRef.current = false;
       setBusy(false);
     }
   }
@@ -890,23 +921,18 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   {/* Seamless Top Bar (no harsh divider line) */}
                   <div className="flex shrink-0 items-center justify-between gap-1 px-5 py-4 sm:gap-2 sm:px-6">
                     <div className="flex items-center gap-2.5">
-                      <button
+                      {(historyOpen || draft) && <button
                         type="button"
                         onClick={() => {
                           if (historyOpen) setHistoryOpen(false);
-                          else if (draft) {
-                            setDraft(null);
-                            setAlertsOpen(false);
-                          } else {
-                            stopAllCapture();
-                            onClose();
-                          }
+                          else if (step === 2) setStep(1);
+                          else cancelDraft();
                         }}
                         aria-label={C.back}
                         className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:bg-ink/[0.06] hover:text-ink"
                       >
                         <ChevronLeft size={20} />
-                      </button>
+                      </button>}
                       <Dialog.Title className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">
                         {historyOpen ? ui("Söhbətlər") : draft ? C.planTitle : "Tasker AI"}
                       </Dialog.Title>
@@ -924,16 +950,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         </button>
                       </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={toggleVoiceReply}
-                      aria-pressed={voiceReply}
-                      aria-label={C.voiceReply}
-                      title={voiceReply ? C.voiceOn : C.voiceOff}
-                      className={`${draft ? "ml-auto " : ""}grid h-9 w-9 place-items-center rounded-full bg-transparent transition hover:bg-ink/[0.06] ${voiceReply ? "text-lilac-deep" : "text-ink-3 hover:text-ink"}`}
-                    >
-                      {voiceReply ? <Volume2 size={19} /> : <VolumeX size={19} />}
-                    </button>
                     <Dialog.Close asChild>
                       <button
                         type="button"
@@ -946,23 +962,29 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   </div>
 
                   {/* Spacious Full-Height Canvas */}
-                  <div className="soft-scroll flex w-full flex-1 flex-col overflow-y-auto px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-7">
+                  <div className="soft-scroll flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7 sm:pt-4">
         {historyOpen ? (
           <ChatHistory lang={appLang} current={chatRef.current} onOpen={openChat} />
         ) : !draft ? (
-          <div className="jarwis-chat cs-chat-container flex flex-1 flex-col justify-between gap-4 min-h-0">
-            {/* Scrollable Chatscope CDN Message List */}
-            <div className="cs-message-list soft-scroll flex-1 overflow-y-auto pr-1">
-              <div className="cs-message-list__scroll-wrapper flex flex-col gap-2">
+          <div className="flex min-h-0 flex-1 flex-col justify-between gap-4">
+            <div role="log" aria-live="polite" aria-label={ui("Söhbət")} className="chat-list soft-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="flex flex-col gap-4 pb-2">
               {messages.length === 0 && !chatRef.current ? (
-                <div className="pt-4 sm:pt-8">
-                  <div className="font-display text-[24px] font-semibold text-lilac-deep sm:text-[28px]">{C.hello}</div>
-                  <h2 className="mt-1 font-display text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[38px]">
-                    {C.question}
-                  </h2>
-                  <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink-3">
-                    {C.intro}
-                  </p>
+                <div className="flex flex-col items-center px-2 pt-[clamp(1.5rem,14vh,8rem)] text-center">
+                  <CopilotOrb size={92} mode="idle" />
+                  <h2 className="mt-5 font-display text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink">{C.question}</h2>
+                  <div className="mt-6 flex max-w-[400px] flex-wrap justify-center gap-2">
+                    {[
+                      { icon: <Calendar size={15} />, title: C.s3t, action: () => { setText(C.s3p); liveRef.current?.focus(); } },
+                      { icon: <Bell size={15} />, title: C.s4t, action: () => { setText(C.s4p); liveRef.current?.focus(); } },
+                      { icon: <ListChecks size={15} />, title: C.s1t, action: () => { setText(C.s1p); liveRef.current?.focus(); } },
+                      { icon: <ImageIcon size={15} />, title: C.s2t, action: () => imageInputRef.current?.click() },
+                    ].map((s) => (
+                      <button key={s.title} type="button" onClick={s.action} className="inline-flex h-10 items-center gap-2 rounded-full border border-line-strong bg-white px-3.5 text-[13px] font-medium text-ink-2 transition hover:border-lilac-deep/50 hover:text-ink [&_svg]:text-lilac-deep">
+                        {s.icon}{s.title}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 messages.map((m) => {
@@ -1007,18 +1029,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                     <section
                       key={m.id}
                       ref={m.id === lastAskId ? lastAskRef : undefined}
-                      className={`cs-message ${isMine ? "cs-message--outgoing" : "cs-message--incoming"}`}
+                      className={`flex shrink-0 scroll-mt-1 flex-col ${isMine ? "items-end" : "items-start"}`}
                     >
-                      <div className="cs-message__content-wrapper">
                         {/* the assistant has just said it in its own words */}
                         {!(m.proposal?.kind === "edit" && m.proposal.source === "ai") && (
-                        <div className="cs-message__content">
-                          <div className="cs-message__text"><EmojiText text={m.body || ""} size={20} /></div>
+                        <div className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${isMine ? "max-w-[85%] rounded-[18px] rounded-br-md bg-lilac/60 px-4 py-2.5 text-[15px] leading-normal text-ink" : "max-w-full text-[15px] leading-relaxed text-ink"}`}>
+                          <EmojiText text={m.body || ""} size={20} />
                         </div>
                         )}
                         {m.proposal?.kind === "edit" && <ChangeCard card={m} members={members} lang={appLang} busy={busy} onApply={(choice) => applyChange(m, choice)} onDiscard={() => discardCard(m)} onShow={onShowTask} />}
                         {m.proposal?.kind === "replan" && <OverdueCard card={m} lang={appLang} onItems={(items) => { patchCard(m.id, { items }); onCreated(); }} onError={setErr} />}
-                        {!isMine && m.proposal?.kind !== "edit" && (
+                        {voiceChat && !isMine && m.proposal?.kind !== "edit" && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1033,20 +1054,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                             {speakingId === m.id ? <Square size={12} fill="currentColor" /> : <Volume2 size={15} />}
                           </button>
                         )}
-                      </div>
                     </section>
                   );
                 })
               )}
 
               {thinking && (
-                <div className="cs-typing-indicator mt-1">
-                  <div className="cs-typing-indicator__indicator">
-                    <div className="cs-typing-indicator__dot" />
-                    <div className="cs-typing-indicator__dot" />
-                    <div className="cs-typing-indicator__dot" />
-                  </div>
-                  <div className="cs-typing-indicator__text">{planningPhase ? C.planning : C.thinking}</div>
+                <div role="status" className="flex items-center gap-2 py-1 text-[13.5px] text-ink-2">
+                  <span aria-hidden="true" className="flex gap-1">
+                    {[0, 1, 2].map((i) => <span key={i} className="chat-dot h-1.5 w-1.5 rounded-full bg-lilac-deep" style={{ animationDelay: `${i * 0.16}s` }} />)}
+                  </span>
+                  {planningPhase ? C.planning : C.thinking}
                 </div>
               )}
 
@@ -1057,7 +1075,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   onClick={acceptAllPending}
                   className="self-start inline-flex items-center gap-1.5 rounded-full border border-lilac-deep/45 bg-lilac/40 px-4 py-1.5 text-[12.5px] font-semibold text-lilac-ink transition hover:bg-lilac"
                 >
-                  <Check size={14} /> {C.acceptAll}
+                  <Check size={14} /> {C.acceptAll} ({pendingCards.length})
                 </button>
               )}
               <div ref={chatEndRef} />
@@ -1066,54 +1084,34 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
 
             {/* Bottom-anchored Suggestions + Pill Composer */}
             <div className="shrink-0 flex flex-col gap-3 pt-1">
-              {messages.length === 0 && !chatRef.current && (
-                <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
-                  {[
-                    {
-                      icon: <ListChecks size={15} className="text-lilac-deep" />,
-                      title: C.s1t,
-                      sub: C.s1s,
-                      action: () => setText(C.s1p),
-                    },
-                    {
-                      icon: <ScanLine size={15} className="text-sky-deep" />,
-                      title: C.s2t,
-                      sub: C.s2s,
-                      action: () => imageInputRef.current?.click(),
-                    },
-                    {
-                      icon: <Calendar size={15} className="text-peach-deep" />,
-                      title: C.s3t,
-                      sub: C.s3s,
-                      action: () => setText(C.s3p),
-                    },
-                    {
-                      icon: <Bell size={15} className="text-lilac-deep" />,
-                      title: C.s4t,
-                      sub: C.s4s,
-                      action: () => setText(C.s4p),
-                    },
-                  ].map((s) => (
-                    <button
-                      key={s.title}
-                      type="button"
-                      onClick={s.action}
-                      className="flex w-[205px] shrink-0 snap-start flex-col items-start rounded-2xl border border-line bg-canvas/70 px-3.5 py-3 text-left transition hover:border-line-strong hover:bg-canvas"
-                    >
-                      <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                        {s.icon}
-                        <span className="truncate">{s.title}</span>
-                      </div>
-                      <p className="mt-1 line-clamp-1 text-[12.5px] text-ink-3">{s.sub}</p>
+              {voiceChat && (
+                <div className="flex items-center gap-3.5 rounded-[22px] bg-lilac/45 p-3">
+                  <button
+                    ref={orbRef}
+                    type="button"
+                    disabled={transcribing}
+                    onClick={() => toggleVoice()}
+                    aria-label={listening ? C.stop : C.mic}
+                    className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-lilac-deep text-white transition-colors disabled:opacity-60"
+                  >
+                    {transcribing ? <Loader2 size={20} className="animate-spin" /> : listening ? <Square size={16} fill="currentColor" /> : <Mic size={22} />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p role="status" className="text-[14.5px] font-semibold text-ink">
+                      {transcribing ? ui("Səs mətnə çevrilir…") : listening ? (micReady ? C.listening : C.micOpening) : speakingId ? ui("Cavab oxunur…") : ui("Danışmaq üçün toxunun")}
+                    </p>
+                    <button type="button" onClick={toggleVoiceReply} aria-pressed={voiceReply} className="mt-0.5 inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">
+                      {voiceReply ? <Volume2 size={15} className="text-lilac-deep" /> : <VolumeX size={15} />}{ui(voiceReply ? "Cavablar səsli oxunur" : "Cavablar səssizdir")}
                     </button>
-                  ))}
+                  </div>
+                  <button type="button" onClick={closeVoice} aria-label={ui("Səsli söhbəti bağla")} title={ui("Səsli söhbəti bağla")} className="grid h-10 w-10 shrink-0 place-items-center self-start rounded-full text-ink-2 hover:bg-ink/[0.06] hover:text-ink"><X size={18} /></button>
                 </div>
               )}
 
               {scanImg && (
                 <div className="flex items-center justify-between rounded-xl border border-lilac-deep/40 bg-lilac/25 px-3 py-2 text-[12px] font-semibold text-lilac-ink">
-                  <span className="flex items-center gap-2 truncate">
-                    <ScanLine size={14} /> {scanImg.name}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <img src={`data:${scanImg.mime};base64,${scanImg.data}`} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> <span className="truncate">{scanImg.name}</span>
                   </span>
                   <button type="button" onClick={() => setScanImg(null)} className="text-[11px] underline">
                     {C.remove}
@@ -1122,7 +1120,17 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
               )}
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-white px-3.5 py-2 focus-within:border-lilac-deep">
+                <div className="flex items-end gap-1.5 rounded-[24px] border border-line-strong bg-white p-1.5 shadow-[0_10px_30px_-18px_rgba(35,33,43,.35)] transition-colors focus-within:border-lilac-deep">
+                  <button
+                    type="button"
+                    disabled={transcribing || listening}
+                    onClick={() => imageInputRef.current?.click()}
+                    aria-label={C.scan}
+                    title={C.scan}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-3 transition hover:bg-ink/[0.05] hover:text-ink disabled:opacity-45"
+                  >
+                    <ImageIcon size={19} />
+                  </button>
                   <textarea
                     ref={liveRef}
                     rows={1}
@@ -1134,49 +1142,30 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       if (!e.target.value.trim()) forgetVoice();
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey && (text.trim() || scanImg)) {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (text.trim() || scanImg)) {
                         e.preventDefault();
                         prepare();
                       }
                     }}
-                    placeholder={listening ? (micReady ? C.listening : C.micOpening) : C.placeholder}
-                    className="min-h-[34px] min-w-0 flex-1 resize-none overflow-hidden border-0 bg-transparent py-1.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
+                    placeholder={C.placeholder}
+                    className="min-h-10 min-w-0 flex-1 resize-none overflow-hidden border-0 bg-transparent py-2.5 text-[15px] max-sm:text-[16px] leading-snug text-ink outline-none placeholder:text-ink-3"
                   />
-                  <div className="flex shrink-0 items-center gap-1 pb-0.5">
-                    <button
-                      ref={orbRef}
-                      type="button"
-                      disabled={transcribing}
-                      onClick={() => toggleVoice()}
-                      aria-label={C.mic}
-                      className={`grid h-9 w-9 place-items-center rounded-full bg-transparent transition active:scale-95 ${
-                        listening ? "text-lilac-deep" : "text-ink-2 hover:text-ink"
-                      }`}
-                    >
-                      {listening ? <Square size={15} fill="currentColor" /> : <Mic size={19} />}
+                  {!voiceChat && (
+                    <button type="button" onClick={openVoice} aria-label={ui("Səslə danış")} title={ui("Səslə danış")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-3 transition hover:bg-ink/[0.05] hover:text-ink">
+                      <Mic size={19} />
                     </button>
-                    <button
-                      type="button"
-                      disabled={transcribing || listening}
-                      onClick={() => imageInputRef.current?.click()}
-                      aria-label={C.scan}
-                      title={C.scan}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-ink-2 transition hover:text-ink disabled:opacity-45"
-                    >
-                      <ScanLine size={19} />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || transcribing || (!text.trim() && !scanImg)}
-                      onClick={prepare}
-                      aria-label={C.send}
-                      className="grid h-9 w-9 place-items-center rounded-full bg-transparent text-lilac-deep transition hover:opacity-80 disabled:opacity-30"
-                    >
-                      <ArrowUp size={19} strokeWidth={2.5} />
-                    </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy || transcribing || (!text.trim() && !scanImg)}
+                    onClick={prepare}
+                    aria-label={C.send}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lilac-deep text-white transition hover:opacity-90 disabled:bg-ink/10 disabled:text-ink-3"
+                  >
+                    <ArrowUp size={19} strokeWidth={2.5} />
+                  </button>
                 </div>
-                {(mending || transcribing || asHeard) && (
+                {(mending || (transcribing && !voiceChat) || asHeard) && (
                   <p role="status" className="flex items-center gap-2 px-1 text-[12.5px] text-ink-2">
                     {asHeard && !mending ? (
                       <>
@@ -1189,7 +1178,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                   </p>
                 )}
                 {err && (
-                  <p className="px-1 text-[12px] font-semibold text-rose-ink">
+                  <p role="alert" className="px-1 text-[12.5px] font-semibold text-rose-ink">
                     {err}
                     {failed && !transcribing && <button type="button" onClick={() => sendRecording(failed.audio, failed.mime)} className="ml-2 underline">{ui("Yenidən cəhd et")}</button>}
                   </p>
@@ -1208,7 +1197,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                 ref={imageInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 hidden
                 onChange={(e) => handleScanImage(e.target.files?.[0])}
               />
@@ -1247,17 +1235,16 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
               const b = new Date(Date.now() + 4 * 3600e3 + 864e5);
               return `${b.getUTCFullYear()}-${pad(b.getUTCMonth() + 1)}-${pad(b.getUTCDate())}`;
             })();
-            const dateBadge = baseDate === todayKey ? C.today : baseDate === tomorrowKey ? C.tomorrow : baseDate;
 
             return (
               <div className="flex flex-col gap-4">
-                {/* Structured Colored Header Preview Card */}
-                <div className="flex items-center gap-3.5 rounded-2xl bg-[#527da6] p-4 text-white shadow-sm">
-                  <div className="grid h-13 w-13 shrink-0 place-items-center rounded-full border-2 border-white/85 bg-[#2d2f36] text-[#7fb2e6]">
-                    <Briefcase size={20} />
+                {/* what is being planned */}
+                <div className="flex items-center gap-3.5 rounded-2xl border border-lilac-deep/30 bg-lilac/40 p-4">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sheet">
+                    {draft.proposal?.icon ? <Emoji e={draft.proposal.icon} size={26} /> : <ListChecks size={20} className="text-lilac-deep" />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11.5px] font-medium text-white/80 tabular">
+                    <div className="text-[12.5px] font-medium text-ink-2 tabular">
                       {rangeText} ({durText})
                     </div>
                     <input
@@ -1265,10 +1252,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder={C.taskName}
-                      className="mt-0.5 w-full border-0 border-b border-white/45 bg-transparent pb-1 font-display text-[18px] font-semibold text-white outline-none focus:border-white placeholder:text-white/55"
+                      aria-label={C.taskName}
+                      className="mt-0.5 w-full border-0 border-b border-line-strong bg-transparent pb-1 font-display text-[18px] font-semibold text-ink outline-none placeholder:text-ink-3 focus:border-lilac-deep"
                     />
                   </div>
-                  <span className="h-5 w-5 shrink-0 rounded-full border-2 border-white/85" aria-hidden="true" />
                 </div>
 
                 {step === 1 ? (
@@ -1280,7 +1267,7 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         <input
                           type="date"
                           value={baseDate}
-                          onChange={(e) => changeDue(`${e.target.value}T${fmtM(curMin)}`)}
+                          onChange={(e) => { if (e.target.value) changeDue(`${e.target.value}T${fmtM(curMin)}`); }}
                           className="bg-transparent text-[13.5px] font-semibold text-ink outline-none"
                         />
                       </div>
@@ -1313,10 +1300,6 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         <span className="text-[12.5px] text-ink-3">{C.timeStep}</span>
                       </div>
                       <div
-                        onWheel={(e) => {
-                          e.preventDefault();
-                          setMinutes(curMin + (e.deltaY > 0 ? 15 : -15));
-                        }}
                         className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-canvas/65 py-3 select-none"
                       >
                         <button
@@ -1402,10 +1385,10 @@ export function LeylaVoiceModal({ open, onClose, members, meId, lang: appLang = 
                         className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-canvas"
                       >
                         <span className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
-                          <Calendar size={16} className="text-lilac-deep" /> {baseDate}
+                          <Calendar size={16} className="text-lilac-deep" /> {dayText(new Date(`${baseDate}T12:00:00+04:00`), appLang)}
                         </span>
                         <span className="flex items-center gap-1 text-[12.5px] font-medium text-ink-3">
-                          {dateBadge} <ChevronRight size={14} />
+                          <ChevronRight size={14} />
                         </span>
                       </button>
                       <button

@@ -1,0 +1,42 @@
+// Whoever gave a task hears that it is finished; the one who finished it may hand in a proof.
+const API = process.env.API;
+const call = async (method, path, body, token) => {
+  const r = await fetch(API + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+const ok = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exit(1); } console.log('ok  ', msg); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const login = async (phone, name) => (await call('POST', '/auth/verify', { phone, code: '000000', full_name: name })).body;
+const { token: a } = await login('+905320000501', 'Ali');
+const co = (await call('POST', '/companies', { name: 'Proof' }, a)).body;
+const [ayse, murat] = await Promise.all([['Ayşe', 2], ['Murat', 3]].map(async ([full_name, n]) => (await call('POST', `/companies/${co.id}/members`, { full_name, phone: '+90532000050' + n }, a)).body));
+const { token: b } = await login('+905320000502'), { token: m } = await login('+905320000503');
+const { token: x } = await login('+905320000504', 'Stranger'); await call('POST', '/companies', { name: 'Other' }, x);
+const pr = (await call('GET', `/projects?company_id=${co.id}`, null, a)).body[0] || (await call('POST', '/projects', { company_id: co.id, name: 'P' }, a)).body;
+const add = async (title, who, t = a) => (await call('POST', '/tasks', { project_id: pr.id, title, assignees: who }, t)).body;
+const told = async (t, re) => { await wait(250); return (await call('GET', '/messages', null, t)).body.filter(y => y.kind === 'system' && y.body.startsWith('✅') && re.test(y.body)); };
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+const t1 = await add('Vitrin', [ayse.id]);
+ok((await call('POST', `/tasks/${t1.id}/complete`, { note: 'Bitdi, açar kassadadır', image: { mime: 'image/png', data: PNG } }, b)).body.status === 'done', 'finished with words and a photo');
+const n1 = await told(a, /Vitrin/);
+ok(n1.length === 1 && /Ayşe/.test(n1[0].body) && /açar kassadadır/.test(n1[0].body) && /📷/.test(n1[0].body), 'the giver hears it once, with the proof');
+ok((await told(b, /Vitrin/)).length === 0, 'the one who finished it gets no news about it');
+const d1 = (await call('GET', `/tasks/${t1.id}`, null, a)).body;
+ok(d1.proofs.length === 1 && d1.proofs[0].photo === 1 && !('data' in d1.proofs[0]), 'the task lists its proof without the photo itself');
+ok((await call('GET', `/tasks/${t1.id}/proofs/${d1.proofs[0].id}`, null, a)).body.data === PNG, 'the giver opens the photo');
+ok((await call('GET', `/tasks/${t1.id}/proofs/${d1.proofs[0].id}`, null, x)).status >= 403, 'another company does not');
+const t2 = await add('Kassa', [murat.id]);
+ok((await call('GET', `/tasks/${t2.id}/proofs/${d1.proofs[0].id}`, null, a)).status === 404, 'nor through another task');
+ok((await call('POST', `/tasks/${t2.id}/complete`, {}, b)).status >= 403 && (await call('POST', `/tasks/${t2.id}/complete`, {}, x)).status >= 403, 'nobody finishes the task of somebody else');
+ok((await call('POST', `/tasks/${t2.id}/complete`, { image: { mime: 'image/svg+xml', data: PNG } }, m)).status === 400 && (await call('GET', `/tasks/${t2.id}`, null, a)).body.status === 'todo', 'a wrong file changes nothing');
+await call('PATCH', `/tasks/${t2.id}`, { status: 'done' }, m);
+ok((await told(a, /Kassa/)).length === 1, 'ticking it off is enough: the giver hears that too');
+await call('POST', `/tasks/${t2.id}/complete`, { note: 'Qəbz əlavə olundu' }, m);
+ok((await told(a, /Qəbz/)).length === 1 && (await call('GET', `/tasks/${t2.id}`, null, a)).body.proofs.length === 1, 'a proof can follow later');
+const own = await add('Özüm', []); await call('POST', `/tasks/${own.id}/complete`, {}, a);
+ok((await told(a, /Özüm/)).length === 0, 'my own task tells nobody');
+const step = (await call('POST', '/tasks', { project_id: pr.id, parent_task_id: (await add('Böyük', [ayse.id])).id, title: 'Addım' }, a)).body;
+await call('PATCH', `/tasks/${step.id}`, { status: 'done' }, b);
+ok((await told(a, /Addım/)).length === 0, 'a single step is no news');
+process.exit(0);

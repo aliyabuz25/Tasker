@@ -4,6 +4,9 @@ export const chatLang = l => (Object.hasOwn(CHAT_LANGS, l) ? l : 'az');
 
 const T = {
   az: {
+    notReady: "Bunu hazırlaya bilmədim. Nə vaxt və nəyi istədiyinizi bir cümlə ilə yenidən yazın.",
+    finished: n => `${n} tapşırığı tamamladı`, photo: "Foto sübut tətbiqdədir",
+    ringLater: "10 dəq sonra", ringDone: "Tamamla", ringOk: "Oldu", noAnswer: (n, t) => `${n} xatırlatmaya cavab vermədi: “${t}”`,
     noLate: 'Gecikmiş tapşırıq yoxdur 🎉', late: n => `${n} tapşırığın vaxtı keçib. Hər biri üçün nə edək?`,
     ping: 'Xatırlatma', pingReady: 'Xatırlatma hazırdır', pingSet: (t, k) => `Xatırlatma quruldu: “${t}”${k && k !== t ? ` (tapşırıq: ${k})` : ''}`,
     assigned: by => `${by} sizə tapşırıq verdi`,
@@ -20,6 +23,9 @@ const T = {
     created: (t, k) => `Yaradıldı: “${t}”${k ? ` · ☑ ${k} addım` : ''}`, createdN: n => `${n} tapşırıq yaradıldı:`, done: (n, a) => `${n} tapşırıq ${{ shift: 'köçürüldü', update: 'yeniləndi', cancel: 'silindi', complete: 'tamamlandı' }[a]}`,
   },
   tr: {
+    notReady: "Bunu hazırlayamadım. Neyi, ne zaman istediğinizi tek cümleyle yeniden yazar mısınız?",
+    finished: n => `${n} görevi tamamladı`, photo: "Fotoğraflı kanıt uygulamada",
+    ringLater: "10 dk sonra", ringDone: "Tamamla", ringOk: "Tamam", noAnswer: (n, t) => `${n} hatırlatmaya yanıt vermedi: “${t}”`,
     noLate: 'Geciken görev yok.', late: n => `${n} görevin zamanı geçti. Her biri için ne yapalım?`,
     ping: 'Hatırlatma', pingReady: 'Hatırlatma hazır', pingSet: (t, k) => `Hatırlatma kuruldu: “${t}”${k && k !== t ? ` (görev: ${k})` : ''}`,
     assigned: by => `${by} size görev verdi`,
@@ -36,6 +42,9 @@ const T = {
     created: (t, k) => `Oluşturuldu: “${t}”${k ? ` · ☑ ${k} adım` : ''}`, createdN: n => `${n} görev oluşturuldu:`, done: (n, a) => `${n} görev ${{ shift: 'taşındı', update: 'güncellendi', cancel: 'silindi', complete: 'tamamlandı' }[a]}`,
   },
   en: {
+    notReady: "I could not prepare that. Please write what you want and when in one sentence.",
+    finished: n => `${n} finished a task`, photo: "Photo proof is in the app",
+    ringLater: "In 10 min", ringDone: "Complete", ringOk: "Got it", noAnswer: (n, t) => `${n} did not answer the reminder: “${t}”`,
     noLate: 'Nothing is overdue.', late: n => `${n} overdue: what shall we do with each?`,
     ping: 'Reminder', pingReady: 'Reminder ready', pingSet: (t, k) => `Reminder set: “${t}”${k && k !== t ? ` (task: ${k})` : ''}`,
     assigned: by => `${by} gave you a task`,
@@ -52,6 +61,9 @@ const T = {
     created: (t, k) => `Created: “${t}”${k ? ` · ☑ ${k} steps` : ''}`, createdN: n => `${n} tasks created:`, done: (n, a) => `${n} task${n === 1 ? '' : 's'} ${{ shift: 'moved', update: 'updated', cancel: 'deleted', complete: 'completed' }[a]}`,
   },
   ru: {
+    notReady: "Не получилось это подготовить. Напишите одной фразой, что и когда нужно.",
+    finished: n => `${n}: задача выполнена`, photo: "Фото-подтверждение в приложении",
+    ringLater: "Через 10 мин", ringDone: "Готово", ringOk: "Понятно", noAnswer: (n, t) => `${n} не отвечает на напоминание: «${t}»`,
     noLate: 'Просроченных задач нет.', late: n => `Просрочено задач: ${n}. Что сделать с каждой?`,
     ping: 'Напоминание', pingReady: 'Напоминание готово', pingSet: (t, k) => `Напоминание создано: “${t}”${k && k !== t ? ` (задача: ${k})` : ''}`,
     assigned: by => `Вам дали задачу: ${by}`,
@@ -68,6 +80,9 @@ const T = {
     created: (t, k) => `Создано: “${t}”${k ? ` · ☑ шагов: ${k}` : ''}`, createdN: n => `Создано задач: ${n}`, done: (n, a) => `${{ shift: 'Перенесено', update: 'Изменено', cancel: 'Удалено', complete: 'Выполнено' }[a]} задач: ${n}`,
   },
   de: {
+    notReady: "Das konnte ich nicht vorbereiten. Schreiben Sie bitte in einem Satz, was Sie wann möchten.",
+    finished: n => `${n} hat eine Aufgabe erledigt`, photo: "Fotobeleg in der App",
+    ringLater: "In 10 Min.", ringDone: "Erledigt", ringOk: "Verstanden", noAnswer: (n, t) => `${n} hat auf die Erinnerung nicht reagiert: „${t}“`,
     noLate: 'Nichts ist überfällig.', late: n => `${n} überfällig: Was machen wir jeweils?`,
     ping: 'Erinnerung', pingReady: 'Erinnerung bereit', pingSet: (t, k) => `Erinnerung gesetzt: “${t}”${k && k !== t ? ` (Aufgabe: ${k})` : ''}`,
     assigned: by => `${by} hat Ihnen eine Aufgabe gegeben`,
@@ -84,6 +99,9 @@ const T = {
     created: (t, k) => `Erstellt: “${t}”${k ? ` · ☑ ${k} Schritte` : ''}`, createdN: n => `${n} Aufgaben erstellt:`, done: (n, a) => `${n} Aufgabe${n === 1 ? '' : 'n'} ${{ shift: 'verschoben', update: 'geändert', cancel: 'gelöscht', complete: 'erledigt' }[a]}`,
   },
   fr: {
+    notReady: "Je n’ai pas pu préparer cela. Écrivez en une phrase ce que vous voulez et quand.",
+    finished: n => `${n} a terminé une tâche`, photo: "Photo justificative dans l’app",
+    ringLater: "Dans 10 min", ringDone: "Terminer", ringOk: "Compris", noAnswer: (n, t) => `${n} n’a pas répondu au rappel : « ${t} »`,
     noLate: 'Aucune tâche en retard.', late: n => `${n} en retard : que faisons-nous de chacune ?`,
     ping: 'Rappel', pingReady: 'Rappel prêt', pingSet: (t, k) => `Rappel programmé : “${t}”${k && k !== t ? ` (tâche : ${k})` : ''}`,
     assigned: by => `${by} vous a confié une tâche`,

@@ -38,7 +38,7 @@ export function reminderTimes(first: string | Date, repeat?: Repeat | null): Dat
 }
 
 /** A ping at a time. user_ids: only these people; without it everybody concerned. */
-export type Reminder = { remind_at: string; repeat?: Repeat | null; user_ids?: string[] };
+export type Reminder = { remind_at: string; repeat?: Repeat | null; user_ids?: string[]; nag?: boolean; sound?: "nudge" | "chime" | "urgent" | "silent" };
 
 /** Cards from before tasks and reminders were separated hold one remind_at + repeat instead of a list. */
 export const remindersOf = (p: any): Reminder[] =>
@@ -62,6 +62,8 @@ export type ReminderRow = {
   note: string | null;
   remind_at: string;
   series: string | null;
+  sound?: "nudge" | "chime" | "urgent" | "silent" | null;
+  nag?: number;
 };
 export type ReminderGroup = ReminderRow & { count: number; last: string; times: string[]; people: string[] };
 

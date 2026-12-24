@@ -22,6 +22,7 @@ export function Copilot({ facts, placeholder, weekLabel, planLabel, onOpenChat, 
   return (
     <motion.section
       aria-label="Tasker AI"
+      data-tour="ai"
       initial={reduce ? false : { opacity: 0, y: 26, scaleY: 0.82 }}
       animate={{ opacity: 1, y: 0, scaleY: 1 }}
       transition={{ ...JELLY, delay: 0.1, opacity: { duration: 0.3, delay: 0.1 } }}

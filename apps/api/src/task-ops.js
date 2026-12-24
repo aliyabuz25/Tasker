@@ -1,7 +1,7 @@
 // Making, changing, repeating and copying tasks. Every way in (task window, chat card, day plan) goes through here,
 // so a colour, an all-day task or "this and all later ones" means the same everywhere.
 import { uuid, nowIso } from './db.js';
-import { cleanDuration, cleanSubtasks, cleanReminders, repeatTimes } from './parse.js';
+import { cleanDuration, cleanStyle, cleanSubtasks, cleanReminders, repeatTimes } from './parse.js';
 import { HORIZON_DAYS, cleanColor, cleanEnergy, cleanIcon, cleanRule, dayDelta, dayKey, endOfDay, firstTime, isDay, sameTimeOn, timesBetween } from './series.js';
 
 const OPEN = "('todo','in_progress','review')";
@@ -10,12 +10,12 @@ export const SCOPES = ['one', 'future', 'all'];
 const minutes = (from, to) => Math.round((+new Date(to) - +new Date(from)) / 60e3);
 
 /** alarms from a form: [{ offset_min, label? }], minutes from the start; up to 31 days before and a day after */
-export const cleanAlarms = list => (Array.isArray(list) ? list : []).slice(0, 10).map(a => ({ offset_min: Math.round(Number(a?.offset_min)), ...(a?.label && { label: String(a.label).slice(0, 60) }), ...(Array.isArray(a?.users) && a.users.length && { users: a.users }) }))
+export const cleanAlarms = list => (Array.isArray(list) ? list : []).slice(0, 10).map(a => ({ offset_min: Math.round(Number(a?.offset_min)), ...(a?.label && { label: String(a.label).slice(0, 60) }), ...(Array.isArray(a?.users) && a.users.length && { users: a.users }), ...cleanStyle(a) }))
   .filter(a => Number.isFinite(a.offset_min) && a.offset_min >= -44640 && a.offset_min <= 1440);
 /** reminders with a date → minutes from the task, so every occurrence gets its own; one that repeats is spread out first */
-export const alarmsFrom = (list, due) => cleanAlarms(list.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(at => ({ offset_min: minutes(due, at), users: r.user_ids }))));
+export const alarmsFrom = (list, due) => cleanAlarms(list.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(at => ({ offset_min: minutes(due, at), users: r.user_ids, ...cleanStyle(r) }))));
 
-export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany }) {
+export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany, noteDone }) {
   const event = (c, id, uid, type, data) => c.query('insert into task_events(task_id,actor_id,type,data) values ($1,$2,$3,$4)', [id, uid, type, data]);
   const active = async (c, id) => (await c.query("select user_id from task_assignees where task_id=$1 and state='active' order by created_at", [id])).rows.map(r => r.user_id);
 
@@ -26,7 +26,7 @@ export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTas
       const at = new Date(+new Date(t.due_at) + a.offset_min * 60e3);
       if (+at <= Date.now() - 60e3) continue;
       const series = uuid(), note = a.label ? `${t.title} · ${a.label}` : t.title;
-      for (const u of a.users || people) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal) values ($1,$2,$3,$4,$5,$6,$7,$8)', [uuid(), t.id, u, uid, note, at.toISOString(), series, a.users ? 1 : 0]);
+      for (const u of a.users || people) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [uuid(), t.id, u, uid, note, at.toISOString(), series, a.users ? 1 : 0, a.sound || null, a.nag ? 1 : 0]);
       n++;
     }
     if (n) await event(c, t.id, uid, 'reminder_set', { count: n });
@@ -90,9 +90,9 @@ export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTas
   const dropLater = (c, t) => c.query(`delete from tasks where series_id=$1 and id<>$2 and status='todo' and detached=0 and occurrence_at > $3
     and not exists (select 1 from task_events e where e.task_id=tasks.id and e.type='comment')`, [t.series_id, t.id, t.occurrence_at]);
   async function templateOf(c, t) {
-    const people = await active(c, t.id), rem = t.due_at ? (await c.query('select distinct remind_at from reminders where task_id=$1', [t.id])).rows : [];
+    const people = await active(c, t.id), rem = t.due_at ? (await c.query('select remind_at, max(sound) as sound, max(nag) as nag from reminders where task_id=$1 group by remind_at', [t.id])).rows : [];
     return { title: t.title, description: t.description, priority: t.priority, duration_min: t.duration_min, icon: t.icon, color: t.color, energy: t.energy, all_day: t.all_day, assignees: people,
-      subtasks: (await c.query("select title from tasks where parent_task_id=$1 and status<>'cancelled' order by created_at", [t.id])).rows.map(r => r.title), alarms: cleanAlarms(rem.map(r => ({ offset_min: minutes(t.due_at, r.remind_at) }))) };
+      subtasks: (await c.query("select title from tasks where parent_task_id=$1 and status<>'cancelled' order by created_at", [t.id])).rows.map(r => r.title), alarms: cleanAlarms(rem.map(r => ({ offset_min: minutes(t.due_at, r.remind_at), sound: r.sound, nag: Boolean(r.nag) }))) };
   }
   /** set, change or end the repetition, from this occurrence on */
   async function setRule(c, id, uid, rule) {
@@ -133,6 +133,7 @@ export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTas
     if (fields) await event(c, id, uid, 'updated', { title: val.title, priority: val.priority });
     if (val.status !== old.status) {
       await event(c, id, uid, 'status_changed', { from: old.status, to: val.status });
+      if (val.status === 'done' && !old.parent_task_id) noteDone(req, id, uid);
       if (['done', 'cancelled'].includes(val.status)) await c.query('delete from reminders where task_id=$1 and sent_at is null', [id]);
     }
     if (due !== old.due_at) {

@@ -206,7 +206,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
               ))}
             </div>
             <button type="button" disabled={mode !== "day"} aria-expanded={tools} aria-label={ui("Günün əməliyyatları")} title={ui("Günün əməliyyatları")} onClick={() => setTools((o) => !o)} className={`${square} ${mode === "day" ? "" : "invisible"} ${tools ? "bg-canvas text-ink" : ""}`}><MoreHorizontal size={18} /></button>
-            <button type="button" aria-label={ui("Tapşırıq əlavə et")} title={ui("Tapşırıq əlavə et")} onClick={() => onAddTask(day)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white transition hover:opacity-90"><Plus size={17} /></button>
+            <button type="button" aria-label={ui("Tapşırıq əlavə et")} title={ui("Tapşırıq əlavə et")} onClick={() => onAddTask(day)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white md:border md:border-line-strong md:bg-white md:text-ink transition hover:opacity-90"><Plus size={17} /></button>
           </div>
         </div>
 
@@ -387,7 +387,7 @@ export function StructuredTimeline({ tasks: given, meId, energyLimit, onEnergyLi
             )}
           </div>
 
-          <div data-drop="inbox" className={`rounded-2xl border-t border-line pt-5 ${hot("inbox")}`}>
+          <div data-drop="inbox" className={`border-t border-line pt-5 ${hot("inbox")}`}>
             <h3 className="text-[15px] font-semibold text-ink">{ui("Tarixsiz işlər")} <span className="ml-0.5 text-[13px] font-normal text-ink-3 tabular">{inbox.length}</span></h3>
             <div className="mt-1 flex flex-col">
               {inbox.map(line)}

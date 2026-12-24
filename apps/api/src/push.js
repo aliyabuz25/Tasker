@@ -19,14 +19,14 @@ export async function initPush(pool, log) {
 }
 export const publicKey = () => keys?.pub;
 
-export async function pushToUser(pool, userId, payload, log) {
+export async function pushToUser(pool, userId, payload, log, options = {}) {
   if (!keys) return 0;
   const subs = (await pool.query('select * from push_subscriptions where user_id=$1', [userId])).rows;
   let sent = 0;
   for (const s of subs) {
     if (!allowedEndpoint(s.endpoint)) continue;
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600 });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600, timeout: 10_000, ...options });
       await pool.query('update push_subscriptions set last_ok_at=$2 where id=$1', [s.id, new Date().toISOString()]); sent++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) await pool.query('delete from push_subscriptions where id=$1', [s.id]);

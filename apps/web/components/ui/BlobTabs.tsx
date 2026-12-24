@@ -116,6 +116,7 @@ export function BlobTabs<T extends string>({ tabs, value, onChange, introDelay =
             }}
             type="button"
             role="tab"
+            data-tour={`tab-${t.id}`}
             aria-selected={active}
             onClick={() => onChange(t.id)}
             whileTap={{ scale: 0.94 }}
@@ -129,7 +130,7 @@ export function BlobTabs<T extends string>({ tabs, value, onChange, introDelay =
               animate={active && !reduce ? { y: [0, -4, 0], scaleY: [1, 1.06, 1] } : { y: 0 }}
               transition={{ duration: 0.45, ease: "easeOut" }}
             >
-              <span className={`hidden transition-colors sm:inline ${active ? "text-ink" : "text-ink-3"}`}>{t.icon}</span>
+              <span className={`hidden transition-colors sm:inline lg:max-[1380px]:hidden ${active ? "text-ink" : "text-ink-3"}`}>{t.icon}</span>
               {t.label}
               {t.badge ? (
                 <motion.span

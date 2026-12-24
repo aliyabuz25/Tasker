@@ -45,7 +45,7 @@ export function ChangeCard({ card, members, lang, busy, onApply, onDiscard, onSh
   if ("description" in set) rows.push([ui("Qeyd"), set.description || "–"]);
 
   return (
-    <div className={`mt-2 w-full max-w-[440px] rounded-2xl border border-line bg-card p-4 ${card.proposal_state === "rejected" ? "opacity-55" : ""}`}>
+    <div className={`mt-2 w-full max-w-[440px] rounded-2xl border border-line-strong bg-white p-4 shadow-[0_10px_30px_-22px_rgba(35,33,43,.4)] ${card.proposal_state === "rejected" ? "opacity-55" : ""}`}>
       <ul className="flex flex-col gap-2">
         {items.map((x) => (
           <li key={x.id} className="flex items-start gap-2.5">
@@ -85,10 +85,10 @@ export function ChangeCard({ card, members, lang, busy, onApply, onDiscard, onSh
       {pending && p.action !== "complete" && items.some((x) => x.series) && <div className="mt-3"><ScopePicker value={scope} onChange={setScope} disabled={busy} /></div>}
       {pending ? (
         <div className="mt-3 flex items-center gap-2">
-          <button type="button" disabled={busy || !chosen.length} onClick={() => onApply({ ids: chosen.map((x) => x.id), ...(items.some((x) => x.series) && { scope }) })} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-50">
+          <button type="button" disabled={busy || !chosen.length} onClick={() => onApply({ ids: chosen.map((x) => x.id), ...(items.some((x) => x.series) && { scope }) })} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-lilac-deep px-4 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-40">
             <Check size={14} /> {C.apply}{off.size > 0 ? ` (${chosen.length})` : ""}
           </button>
-          <button type="button" disabled={busy} onClick={onDiscard} className="inline-flex h-9 items-center gap-1 rounded-xl px-3 text-[13px] font-semibold text-ink-3 transition hover:text-rose-ink disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={onDiscard} className="ml-auto inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-ink-3 transition hover:text-rose-ink disabled:opacity-40">
             <X size={14} /> {C.cancel}
           </button>
         </div>

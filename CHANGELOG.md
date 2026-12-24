@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-12-24 (first visit, skip, notifications on a computer)
+- **Sign-in can be skipped, for now.** "Skip" opens a space of one's own with every function (`POST /auth/skip`). It is kept on that device and sees no real company, no request to join and not the linked WhatsApp. `ALLOW_SKIP_LOGIN=0` turns it off.
+- **A tour on the first visit,** step by step, on the real parts of the page. A hand writes a sample request, sends it and adds the card; a second scene shows how the AI is connected; at the end the sample can be sent for real. The first time it is gone through to the end (kept with the account, `profiles.tour_seen`); opened again from the profile it can be closed at any time.
+- **Notifications on a computer** are asked for in a window on every opening, with a strip at the top until they are allowed. If the browser blocks them, it says how to allow them, and the page notices by itself.
+- **Tasker AI is calmer:** one question, four short suggestions, a plain message box. Voice opens only from the microphone; answers are read aloud only then.
+- Pages tidied: fewer double buttons, evenly high boxes in the matrix, a chart as wide as its card, one line for a repeating reminder, one look for fields. An error on the Alarms page is no longer green.
+
+## 2026-12-24 (Tasker AI, tidied)
+- **A long plan can be scrolled again.** The chat took its layout from a stylesheet on a CDN, which hid everything below the first screen. It is gone; the layout is our own, and the page policy no longer allows that host for styles.
+- **Two quick taps send once,** also on "add", "confirm" and "create". A message that could not be sent comes back to the box with its photo; a cancel that failed says so.
+- **A saved reminder can get more people or a repeat** ("bunu Ayşe'ye de hatırlat", "aynı saatte her gün olsun"). The new card takes the place of the old one, and the same words for the same person at the same minute are kept once.
+- Code now checks that "sabah 8'de" is not set for 10:00 and that "koşu alarmı" really has an alarm.
+- Cards have one clear main button; the plan editor shows the sign of the task and a readable date, and scrolling over the hours no longer changes them. Photos may come from the gallery and are made small before sending.
+
+## 2026-12-24 (alarms, finished tasks with proof)
+- **Alarms stay open until they are answered.** Seen, later (10 min, 1 hour, 9:00) or done: on any device, which closes it on the others (`POST /reminders/:id/answer`). What rang while the app was closed is there on opening (`GET /reminders/ringing`, one day back). Several at once stand in a list instead of covering each other.
+- **"Until answered":** such a reminder rings every 5 minutes, six times; then whoever set it is told that nobody answered. WhatsApp gets the first and the third ring only. Sound and insistence are now saved with the reminder (`sound`, `nag`), not in one browser; `PUT /tasks/:id/alarm-style` changes them for a task.
+- **Notifications with the app closed:** the new interface never subscribed to them. It does now, asks only on a click, and shows on the Alarms page whether this device rings. The notification has buttons for later and done. Signing out ends it for that device.
+- The worker looks every 5 s instead of 30 s and sends only after saving. After a pause of the server a series rings once, not once per missed hour. Other people's tasks no longer ring on the owner's screen. Hourly repeats can be set by hand.
+- **Finished tasks:** whoever gave a task is told in the app, by push and on WhatsApp when somebody else finishes it, however it was ticked off. The task window takes a note and a photo as proof (`POST /tasks/:id/complete`), also afterwards.
+- **Planning,** after an exam with a real GPT model (225 hard requests in six languages): fewer needless questions, "13e 10 kala", "every weekday" and "every month" without a number, "all of tomorrow's jobs" leaves other days alone, "until I answer" and "silent" are read by code, and a reply no longer says "prepared" without a card.
+
+## 2026-12-24 (sign-in and sign-up)
+- **Sign-in:** six boxes for the code, a countdown until it expires, "send again" after 30 seconds, tries left after a wrong code, and "stay signed in" (30 days; without it 12 hours and only until the browser is closed). The number is remembered on the device.
+- **Asking to join:** somebody without an account leaves a name, number and note (`POST /auth/join`). Owners are told at once and approve or decline on the Team page, with role and team. Nothing is sent to the number before that. Without WhatsApp the owner gets the sign-in link to pass on.
+- **First setup:** teams can be named at once, and a last page shows everything before the account is made.
+- A person who is in no company sees that and can ask to join, instead of a company form that always failed.
+
 ## 2026-12-23 (sign-in link for admins)
 - Owners and managers can make a sign-in link for their own account on the Team page, to open it on another device without a code. It works once and for one hour. Links for other people are as before (7 days; a manager only for employees).
 

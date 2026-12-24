@@ -3,51 +3,8 @@ import type { ApiMember, ApiTask } from "@/lib/api";
 
 export type AlarmSound = "nudge" | "chime" | "urgent" | "silent";
 
-export type AlarmPref = {
-  sound: AlarmSound;
-  nagging: boolean;
-  offsets: number[];
-};
-
-export const DEFAULT_ALARM_PREF: AlarmPref = {
-  sound: "nudge",
-  nagging: false,
-  offsets: [-5, 0],
-};
-
-const PREFS_KEY = "tasker_alarm_prefs";
-
-export function readAllAlarmPrefs(): Record<string, AlarmPref> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-export function getTaskAlarmPref(taskId: string): AlarmPref {
-  const all = readAllAlarmPrefs();
-  const item = all[taskId];
-  if (!item) return { ...DEFAULT_ALARM_PREF };
-  return {
-    sound: ["nudge", "chime", "urgent", "silent"].includes(item.sound) ? item.sound : "nudge",
-    nagging: Boolean(item.nagging),
-    offsets: Array.isArray(item.offsets) ? item.offsets.filter((n) => Number.isFinite(n)) : [-5, 0],
-  };
-}
-
-export function saveTaskAlarmPref(taskId: string, pref: AlarmPref): void {
-  if (typeof window === "undefined" || !taskId) return;
-  try {
-    const all = readAllAlarmPrefs();
-    all[taskId] = pref;
-    localStorage.setItem(PREFS_KEY, JSON.stringify(all));
-  } catch {}
-}
+/** Saved with each reminder on the server; the same names in cleanStyle of apps/api/src/parse.js. */
+export const SOUNDS: [AlarmSound, string][] = [["nudge", "Yumşaq"], ["chime", "Zəng"], ["urgent", "Təcili"], ["silent", "Səssiz"]];
 
 export function playAlarmSound(sound: AlarmSound = "nudge"): void {
   if (sound === "silent" || typeof window === "undefined") return;

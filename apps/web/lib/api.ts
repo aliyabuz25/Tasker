@@ -5,13 +5,21 @@ const API_BASE = typeof window !== "undefined" ? (process.env.NEXT_PUBLIC_API_UR
 
 export function getToken(): string {
   if (typeof window === "undefined") return "";
-  return localStorage.getItem("leyla_token") || "";
+  return sessionStorage.getItem("leyla_token") || localStorage.getItem("leyla_token") || "";
 }
 
-export function setToken(t: string) {
+/** keep = false: the session ends with the browser tab */
+export function setToken(t: string, keep = true) {
   if (typeof window === "undefined") return;
-  if (t) localStorage.setItem("leyla_token", t);
-  else localStorage.removeItem("leyla_token");
+  sessionStorage.removeItem("leyla_token");
+  localStorage.removeItem("leyla_token");
+  if (t) (keep ? localStorage : sessionStorage).setItem("leyla_token", t);
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly reason?: string) {
+    super(message);
+  }
 }
 
 export async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
@@ -31,12 +39,14 @@ export async function api<T = any>(method: string, path: string, body?: any): Pr
     if (r.status === 401 && path !== "/auth/verify") {
       setToken("");
     }
-    throw new Error(data.error ? ui(String(data.error)) : `HTTP ${r.status}`);
+    throw new ApiError(data.error ? ui(String(data.error)) : `HTTP ${r.status}`, data.reason);
   }
   return data as T;
 }
 
 export interface ApiUser {
+  /** 1 = has been through the first tour */
+  tour_seen?: number | null;
   id: string;
   full_name: string;
   phone: string;
@@ -93,6 +103,7 @@ export interface ApiTask {
   created_at: string;
   completed_at?: string | null;
   comment_count?: number;
+  proof_count?: number;
   assignees: { user_id: string; name: string }[];
   sub_total: number;
   /** its number in the company, in the order the tasks were made */

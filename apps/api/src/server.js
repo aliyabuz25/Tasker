@@ -10,11 +10,11 @@ import { sttConfig, sttConfigs, transcribe, fixTranscript, isNoise, mendSpeech, 
 import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lang.js';
 import { synthesize } from './tts.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { cleanPhone, profileByPhone } from './phone.js';
+import { cleanPhone, guestSpace, isGuest, profileByPhone } from './phone.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
-import { suggestSteps, translateTexts, surelyAz, parseMessage, onlyThem, localIso, cleanReminders, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
+import { suggestSteps, translateTexts, surelyAz, parseMessage, onlyThem, localIso, cleanReminders, cleanStyle, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
 const { JWT_SECRET, PORT = 3000 } = process.env;
 const SQLITE_PATH = process.env.SQLITE_PATH || (process.env.DATABASE_URL?.startsWith('sqlite:') ? process.env.DATABASE_URL.slice(7) : './data/leyla.sqlite');
@@ -26,6 +26,8 @@ const pool = createDb(SQLITE_PATH);
 const tx = pool.tx;
 const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024, trustProxy: 'loopback, linklocal, uniquelocal' });   // only a proxy on our own network may name the client address
 const authLimiter = createRateLimiter({ windowMs: 5 * 60e3, max: 15 });
+const joinLimiter = createRateLimiter({ windowMs: 60 * 60e3, max: 10 });   // per address: the phone is free text, so it is not part of the key
+const skipLimiter = createRateLimiter({ windowMs: 60 * 60e3, max: 20 });
 const apiLimiter = createRateLimiter({ windowMs: 60e3, max: 180 });
 const ALLOWED_ORIGINS = new Set(
   String(process.env.CORS_ORIGINS || '')
@@ -68,7 +70,16 @@ const emitToUser = (uid, event, payload) => {
 };
 const wa = createWhatsApp(path.join(path.dirname(path.resolve(SQLITE_PATH)), 'wa-auth'), app.log);
 
-const fail = (code, msg) => Object.assign(new Error(msg), { statusCode: code });
+// owners who really signed up; a guest (somebody who skipped the sign-in) owns only a space of their own
+const REAL_OWNER = "role='owner' and user_id not in (select id from profiles where phone like 'guest-%')";
+const hasOwner = async c => Boolean((await c.query(`select 1 from members where ${REAL_OWNER} limit 1`, [])).rowCount);
+const guestOf = async (c, uid) => guestSpace((await c.query('select phone from profiles where id=$1', [uid])).rows[0]?.phone);
+const SKIP_OPEN = process.env.ALLOW_SKIP_LOGIN !== '0';
+// guests must not write to people from the company's WhatsApp number
+const waSend = wa.sendText;
+wa.sendText = async (phone, text) => !isGuest(phone) ? waSend(phone, text) : (await hasOwner(pool)) || !phone.split(':')[1] ? false : waSend(phone.split(':')[1], text);
+
+const fail = (code, msg, reason) => Object.assign(new Error(msg), { statusCode: code, reason });
 
 app.addHook('onRequest', async (req, reply) => {
   const origin = req.headers.origin;
@@ -86,7 +97,7 @@ app.addHook('onRequest', async (req, reply) => {
 const CSP_HEADER = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob:",
@@ -99,6 +110,7 @@ const CSP_HEADER = [
 
 app.addHook('onSend', async (req, reply, payload) => {
   const p = req.url.split('?')[0];
+  if (typeof payload === 'string' && payload.includes('guest-') && /json/.test(String(reply.getHeader('content-type')))) payload = payload.replace(/guest-[0-9a-f-]{36}:/g, '');
   reply.removeHeader('x-powered-by');
   reply.header('x-content-type-options', 'nosniff');
   reply.header('referrer-policy', 'strict-origin-when-cross-origin');
@@ -141,10 +153,12 @@ app.addHook('preValidation', async (req) => {
     const key = `${p}:${req.ip}:${cleanPhone(req.body?.phone)}`;
     if (!authLimiter(key)) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
   }
+  if (p === '/auth/skip' && !skipLimiter(req.ip || 'unknown')) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
+  if (p === '/auth/join' && !joinLimiter(req.ip || 'unknown')) throw fail(429, 'Çox sayda cəhd edildi. Bir neçə dəqiqə sonra yenidən yoxlayın.');
 });
 
 app.setErrorHandler((err, req, reply) => {
-  if (err.statusCode) return reply.code(err.statusCode).send({ error: err.message });
+  if (err.statusCode) return reply.code(err.statusCode).send({ error: err.message, ...(err.reason ? { reason: err.reason } : {}) });
   if (err.code === 'ERR_SQLITE_ERROR' || /constraint failed/i.test(err.message || '')) return reply.code(400).send({ error: err.message });
   req.log.error(err); reply.code(500).send({ error: 'server error' });
 });
@@ -177,8 +191,22 @@ for (const [path, type] of Object.entries(STATIC))
     .send(fs.readFileSync(new URL('../public' + path, import.meta.url))));
 
 app.get('/auth/setup-status', async () => {
-  const row = (await pool.query("select count(*) as n from members where role='owner'")).rows[0];
-  return { needs_setup: Number(row?.n || 0) === 0 };
+  return { needs_setup: !(await hasOwner(pool)), skip: SKIP_OPEN };
+});
+
+// Skipping the sign-in, for now (ALLOW_SKIP_LOGIN=0 closes it): a new space of one's own, as its owner. It opens nobody else's data.
+const GUEST = { az: ['Qonaq', 'Şirkətim'], tr: ['Misafir', 'Şirketim'], en: ['Guest', 'My company'], ru: ['Гость', 'Моя компания'] };
+app.post('/auth/skip', async (req) => {
+  if (!SKIP_OPEN) throw fail(403, 'Girişsiz davam etmək bağlıdır.');
+  const said = String(req.headers['accept-language'] || '').slice(0, 2), lang = GUEST[said] ? said : 'en', [name, company] = GUEST[lang];
+  const uid = uuid(), cid = uuid();
+  await tx(null, async c => {
+    await c.query('insert into profiles(id, full_name, phone, language) values ($1,$2,$3,$4)', [uid, name, `guest-${uid}:`, lang]);
+    await c.query('insert into companies(id, name) values ($1,$2)', [cid, company]);
+    await c.query("insert into members(company_id, user_id, role) values ($1,$2,'owner')", [cid, uid]);
+    await c.query('insert into projects(id, company_id, name, created_by) values ($1,$2,$3,$4)', [uuid(), cid, 'Ümumi', uid]);
+  });
+  return { token: jwt.sign({ sub: uid }, JWT_SECRET, { expiresIn: '365d' }) };   // a guest has no other way back in
 });
 
 app.post('/auth/setup-admin', async (req) => {
@@ -188,10 +216,10 @@ app.post('/auth/setup-admin', async (req) => {
   if (companyName.length < 2) throw fail(400, 'Şirkət adı düzgün deyil');
   if (fullName.length < 2) throw fail(400, 'Ad Soyad düzgün deyil');
   if (!phone) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const teams = [...new Set((Array.isArray(req.body?.branches) ? req.body.branches : []).map(b => String(b ?? '').trim().slice(0, 60)).filter(Boolean))].slice(0, 20);
 
   const result = await tx(null, async (c) => {
-    const owners = (await c.query("select count(*) as n from members where role='owner'")).rows[0];
-    if (Number(owners?.n || 0) > 0) {
+    if (await hasOwner(c)) {
       throw fail(403, 'Sistem artıq qurulub. İlk admin qeydiyyatı birdəfəlikdir və bağlanıb.');
     }
     const uid = uuid();
@@ -200,6 +228,7 @@ app.post('/auth/setup-admin', async (req) => {
     const company = (await c.query('insert into companies(id, name) values ($1, $2) returning *', [cid, companyName])).rows[0];
     await c.query('insert into members(company_id, user_id, role) values ($1, $2, $3)', [cid, uid, 'owner']);
     await c.query('insert into projects(id, company_id, name, created_by) values ($1, $2, $3, $4)', [uuid(), cid, 'Ümumi', uid]);
+    for (const name of teams) await c.query('insert into branches(id, company_id, name) values ($1, $2, $3)', [uuid(), cid, name]);
     return { user, company };
   });
 
@@ -224,18 +253,22 @@ app.post('/auth/reset', async (req) => {
   return { ok: true, backup, next: 'Open the site now and create the admin account.' };
 });
 
+const OTP_MS = 5 * 60e3, RESEND_MS = 30e3;
 app.post('/auth/request', async (req) => {
   const phone = cleanPhone(req.body?.phone);
   if (!phone) throw fail(400, 'Telefon nömrəsi düzgün deyil');
-  const owners = Number((await pool.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
-  if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
+  if (await hasOwner(pool) && process.env.ALLOW_SELF_SIGNUP !== '1') {
     const ex = await profileByPhone(pool, phone);
-    if (!ex) throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
+    if (!ex) throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.', 'not_registered');
   }
+  // a code that left a moment ago still counts: going back and forth must not send a row of WhatsApp messages
+  const last = (await pool.query('select expires_at from otp_codes where phone=$1', [phone])).rows[0];
+  const left = last ? new Date(last.expires_at) - Date.now() : 0, wait = left - (OTP_MS - RESEND_MS);
+  if (wait > 0) return { sent: true, via_whatsapp: true, expires_in: Math.ceil(left / 1000), resend_in: Math.ceil(wait / 1000) };
   const code = otpCode();
   const codeHash = hashOtp(phone, code);
   await pool.query(`insert into otp_codes(phone,code,expires_at) values ($1,$2,$3)
-                    on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, codeHash, nowIso(5 * 60e3)]);
+                    on conflict (phone) do update set code=excluded.code, expires_at=excluded.expires_at, attempts=0`, [phone, codeHash, nowIso(OTP_MS)]);
   let viaWhatsapp = false;
   try {
     viaWhatsapp = await wa.sendText(
@@ -249,7 +282,7 @@ app.post('/auth/request', async (req) => {
     await pool.query('delete from otp_codes where phone=$1', [phone]);
     throw fail(503, 'WhatsApp bağlantısı aktiv deyil. Admin ayarlarından WhatsApp qoşulmalıdır.');
   }
-  return { sent: true, via_whatsapp: true };
+  return { sent: true, via_whatsapp: true, expires_in: OTP_MS / 1000, resend_in: RESEND_MS / 1000 };
 });
 
 app.post('/auth/verify', async (req) => {
@@ -258,25 +291,50 @@ app.post('/auth/verify', async (req) => {
   const o = (await pool.query('update otp_codes set attempts=attempts+1 where phone=$1 returning code, expires_at, attempts', [phone])).rows[0];
   if (!o || new Date(o.expires_at) < new Date() || o.attempts > 5 || !verifyOtpHash(phone, code, o.code)) {
     if (o && o.attempts >= 5) await pool.query('delete from otp_codes where phone=$1', [phone]);
+    else if (o && new Date(o.expires_at) >= new Date()) throw fail(401, `Kod yanlışdır. Qalan cəhd: ${5 - o.attempts}`);
     throw fail(401, 'Kod yanlışdır və ya vaxtı keçib. Yeni kod istəyin.');
   }
   await pool.query('delete from otp_codes where phone=$1', [phone]);
   const user = await tx(null, async c => {
     const ex = await profileByPhone(c, phone);
     if (ex) return ex;
-    const owners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
-    if (owners > 0 && process.env.ALLOW_SELF_SIGNUP !== '1') {
+    if (await hasOwner(c) && process.env.ALLOW_SELF_SIGNUP !== '1') {
       throw fail(403, 'Bu nömrə sistemdə qeydiyyatdan keçməyib. Admin tərəfindən əlavə edilməlisiniz.');
     }
     const name = req.body?.full_name || phone;
     return (await c.query('insert into profiles(id, full_name, phone) values ($1, $2, $3) returning *', [uuid(), name, phone])).rows[0];
   });
-  return { token: jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: '30d' }), user };
+  // remember: false is somebody else's computer
+  return { token: jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: req.body?.remember === false ? '12h' : '30d' }), user };
+});
+
+// Signing up from outside: a person asks to join and an owner decides. Nothing is sent to the number until then, so the form
+// cannot be used to message strangers; that the number is theirs is proved later by the sign-in code.
+app.post('/auth/join', async (req) => {
+  const fullName = String(req.body?.full_name || '').trim().slice(0, 80), note = String(req.body?.note || '').trim().slice(0, 300);
+  const phone = cleanPhone(req.body?.phone);
+  if (fullName.length < 2) throw fail(400, 'Ad Soyad düzgün deyil');
+  if (!phone) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const owners = await tx(null, async c => {
+    const owners = (await c.query(`select distinct user_id from members where ${REAL_OWNER}`)).rows.map(o => o.user_id);
+    if (!owners.length) throw fail(403, 'Sistem hələ qurulmayıb');
+    const ex = await profileByPhone(c, phone);
+    if (ex && (await c.query('select 1 from members where user_id=$1 limit 1', [ex.id])).rowCount) throw fail(409, 'Bu nömrə artıq qeydiyyatdadır. Daxil olun.', 'registered');
+    if (Number((await c.query('select count(*) as n from join_requests')).rows[0].n) >= 200) throw fail(429, 'Hazırda çox sayda müraciət var. Sonra yenidən yoxlayın.');
+    // a second request for the same number changes nothing: anybody could type it
+    const made = (await c.query('insert into join_requests(id,phone,full_name,note,lang) values ($1,$2,$3,$4,$5) on conflict (phone) do nothing', [uuid(), phone, fullName, note || null, chatLang(String(req.headers['accept-language'] || '').slice(0, 2))])).rowCount;
+    return made ? owners : [];
+  });
+  for (const uid of owners) {
+    emitToUser(uid, 'join', { full_name: fullName });
+    pushToUser(pool, uid, { title: '👋 Qoşulma müraciəti', body: fullName, tag: 'join', url: '/' }, req.log).catch(() => {});
+  }
+  return { sent: true };
 });
 
 app.addHook('preHandler', async (req) => {
   const path = routePath(req);
-  if (path === '/' || path.startsWith('/_next/') || path.startsWith('/avatars/') || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
+  if (path === '/' || path.startsWith('/_next/') || path.startsWith('/avatars/') || path.startsWith('/health') || path.startsWith('/auth/') || path === '/push/key' || path === '/ring' || path === '/phpmyadmin' || path.startsWith('/phpmyadmin/') || STATIC[path]) return;
   const h = req.headers.authorization || '';
   try { req.uid = jwt.verify(h.replace(/^Bearer /, ''), JWT_SECRET, { algorithms: ['HS256'] }).sub; } catch { throw fail(401, 'unauthorized'); }
 });
@@ -349,17 +407,17 @@ async function assertUserInCompany(c, company, user) {
 }
 
 app.get('/me', async req => tx(req.uid, async c => ({
+  guest: Boolean(await guestOf(c, req.uid)),
   user: (await c.query('select * from profiles where id=$1', [req.uid])).rows[0],
   companies: (await c.query('select c.id, c.name, m.role, m.branch_id from members m join companies c on c.id=m.company_id where m.user_id=$1', [req.uid])).rows,
 })));
 
 app.patch('/me', async req => tx(req.uid, async c =>
-  (await c.query(`update profiles set full_name=coalesce($2,full_name), language=coalesce($3,language), timezone=coalesce($4,timezone), energy_limit=case when $5=1 then $6 else energy_limit end where id=$1 returning *`,
-    [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone, Object.hasOwn(req.body || {}, 'energy_limit') ? 1 : 0, +req.body?.energy_limit >= 1 ? Math.min(Math.round(+req.body.energy_limit), 200) : null])).rows[0]));
+  (await c.query(`update profiles set full_name=coalesce($2,full_name), language=coalesce($3,language), timezone=coalesce($4,timezone), energy_limit=case when $5=1 then $6 else energy_limit end, tour_seen=case when $7=1 then 1 else tour_seen end where id=$1 returning *`,
+    [req.uid, req.body?.full_name, req.body?.language, req.body?.timezone, Object.hasOwn(req.body || {}, 'energy_limit') ? 1 : 0, +req.body?.energy_limit >= 1 ? Math.min(Math.round(+req.body.energy_limit), 200) : null, req.body?.tour_seen === true ? 1 : 0])).rows[0]));
 
 app.post('/companies', async req => tx(req.uid, async c => {
-  const existingOwners = Number((await c.query("select count(*) as n from members where role='owner'")).rows[0]?.n || 0);
-  if (existingOwners > 0) {
+  if (await hasOwner(c)) {
     const isOwner = (await c.query("select 1 from members where user_id=$1 and role='owner' limit 1", [req.uid])).rows[0];
     if (!isOwner) throw fail(403, 'Yalnız şirkət sahibi yeni şirkət yarada bilər');
   }
@@ -396,10 +454,10 @@ app.post('/companies/:id/members', async req => tx(req.uid, async c => {
   if (!['employee', 'manager', 'owner'].includes(role)) throw fail(400, 'bad role');
   if (role !== 'employee' && m.role !== 'owner') throw fail(403, 'only the owner can add managers or owners');
   await assertBranch(c, req.params.id, branch_id);
-  const ph = cleanPhone(phone);
-  if (!ph) throw fail(400, 'Telefon nömrəsi düzgün deyil');
+  const number = cleanPhone(phone), ph = (await guestOf(c, req.uid)) + number;
+  if (!number) throw fail(400, 'Telefon nömrəsi düzgün deyil');
   let p = await profileByPhone(c, ph);
-  if (!p) p = (await c.query('insert into profiles(id,full_name,phone,language) select $1,$2,$3,language from profiles where id=$4 returning *', [uuid(), String(full_name || '').trim().slice(0, 80) || ph, ph, req.uid])).rows[0];
+  if (!p) p = (await c.query('insert into profiles(id,full_name,phone,language) select $1,$2,$3,language from profiles where id=$4 returning *', [uuid(), String(full_name || '').trim().slice(0, 80) || number, ph, req.uid])).rows[0];
   const cur = await memberOf(c, p.id, req.params.id);
   if (cur && cur.role !== 'employee' && m.role !== 'owner') throw fail(403, 'only the owner can change a manager or owner');
   if (cur?.role === 'owner' && role !== 'owner' && p.id === req.uid) throw fail(400, 'owner cannot demote themselves');
@@ -419,6 +477,42 @@ app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c =>
   await c.query('delete from reminders where user_id=$1 and sent_at is null and task_id in (select id from tasks where company_id=$2)', [req.params.userId, req.params.id]);
   return { ok: true };
 }));
+// People who asked to join. The form does not know the companies, so every owner sees the requests and takes the person into their own company.
+const ownerOnly = async (c, req) => {
+  if ((await memberOf(c, req.uid, req.params.id))?.role !== 'owner') throw fail(403, 'Müraciətlərə yalnız şirkət sahibi baxa bilər');
+  return !(await guestOf(c, req.uid));   // the requests are for the real owners
+};
+const WELCOME = {
+  az: n => `Tasker: “${n}” komandasına qoşulma müraciətiniz qəbul olundu. Bu nömrə ilə daxil ola bilərsiniz.`,
+  tr: n => `Tasker: “${n}” ekibine katılma başvurunuz onaylandı. Bu numarayla giriş yapabilirsiniz.`,
+  en: n => `Tasker: your request to join “${n}” was approved. You can sign in with this number.`,
+  ru: n => `Tasker: ваша заявка на вступление в «${n}» одобрена. Вы можете войти с этим номером.`,
+};
+app.get('/companies/:id/join-requests', async req => tx(req.uid, async c => {
+  if (!(await ownerOnly(c, req))) return [];
+  return (await c.query('select id, full_name, phone, note, created_at from join_requests order by created_at', [])).rows;
+}));
+app.post('/companies/:id/join-requests/:requestId', async req => {
+  const { role = 'employee', branch_id = null, approve } = req.body || {};
+  if (typeof approve !== 'boolean') throw fail(400, 'approve must be true or false');
+  const done = await tx(req.uid, async c => {
+    if (!(await ownerOnly(c, req))) throw fail(404, 'Bu müraciətə artıq baxılıb');
+    const j = (await c.query('delete from join_requests where id=$1 returning *', [req.params.requestId])).rows[0];
+    if (!j) throw fail(404, 'Bu müraciətə artıq baxılıb');
+    if (!approve) return null;
+    if (!['employee', 'manager'].includes(role)) throw fail(400, 'bad role');
+    await assertBranch(c, req.params.id, branch_id);
+    let p = await profileByPhone(c, j.phone);
+    if (!p) p = (await c.query('insert into profiles(id,full_name,phone,language) values ($1,$2,$3,$4) returning *', [uuid(), j.full_name, j.phone, j.lang])).rows[0];
+    // they may have been added by hand in the meantime; then their role stays
+    await c.query('insert into members(company_id,user_id,branch_id,role) values ($1,$2,$3,$4) on conflict (company_id,user_id) do nothing', [req.params.id, p.id, branch_id, role]);
+    return { lang: j.lang, company: (await c.query('select name from companies where id=$1', [req.params.id])).rows[0].name,
+      member: (await c.query('select p.id, p.full_name, p.phone, m.role, m.branch_id from members m join profiles p on p.id=m.user_id where m.company_id=$1 and m.user_id=$2', [req.params.id, p.id])).rows[0] };
+  });
+  if (!done) return { ok: true };
+  const told = await wa.sendText(done.member.phone, (WELCOME[done.lang] || WELCOME.az)(done.company)).catch(e => { req.log.warn(`WhatsApp welcome failed: ${e?.message || e}`); return false; });
+  return { ok: true, member: done.member, told: Boolean(told) };
+});
 // A personal one-time sign-in link, so a new person needs no code. Whoever holds it becomes that person, so: an owner may make
 // one for anybody in the company, a manager only for employees, and never for someone who also belongs to another owner's company.
 // Owners and managers may also make one for themselves (to open their own account on another device); that one lives an hour.
@@ -463,12 +557,9 @@ app.post('/companies/:id/members/:userId/notify-test', async req => tx(req.uid, 
     due_at: nowIso(),
     phase: 'start',
   });
-  let whatsapp_sent = false;
-  try {
-    await wa.sendText(target.phone, `${title}\n${subtitle}`);
-    whatsapp_sent = true;
-  } catch {}
-  return { ok: true, user: target, whatsapp_sent, socket_sent: true };
+  const devices = await pushToUser(pool, target.id, { title, body: subtitle, tag: 'test', url: '/' }, req.log);
+  const whatsapp_sent = Boolean(await wa.sendText(target.phone, `${title}\n${subtitle}`).catch(() => false));
+  return { ok: true, user: target, whatsapp_sent, devices };
 }));
 
 // Tell people about the tasks they were given: chat, live screen, push and WhatsApp. Routes only note them here;
@@ -494,6 +585,57 @@ app.addHook('onResponse', async (req, reply) => {
     }
   } catch (e) { req.log.error(e, 'assignment notice'); }
 });
+
+// The same way back: whoever gave a task hears that it is finished, with the proof if there is one.
+function noteDone(req, id, uid, proof = null) {
+  const known = (req.finished ||= []).find(x => x.id === id);
+  if (known) known.proof ||= proof; else req.finished.push({ id, uid, proof });
+}
+app.addHook('onResponse', async (req, reply) => {
+  if (!req.finished?.length || reply.statusCode >= 300) return;
+  try {
+    const uid = req.finished[0].uid, by = (await pool.query('select full_name from profiles where id=$1', [uid])).rows[0]?.full_name || '', to = new Map();
+    for (const x of req.finished) {
+      const t = (await pool.query('select id, title, company_id, created_by from tasks where id=$1', [x.id])).rows[0];
+      const gave = (await pool.query("select assigned_by from task_assignees where task_id=$1 and user_id=$2 and state='active'", [x.id, uid])).rows.map(r => r.assigned_by);
+      for (const u of new Set([t.created_by, ...gave])) if (u && u !== uid) to.set(u, [...(to.get(u) || []), { ...t, proof: x.proof }]);
+    }
+    for (const [u, tasks] of to) {
+      const p = (await pool.query('select p.phone, p.language from profiles p join members m on m.user_id=p.id and m.company_id=$2 where p.id=$1', [u, tasks[0].company_id])).rows[0];
+      if (!p) continue;   // no longer in the company
+      const T = chatText(chatLang(p.language)), title = `✅ ${T.finished(by)}`;
+      const text = tasks.slice(0, 10).map(t => [`“${t.title}”`, t.proof?.note ? `💬 ${t.proof.note}` : '', t.proof?.photo ? `📷 ${T.photo}` : ''].filter(Boolean).join('\n')).join('\n\n') + (tasks.length > 10 ? `\n+${tasks.length - 10}` : '');
+      await tx(null, c => say(c, tasks[0].company_id, u, `${title}\n${text}`, { kind: 'system' }));
+      emitToUser(u, 'assigned', { title, body: text });
+      pushToUser(pool, u, { title, body: text, tag: 'done-' + tasks[0].id, url: '/' }, req.log).catch(() => {});
+      if (p.phone) wa.sendText(p.phone, `${title}\n${text}`).catch(e => req.log.warn(`WhatsApp completion message failed: ${e?.message || e}`));
+    }
+  } catch (e) { req.log.error(e, 'completion notice'); }
+});
+// finish a task and hand in the proof; for a task that is already done the proof is added to it
+app.post('/tasks/:id/complete', { bodyLimit: 10 * 1024 * 1024 }, async req => {
+  const image = cleanImage(req.body?.image), note = String(req.body?.note || '').trim().slice(0, 1000) || null, id = req.params.id;
+  return tx(req.uid, async c => {
+    const co = await taskCompany(c, req.uid, id), role = (await memberOf(c, req.uid, co)).role;
+    if (!(await canChange(c, req.uid, id, role))) throw fail(403, 'Bu tapşırığı dəyişməyə icazəniz yoxdur');
+    const t = (await c.query('select status from tasks where id=$1', [id])).rows[0];
+    if (t.status === 'cancelled') throw fail(400, 'Silinmiş tapşırıq tamamlana bilməz');
+    if (note || image) {
+      if ((await c.query('select count(*) as n from task_proofs where task_id=$1', [id])).rows[0].n >= 20) throw fail(400, 'Bir tapşırığa ən çox 20 sübut əlavə etmək olar');
+      await c.query('insert into task_proofs(id,task_id,user_id,note,mime,data) values ($1,$2,$3,$4,$5,$6)', [uuid(), id, req.uid, note, image?.mime, image?.bytes]);
+      noteDone(req, id, req.uid, { note, photo: Boolean(image) });
+    }
+    if (t.status !== 'done') await changeTask(c, req, id, { status: 'done' }, { co, role, uid: req.uid });
+    return { ok: true, status: 'done', proofs: await proofsOf(c, id) };
+  });
+});
+const proofsOf = async (c, id) => (await c.query('select x.id, x.user_id, p.full_name, x.note, x.mime is not null as photo, x.created_at from task_proofs x join profiles p on p.id=x.user_id where x.task_id=$1 order by x.created_at', [id])).rows;
+app.get('/tasks/:id/proofs/:proof', async req => tx(req.uid, async c => {
+  await taskCompany(c, req.uid, req.params.id);
+  const r = (await c.query('select mime, data from task_proofs where id=$1 and task_id=$2 and mime is not null', [req.params.proof, req.params.id])).rows[0];
+  if (!r) throw fail(404, 'not found');
+  return { mime: r.mime, data: Buffer.from(r.data).toString('base64') };
+}));
 
 app.post('/projects', async req => tx(req.uid, async c => {
   const { company_id, name, description, branch_id } = req.body || {};
@@ -577,7 +719,8 @@ app.get('/tasks', async req => tx(req.uid, async c => {
                           from task_assignees a join profiles p on p.id=a.user_id where a.task_id=t.id and a.state='active'),'[]') as assignees,
            (select count(*) from tasks s where s.parent_task_id=t.id and s.status <> 'cancelled') as sub_total,
            (select count(*) from tasks s where s.parent_task_id=t.id and s.status = 'done') as sub_done,
-           (select count(*) from task_events e where e.task_id=t.id and e.type='comment') as comment_count
+           (select count(*) from task_events e where e.task_id=t.id and e.type='comment') as comment_count,
+           (select count(*) from task_proofs e where e.task_id=t.id) as proof_count
       from tasks t join members m on m.company_id=t.company_id and m.user_id=$1
       left join (select id, row_number() over (partition by company_id order by created_at, id) as no from tasks where parent_task_id is null) k on k.id=t.id
       left join task_series sr on sr.id=t.series_id and sr.ended=0
@@ -592,6 +735,7 @@ app.get('/tasks/:id', async req => tx(req.uid, async c => {
   await taskCompany(c, req.uid, req.params.id);
   const t = (await c.query('select t.*, sr.rule from tasks t left join task_series sr on sr.id=t.series_id and sr.ended=0 where t.id=$1', [req.params.id])).rows[0];
   t.assignees = (await c.query(`select a.user_id, p.full_name, a.state, a.handed_off_to, a.created_at, a.ended_at from task_assignees a join profiles p on p.id=a.user_id where a.task_id=$1 order by a.created_at`, [t.id])).rows;
+  t.proofs = await proofsOf(c, t.id);
   t.subtasks = (await c.query('select id,title,status,due_at from tasks where parent_task_id=$1 order by created_at', [t.id])).rows;
   return t;
 }));
@@ -629,6 +773,8 @@ async function moveReminders(c, taskId, from, to) {
 async function saveReminders(c, { list, users, co, taskId = null, note, uid, personal = false }) {
   const cutoff = Date.now() - 60e3, saved = [];
   let rows = 0;
+  // one that says nothing about its sound rings like the others of its task
+  const like = taskId ? (await c.query('select sound, nag from reminders where task_id=$1 order by created_at desc limit 1', [taskId])).rows[0] : null;
   for (const r of list) {
     const times = repeatTimes(r.remind_at, r.repeat).filter(at => at.getTime() > cutoff);
     if (!times.length) continue;
@@ -637,7 +783,7 @@ async function saveReminders(c, { list, users, co, taskId = null, note, uid, per
     for (const u of people) {
       await assertUserInCompany(c, co, u);
       for (const at of times)
-        await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal) values ($1,$2,$3,$4,$5,$6,$7,$8)', [uuid(), taskId, u, uid, note || null, at.toISOString(), series, personal || r.user_ids ? 1 : 0]);
+        await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [uuid(), taskId, u, uid, note || null, at.toISOString(), series, personal || r.user_ids ? 1 : 0, r.sound ?? like?.sound ?? null, (r.nag ?? like?.nag) ? 1 : 0]);
     }
     saved.push({ ...r, remind_at: times[0].toISOString(), repeat: r.repeat && times.length > 1 ? { ...r.repeat, count: times.length } : null, series });
   }
@@ -649,13 +795,13 @@ const PAST = 'Xatırlatma vaxtı artıq keçib. Yeni vaxt seçin.';
 // someone who joins a task gets the reminders still ahead; someone who leaves it gets no more (its creator keeps them)
 async function joinTask(c, req, taskId, uid) {
   const t = (await c.query('select * from tasks where id=$1', [taskId])).rows[0];
-  const ahead = (await c.query('select note, remind_at, max(series) as series, max(user_id=$2) as has from reminders where task_id=$1 and sent_at is null and personal=0 group by remind_at, note', [taskId, uid])).rows;
-  for (const x of ahead) if (!x.has) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series) values ($1,$2,$3,$4,$5,$6,$7)', [uuid(), taskId, uid, req.uid, x.note, x.remind_at, x.series]);
+  const ahead = (await c.query('select note, remind_at, max(sound) as sound, max(nag) as nag, max(series) as series, max(user_id=$2) as has from reminders where task_id=$1 and sent_at is null and personal=0 group by remind_at, note', [taskId, uid])).rows;
+  for (const x of ahead) if (!x.has) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [uuid(), taskId, uid, req.uid, x.note, x.remind_at, x.series, x.sound, x.nag]);
   noteAssigned(req, t, [uid]);
 }
 const leaveTask = (c, taskId, uid) => c.query('delete from reminders where task_id=$1 and user_id=$2 and sent_at is null and not exists (select 1 from tasks where id=$1 and created_by=$2)', [taskId, uid]);
 
-const { insertTask, createSeries, extendAll, setRule, changeTask, scoped, copyTasks } = taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany });
+const { insertTask, createSeries, extendAll, setRule, changeTask, scoped, copyTasks } = taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany, noteDone });
 
 app.post('/tasks/:id/assign', async req => tx(req.uid, async c => {
   const co = await taskCompany(c, req.uid, req.params.id);
@@ -717,7 +863,7 @@ app.post('/tasks/:id/comments', async req => tx(req.uid, async c => {
 app.post('/reminders', async req => tx(req.uid, async c => {
   const b = req.body || {};
   const co = b.task_id ? await taskCompany(c, req.uid, b.task_id) : await myCompany(c, req.uid);
-  const list = cleanReminders([{ remind_at: b.remind_at, repeat: b.repeat }]);
+  const list = cleanReminders([{ remind_at: b.remind_at, repeat: b.repeat, ...cleanStyle(b) }]);
   if (!list.length) throw fail(400, b.remind_at ? 'Xatırlatma vaxtı düzgün deyil' : 'remind_at required');
   const task = b.task_id ? (await c.query('select title, status from tasks where id=$1', [b.task_id])).rows[0] : null;
   if (task && ['done', 'cancelled'].includes(task.status)) throw fail(400, 'Bu tapşırıq bağlanıb, ona xatırlatma qoymaq olmaz');
@@ -755,6 +901,66 @@ app.delete('/reminders/:id', async req => tx(req.uid, async c => {
   if (req.query.all && r.series) await c.query('delete from reminders where series=$1 and sent_at is null and ($3=1 or user_id=$2)', [r.series, req.uid, boss ? 1 : 0]);
   else await c.query('delete from reminders where id=$1', [r.id]);
   return { ok: true };
+}));
+
+// A reminder that has rung stays open until its person answers it: on any device, in the app or on the notification itself.
+const RING_MS = Number(process.env.RING_AGAIN_MS || 5 * 60e3), RING_MAX = 6, DAY_MS = 864e5;
+const OPEN_RING = "r.sent_at is not null and r.acked_at is null and r.sent_at > $2 and (t.id is null or t.status in ('todo','in_progress','review'))";
+const ringOf = r => {
+  const lang = chatLang(r.language), ping = chatText(lang).ping;
+  return { ring: r.id, id: r.task_id || 'r-' + r.id, task_id: r.task_id, title: (r.note || r.task_title || ping).split('\n')[0], sound: r.sound || 'nudge', nag: Boolean(r.nag), due_at: r.remind_at, phase: 'start',
+    subtitle: `${ping} | ${+new Date() - +new Date(r.remind_at) > 12 * 3600e3 ? dtIn(r.remind_at, lang) : new Date(r.remind_at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' })}` };
+};
+/** what rang in the last day and was not answered, the newest first; of one task or one series only the latest */
+app.get('/reminders/ringing', async req => {
+  const rows = (await pool.query(`select r.*, t.title as task_title, u.language from reminders r left join tasks t on t.id=r.task_id join profiles u on u.id=r.user_id where r.user_id=$1 and ${OPEN_RING} order by r.remind_at desc limit 100`, [req.uid, nowIso(-DAY_MS)])).rows;
+  const seen = new Set();
+  return rows.filter(r => { const k = r.task_id || r.series || r.id; return !seen.has(k) && seen.add(k); }).slice(0, 30).map(ringOf);
+});
+async function answerRing(req, id) {
+  const { action, minutes, until } = req.body || {};
+  if (!['ok', 'snooze', 'done'].includes(action)) throw fail(400, 'bad action');
+  const res = await tx(req.uid, async c => {
+    const r = (await c.query('select * from reminders where id=$1 and user_id=$2 and sent_at is not null', [id, req.uid])).rows[0];
+    if (!r) throw fail(404, 'reminder not found');
+    if (r.acked_at && action !== 'done') return { already: true };   // answered on another device a moment ago
+    let again = null;
+    if (action === 'snooze') {
+      const at = until ? new Date(until) : new Date(Date.now() + Number(minutes) * 60e3);
+      if (isNaN(at) || +at <= Date.now() || +at > Date.now() + 31 * DAY_MS) throw fail(400, 'Xatırlatma vaxtı düzgün deyil');
+      again = at.toISOString();
+      await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,1,$8,$9)', [uuid(), r.task_id, r.user_id, r.created_by, r.note, again, uuid(), r.sound, r.nag]);
+    }
+    if (action === 'done') {
+      if (!r.task_id) throw fail(400, 'bad action');
+      const co = await taskCompany(c, req.uid, r.task_id), role = (await memberOf(c, req.uid, co)).role;
+      await changeTask(c, req, r.task_id, { status: 'done' }, { co, role, uid: req.uid });
+    }
+    const rings = (await c.query('update reminders set acked_at=$3, ring_at=null where user_id=$2 and sent_at is not null and acked_at is null and (id=$1 or task_id=$4 or series=$5) returning id', [id, req.uid, nowIso(), r.task_id, r.series])).rows.map(x => x.id);
+    return { rings, again };
+  });
+  emitToUser(req.uid, 'alarm-off', { rings: [id, ...(res.rings || [])] });
+  return { ok: true, ...res };
+}
+app.post('/reminders/:id/answer', async req => answerRing(req, req.params.id));
+// The buttons on a notification: the service worker has no session, so the push brings a key for this one reminder, for a day.
+// It is signed with another secret than the sessions, so it opens nothing else.
+const RING_KEY = JWT_SECRET + ':ring';
+const ringToken = r => jwt.sign({ sub: r.user_id, rid: r.id }, RING_KEY, { expiresIn: '1d' });
+app.post('/ring', async req => {
+  let key; try { key = jwt.verify(String(req.body?.token || ''), RING_KEY, { algorithms: ['HS256'] }); } catch { throw fail(401, 'unauthorized'); }
+  req.uid = key.sub;
+  return answerRing(req, key.rid);
+});
+// sound and "until answered" for the reminders of a task that are still ahead; whoever may not change the task sets it for themselves
+app.put('/tasks/:id/alarm-style', async req => tx(req.uid, async c => {
+  const co = await taskCompany(c, req.uid, req.params.id), style = cleanStyle(req.body);
+  if (!Object.keys(style).length) throw fail(400, 'bad style');
+  const boss = await canChange(c, req.uid, req.params.id, (await memberOf(c, req.uid, co)).role);
+  const rows = boss ? await scoped(c, req.params.id, req.body.scope, t => ({ ...t, alarms: (t.alarms || []).map(a => ({ ...a, ...style })) })) : [{ id: req.params.id }];
+  let n = 0;
+  for (const t of rows) n += (await c.query('update reminders set sound=coalesce($2,sound), nag=coalesce($3,nag) where task_id=$1 and sent_at is null and ($4=1 or user_id=$5)', [t.id, style.sound ?? null, style.nag === undefined ? null : style.nag ? 1 : 0, boss ? 1 : 0, req.uid])).rowCount;
+  return { changed: n };
 }));
 
 const myCompany = async (c, uid) => {
@@ -1035,7 +1241,7 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
     // this conversation, so "Nəyi xatırladım?" → "hesabatı" is read together with the request; without one, the last two hours
     history: fitHistory((await c.query(`select sender, body, proposal, proposal_state, created_at from messages where company_id=$1 and user_id=$2 and id <> $3 and chat_id is $5 and created_at > $4
       and body is not null and kind <> 'system' order by created_at desc, coalesce(CAST(json_extract(proposal,'$.batch_i') AS INTEGER), -1) desc limit 60`, [co, uid, batch, chat_id ? '' : nowIso(-2 * 3600e3), chat_id])).rows),
-    pings: (await c.query(`select coalesce(r.series, r.id) as id, max(r.user_id=$1) as mine, r.task_id, r.note, min(r.remind_at) as remind_at, max(r.remind_at) as last, count(distinct r.remind_at) as n, t.title as task_title from reminders r left join tasks t on t.id=r.task_id
+    pings: (await c.query(`select coalesce(r.series, r.id) as id, max(r.user_id=$1) as mine, r.task_id, r.note, max(r.nag) as nag, max(r.sound) as sound, min(r.remind_at) as remind_at, max(r.remind_at) as last, count(distinct r.remind_at) as n, t.title as task_title from reminders r left join tasks t on t.id=r.task_id
       where r.sent_at is null and (r.user_id=$1 or t.company_id=$2) and ${NEAREST} group by coalesce(r.series, r.id) order by mine desc, remind_at limit 200`, [uid, co])).rows,
     // whom this sender assigned most recently, per person: picks the usual one of two people with the same name
     lastPick: new Map((await c.query(`select a.user_id, max(a.created_at) at from task_assignees a join tasks t on t.id=a.task_id
@@ -1111,7 +1317,7 @@ const taskIcon = t => (ICONS.find(([re]) => re.test(t || '')) || [, '✅'])[1];
 async function confirmDraft(c, m, edits, uid, req) {
   if (m.proposal?.kind === 'edit') return applyEdit(c, m, edits, uid, req);
   // the card may edit title, people, due time and reminders; what it is and which task it belongs to come from the saved draft
-  const { lang: _lang, as, kind: _kind, task_id: _task, remind_at, repeat, task_repeat, ...changes } = edits || {};
+  const { lang: _lang, as, kind: _kind, task_id: _task, remind_at, repeat, task_repeat, instead: _instead, ...changes } = edits || {};
   const d = { ...m.proposal, ...changes };
   const first = remindersOf(m.proposal)[0];
   d.reminders = 'reminders' in changes ? cleanReminders(changes.reminders)
@@ -1135,8 +1341,16 @@ async function confirmDraft(c, m, edits, uid, req) {
     }
     if (d.assignee_ids.length > 50) throw fail(400, 'too many people');
     const note = [d.title, d.description].filter(Boolean).join('\n').slice(0, 500);
+    // the same words for the same person at the same minute would only ring twice ("aynı saatte her gün olsun" after a single one)
+    const before = d.task_id ? [] : (await c.query('select id, user_id, remind_at, note from reminders where created_by=$1 and task_id is null and sent_at is null', [uid])).rows.filter(r => norm(String(r.note || '').split('\n')[0]) === norm(d.title));
     d.reminders = await saveReminders(c, { list: d.reminders, users: d.assignee_ids, co: m.company_id, taskId: d.task_id || null, note, uid, personal: true });
+    if (before.length) {
+      const old = new Set(before.map(r => r.id)), key = r => r.user_id + +new Date(r.remind_at);
+      const now = new Set((await c.query('select id, user_id, remind_at from reminders where created_by=$1 and task_id is null and sent_at is null', [uid])).rows.filter(r => !old.has(r.id)).map(key));
+      for (const r of before) if (now.has(key(r))) await c.query('delete from reminders where id=$1', [r.id]);
+    }
     if (!d.reminders.length) throw fail(400, PAST);
+    if (d.instead) await c.query('delete from reminders where coalesce(series, id)=$1 and user_id=$2 and task_id is null and sent_at is null', [d.instead, uid]);
     await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, d]);
     return { reminder: true, d };
   }
@@ -1356,11 +1570,14 @@ app.post('/push/unsubscribe', async req => {
   await pool.query('delete from push_subscriptions where user_id=$1 and endpoint=$2', [req.uid, req.body?.endpoint]);
   return { ok: true };
 });
-app.post('/push/test', async req => ({ sent: await pushToUser(pool, req.uid, { title: 'Leyla', body: 'Bildirişlər işləyir ✓', tag: 'test' }, req.log) }));
+app.post('/push/test', async req => ({ sent: await pushToUser(pool, req.uid, { title: 'Tasker', body: 'Bildirişlər işləyir ✓', tag: 'test', url: '/' }, req.log) }));
 
 async function requireAnyOwner(req) {
   const co = await tx(req.uid, c => myCompany(c, req.uid));
-  await tx(req.uid, c => requireRole(c, req.uid, co, ['owner']));
+  await tx(req.uid, async c => {
+    await requireRole(c, req.uid, co, ['owner']);
+    if (await guestOf(c, req.uid) && await hasOwner(c)) throw fail(403, 'WhatsApp-ı idarə etmək üçün hesabınızla daxil olun.');
+  });
 }
 app.get('/whatsapp/status', async req => {
   await requireAnyOwner(req);
@@ -1398,34 +1615,61 @@ app.post('/whatsapp/document', async req => {
   return { ok: true, fileName };
 });
 
+let delivering = false;
 async function deliverReminders() {
+  if (delivering) return;
+  delivering = true;
   try {
+    const now = nowIso(), day = nowIso(-DAY_MS);
+    const DUE = 'sent_at is null and remind_at <= $1', AGAIN = 'nag=1 and acked_at is null and ring_at <= $1 and sent_at > $2';
+    if (!(await pool.query(`select 1 from reminders where (${DUE}) or (${AGAIN}) limit 1`, [now, day])).rowCount) return;
+    const COLS = `select r.*, t.company_id, t.title as task_title, t.status as task_status, b.full_name as by_name, b.language as by_language, u.language, u.phone, u.full_name as user_name
+      from reminders r left join tasks t on t.id=r.task_id left join profiles b on b.id=r.created_by left join profiles u on u.id=r.user_id`;
+    const rings = [], silent = [];
+    // everything is written first and sent after the commit: a failed save can neither ring twice nor be lost
     await tx(null, async c => {
-      const now = nowIso();
-      const due = (await c.query(`select r.*, t.company_id, t.title as task_title, b.full_name as by_name, u.language, u.phone from reminders r left join tasks t on t.id=r.task_id left join profiles b on b.id=r.created_by left join profiles u on u.id=r.user_id
-                                  where r.sent_at is null and r.remind_at <= $1 order by r.remind_at limit 50`, [now])).rows;
+      const companyOf = async r => r.company_id || (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [r.user_id])).rows[0]?.company_id;
+      const closed = r => ['done', 'cancelled'].includes(r.task_status);
+      const due = (await c.query(`${COLS} where r.sent_at is null and r.remind_at <= $1 order by r.remind_at limit 200`, [now])).rows;
+      const latest = new Map(due.map(r => [r.user_id + (r.series || r.id), r.id]));   // after a pause of the server a series rings once, not once per missed hour
       for (const r of due) {
-        const co = r.company_id || (await c.query("select company_id from members where user_id=$1 order by (role='owner') desc limit 1", [r.user_id])).rows[0]?.company_id;
+        if (closed(r) || latest.get(r.user_id + (r.series || r.id)) !== r.id) { await c.query('update reminders set sent_at=$2, acked_at=$2 where id=$1', [r.id, now]); continue; }
+        await c.query('update reminders set sent_at=$2, rang=1, ring_at=$3 where id=$1', [r.id, now, r.nag ? nowIso(RING_MS) : null]);
         // which task it belongs to (unless the text already says so) and, for a ping from somebody else, who set it
         const ping = chatText(chatLang(r.language)).ping;   // in the language of the person who gets it
         const text = [r.note || r.task_title || ping, r.task_title && !r.note?.includes(r.task_title) ? `📋 ${r.task_title}` : '', !r.task_id && r.created_by !== r.user_id && r.by_name ? `— ${r.by_name}` : ''].filter(Boolean).join('\n');
+        const co = await companyOf(r);
         if (co) await say(c, co, r.user_id, `⏰ ${ping}: ${text}`, { kind: 'system' });
-        pushToUser(pool, r.user_id, { title: `⏰ ${ping}`, body: text, tag: 'r' + r.id, url: '/' }, app.log).catch(() => {});
-        emitToUser(r.user_id, 'alarm', {
-          id: r.task_id || ('r-' + r.id),
-          task_id: r.task_id,
-          title: (r.note || r.task_title || ping).split('\n')[0],
-          subtitle: `${ping} | ${new Date(r.remind_at).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' })}`,
-          due_at: r.remind_at,
-          phase: 'start',
-        });
-        if (r.phone) wa.sendText(r.phone, `⏰ ${ping}: ${text}`).catch(() => {});
-        await c.query('update reminders set sent_at=$2 where id=$1', [r.id, now]);
+        rings.push({ r, ping, text, n: 1 });
+      }
+      for (const r of (await c.query(`${COLS} where r.nag=1 and r.acked_at is null and r.ring_at <= $1 and r.sent_at > $2 order by r.ring_at limit 200`, [now, day])).rows) {
+        if (closed(r)) { await c.query('update reminders set acked_at=$2, ring_at=null where id=$1', [r.id, now]); continue; }
+        if (r.rang >= RING_MAX) {   // nobody answers: whoever set it for them should know
+          await c.query('update reminders set ring_at=null where id=$1', [r.id]);
+          if (r.created_by === r.user_id) continue;
+          const text = `🔕 ${chatText(chatLang(r.by_language)).noAnswer(r.user_name, (r.note || r.task_title || '').split('\n')[0])}`, co = await companyOf(r);
+          if (co && await memberOf(c, r.created_by, co)) { await say(c, co, r.created_by, text, { kind: 'system' }); silent.push({ uid: r.created_by, text, id: r.id }); }
+          continue;
+        }
+        await c.query('update reminders set rang=rang+1, ring_at=$2 where id=$1', [r.id, nowIso(RING_MS)]);
+        rings.push({ r, ping: chatText(chatLang(r.language)).ping, text: r.note || r.task_title || '', n: r.rang + 1 });
       }
     });
-  } catch (e) { app.log.error(e, 'reminder worker'); }
+    for (const { r, ping, text, n } of rings) {
+      const T = chatText(chatLang(r.language));
+      emitToUser(r.user_id, 'alarm', { ...ringOf(r), n });
+      pushToUser(pool, r.user_id, { title: `⏰ ${ping}`, body: text, tag: 'ring-' + (r.task_id || r.series || r.id), url: '/', ring: ringToken(r), stay: true, silent: r.sound === 'silent',
+        actions: [{ action: 'snooze', title: T.ringLater }, r.task_id ? { action: 'done', title: T.ringDone } : { action: 'ok', title: T.ringOk }] }, app.log, { TTL: 4 * 3600, urgency: 'high' }).catch(() => {});
+      // the phone messenger is not flooded: the first ring and one more
+      if (r.phone && (n === 1 || n === 3)) wa.sendText(r.phone, `⏰ ${ping}: ${text}`).catch(e => app.log.warn(`WhatsApp reminder failed: ${e?.message || e}`));
+    }
+    for (const x of silent) {
+      emitToUser(x.uid, 'assigned', { title: x.text, body: '' });
+      pushToUser(pool, x.uid, { title: 'Tasker', body: x.text, tag: 'silent-' + x.id, url: '/' }, app.log).catch(() => {});
+    }
+  } catch (e) { app.log.error(e, 'reminder worker'); } finally { delivering = false; }
 }
-setInterval(deliverReminders, Number(process.env.REMINDER_POLL_MS || 30_000));
+setInterval(deliverReminders, Number(process.env.REMINDER_POLL_MS || 5_000));
 
 // L-043: once a day at REPLAN_HOUR (Baku, default 9; -1 = off) everyone with overdue tasks gets one Replan card in chat + a push
 const REPLAN_HOUR = Number(process.env.REPLAN_HOUR ?? 9);

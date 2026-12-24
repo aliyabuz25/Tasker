@@ -34,10 +34,16 @@ import { TaskDetailModal } from "@/components/TaskDetailModal";
 import { FocusTimer } from "@/components/FocusTimer";
 import { useFocusTimer } from "@/lib/focus";
 import { addDays, colorOf, dayKey, dueText, foldSeries, isLate, isOpen, mondayOf } from "@/lib/tasks";
-import { getTaskAlarmPref, playAlarmSound, type AlarmSound } from "@/lib/alarms";
+import { AlarmCenter, tellAlarms } from "@/components/AlarmCenter";
+import { PushCard } from "@/components/PushCard";
+import { samplePrompt } from "@/components/TourDemo";
+import { Tour } from "@/components/Tour";
+import { PushGate } from "@/components/PushGate";
+import { disablePush } from "@/lib/push";
 import { AuthField, AuthShell, AuthStep } from "@/components/AuthScreen";
+import { JoinRequests } from "@/components/JoinRequests";
+import { NoCompany, SignIn } from "@/components/SignIn";
 import { PhoneField } from "@/components/ui/PhoneField";
-import { phoneReady, prettyPhone } from "@/lib/phone";
 import { Modal } from "@/components/ui/Modal";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -106,12 +112,9 @@ export default function App() {
   const [inviting, setInviting] = useState<ApiMember | null>(null);
   const inviteToken = useInviteToken();
   const loadRef = useRef<() => void>(() => {});
-  const [notifPerm, setNotifPerm] = useState<string>("granted");
-  const [activeAlarm, setActiveAlarm] = useState<{ task: ApiTask; subtitle: string; phase: "before" | "start" | "end"; sound?: AlarmSound; nagging?: boolean; ping?: boolean } | null>(null);
   const [defaultProjectId, setDefaultProjectId] = useState("");
   const [quickCreateStatus, setQuickCreateStatus] = useState<ApiTask["status"] | null>(null);
   const [remindersCount, setRemindersCount] = useState(0);
-  const alertedRef = useRef<Set<string>>(new Set());
 
   const [view, setView] = useState<ViewId>("board");
   const [branchFilter, setBranchFilter] = useState<string | null>(null);
@@ -165,14 +168,13 @@ export default function App() {
 
   // Auth / Setup / Company states
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [setupStep, setSetupStep] = useState(1);
+  const [starter, setStarter] = useState("");   // already in the box when the chat opens
+  const [touring, setTouring] = useState(false);
+  const [canSkip, setCanSkip] = useState(false);
   const [waStep, setWaStep] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [fullName, setFullName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [authErr, setAuthErr] = useState("");
+  const [joinTick, setJoinTick] = useState(0);   // somebody asked to join: read the list again
 
   // Add member / branch quick modal
   const [addMode, setAddMode] = useState<null | "member" | "branch">(null);
@@ -219,16 +221,17 @@ export default function App() {
 
   const boot = useCallback(async () => {
     try {
-      const st = await api<{ needs_setup: boolean }>("GET", "/auth/setup-status").catch(() => ({ needs_setup: false }));
+      const st = await api<{ needs_setup: boolean; skip?: boolean }>("GET", "/auth/setup-status").catch(() => ({ needs_setup: false, skip: false }));
       setNeedsSetup(Boolean(st.needs_setup));
+      setCanSkip(Boolean(st.skip));
     } catch {}
     if (!getToken()) {
       setReady(true);
       return;
     }
     try {
-      const r = await api<{ user: ApiUser; companies: ApiCompany[] }>("GET", "/me");
-      const askWa = await needsWhatsApp(r.companies[0]?.role);
+      const r = await api<{ guest: boolean; user: ApiUser; companies: ApiCompany[] }>("GET", "/me");
+      const askWa = !r.guest && await needsWhatsApp(r.companies[0]?.role);
       setWaStep(askWa);
       setMe(r.user);
       // the choice on this device wins; a new device starts with the language of the profile
@@ -240,6 +243,7 @@ export default function App() {
       const c = r.companies[0] || null;
       setCo(c);
       if (c) await loadAll(c.id);
+      if (c && !r.user.tour_seen) { setView("board"); setTouring(true); }
     } catch {
       setToken("");
     } finally {
@@ -253,12 +257,6 @@ export default function App() {
 
   useEffect(() => {
     if (!me || typeof window === "undefined") return;
-    if ("Notification" in window) {
-      setNotifPerm(Notification.permission);
-      if (Notification.permission === "default") {
-        Notification.requestPermission().then(setNotifPerm).catch(() => {});
-      }
-    }
     const token = getToken();
     if (!token) return;
     const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "") || window.location.origin;
@@ -266,52 +264,12 @@ export default function App() {
       auth: { token },
       transports: ["websocket", "polling"],
     });
-    socket.on("alarm", (payload: { id?: string; title?: string; subtitle?: string; due_at?: string; phase?: "before" | "start" | "end" }) => {
-      const title = payload?.title || "Tasker";
-      const subtitle = payload?.subtitle || ui("Bildiriş");
-      setActiveAlarm({
-        task: {
-          id: payload?.id || "sock-" + Date.now(),
-          project_id: "",
-          title,
-          description: null,
-          status: "todo",
-          priority: "normal",
-          due_at: payload?.due_at || new Date().toISOString(),
-          duration_min: 30,
-          assignees: [],
-        } as unknown as ApiTask,
-        subtitle,
-        ping: true,
-        phase: payload?.phase || "start",
-      });
+    socket.on("alarm", (a) => {
+      tellAlarms("ring", a);
       setTimeout(() => loadRef.current(), 1500);   // it is delivered now: update the counter and the lists
-      try {
-        const AC = window.AudioContext || (window as any).webkitAudioContext;
-        if (AC) {
-          const ctx = new AC();
-          const t0 = ctx.currentTime;
-          [587.33, 880].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, t0 + i * 0.14);
-            gain.gain.setValueAtTime(0.001, t0 + i * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.14 + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.14 + 0.45);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(t0 + i * 0.14);
-            osc.stop(t0 + i * 0.14 + 0.46);
-          });
-        }
-      } catch {}
-      if ("Notification" in window && Notification.permission === "granted") {
-        try {
-          new Notification(title, { body: subtitle, requireInteraction: true });
-        } catch {}
-      }
     });
+    socket.on("alarm-off", (x) => tellAlarms("off", x));
+    socket.on("connect", () => tellAlarms("sync"));   // what rang while there was no connection
     // someone gave me a task: show it at once, without a page refresh
     socket.on("assigned", (n: { title?: string; body?: string }) => {
       setNotice({ title: n?.title || "", body: n?.body || "" });
@@ -322,79 +280,14 @@ export default function App() {
         } catch {}
       }
     });
+    socket.on("join", (n: { full_name?: string }) => {
+      setNotice({ title: ui("Qoşulma müraciəti"), body: n?.full_name || "" });
+      setJoinTick((x) => x + 1);
+    });
     return () => {
       socket.disconnect();
     };
   }, [me]);
-
-  // Live Alarm & Persistent Nagging Engine (custom offsets + synthesized audio + native Notification + Snooze banner)
-  useEffect(() => {
-    if (!me || !tasks.length) return;
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const fmtRange = (iso: string, durMin?: number | null) => {
-      const dur = durMin || 30;
-      const s = new Date(new Date(iso).getTime() + 4 * 3600e3);
-      const e = new Date(s.getTime() + dur * 60e3);
-      const durLabel = dur < 60 ? ui(`${dur} dəq`) : dur % 60 ? ui(`${Math.floor(dur / 60)} saat, ${dur % 60} dəq`) : ui(`${dur / 60} saat`);
-      return `${pad(s.getUTCHours())}:${pad(s.getUTCMinutes())}–${pad(e.getUTCHours())}:${pad(e.getUTCMinutes())} (${durLabel})`;
-    };
-    const labelForOffset = (off: number) => {
-      if (off === 9999) return ui("Müddət bitdi");
-      if (off === 0) return ui("İndi başlayır");
-      if (off <= -60) return ui(`${Math.round(Math.abs(off) / 60)} saat sonra başlayır`);
-      return ui(`${Math.abs(off)} dəq sonra başlayır`);
-    };
-    const checkAlarms = () => {
-      const now = Date.now();
-      for (const t of tasks) {
-        if (!t.due_at || t.all_day || t.status === "done" || t.status === "cancelled") continue;
-        const pref = getTaskAlarmPref(t.id);
-        const startMs = new Date(t.due_at).getTime();
-        const durMs = (t.duration_min || 30) * 60e3;
-        const endMs = startMs + durMs;
-        const range = fmtRange(t.due_at, t.duration_min);
-        const offsets = pref.offsets.length ? pref.offsets : [-5, 0];
-        const triggers = offsets.map((off) => ({
-          phase: (off === 9999 ? "end" : off === 0 ? "start" : "before") as "before" | "start" | "end",
-          at: off === 9999 ? endMs : startMs + off * 60e3,
-          prefix: labelForOffset(off),
-          off,
-        }));
-        for (const tr of triggers) {
-          const diff = tr.at - now;
-          const key = `${t.id}:${t.due_at}:${tr.off}`;
-          if (diff <= 30_000 && diff >= -60_000 && !alertedRef.current.has(key)) {
-            alertedRef.current.add(key);
-            const subtitle = `${tr.prefix} | ${range}`;
-            setActiveAlarm({ task: t, subtitle, phase: tr.phase, sound: pref.sound, nagging: pref.nagging });
-            playAlarmSound(pref.sound);
-            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-              try {
-                new Notification(t.title, {
-                  body: subtitle,
-                  tag: key,
-                  requireInteraction: tr.phase !== "before" || pref.nagging,
-                });
-              } catch {}
-            }
-            return;
-          }
-        }
-      }
-    };
-    checkAlarms();
-    const id = window.setInterval(checkAlarms, 15_000);
-    return () => window.clearInterval(id);
-  }, [me, tasks]);
-
-  // Persistent nagging alarm re-ring (every 90s until dismissed, snoozed, or completed)
-  useEffect(() => {
-    if (!activeAlarm?.nagging) return;
-    const id = window.setInterval(() => {
-      playAlarmSound(activeAlarm.sound || "urgent");
-    }, 90_000);
-    return () => window.clearInterval(id);
-  }, [activeAlarm]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -425,55 +318,14 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  async function setupAdmin(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthErr("");
-    try {
-      const r = await api<{ token: string; user: ApiUser; company: ApiCompany }>("POST", "/auth/setup-admin", {
-        company_name: companyName.trim(),
-        full_name: fullName.trim(),
-        phone,
-      });
-      setToken(r.token);
+  async function signedIn(owner: boolean) {
+    if (owner) {
       changeLang(lang);   // the app opens in the language of the sign-up screen
-      setNeedsSetup(false);
       setWaStep(true);
-      setMe(r.user);
-      setCo(r.company);
-      await boot();
-    } catch (err: any) {
-      setAuthErr(err.message);
     }
+    await boot();
   }
-
-  async function requestOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthErr("");
-    try {
-      const r = await api<{ sent: boolean; dev_code?: string }>("POST", "/auth/request", { phone });
-      setOtpSent(true);
-      if (r.dev_code) setOtpCode(r.dev_code);
-    } catch (err: any) {
-      setAuthErr(err.message);
-    }
-  }
-
-  async function verifyOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthErr("");
-    try {
-      const r = await api<{ token: string; user: ApiUser }>("POST", "/auth/verify", {
-        phone,
-        code: otpCode,
-        full_name: fullName || undefined,
-      });
-      setToken(r.token);
-      setMe(r.user);
-      await boot();
-    } catch (err: any) {
-      setAuthErr(err.message);
-    }
-  }
+  const signOut = async () => { await disablePush().catch(() => {}); forgetTranslations(); setToken(""); setMe(null); setCo(null); };
 
   async function createCompany(e: React.FormEvent) {
     e.preventDefault();
@@ -608,45 +460,9 @@ export default function App() {
   // Cardless Full-Screen Login / First-run Admin Setup screen
   if (inviteToken) return <InviteWelcome token={inviteToken} currentName={me?.full_name} />;
 
-  if (!me) {
-    const goSetup = (n: number) => { setAuthErr(""); setSetupStep(n); };
-    return (
-      <AuthShell lang={lang} onLang={changeLang}>
-        {needsSetup && setupStep === 1 && (
-          <AuthStep key="company" step={1} of={3} title={ui("Şirkətinizin adı nədir?")} hint={ui("İlk admin hesabını qururuq. Bunu kompüterdə edin: sonda ekrandakı QR kodu telefonla oxudacaqsınız.")} action={ui("Davam et")} ready={Boolean(companyName.trim())} onSubmit={() => goSetup(2)}>
-            <AuthField label={ui("Şirkət adı")} autoFocus autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-          </AuthStep>
-        )}
-        {needsSetup && setupStep === 2 && (
-          <AuthStep key="name" step={2} of={3} title={ui("Adınız nədir?")} hint={ui("Komandanız sizi bu adla görəcək.")} action={ui("Davam et")} ready={Boolean(fullName.trim())} onBack={() => goSetup(1)} onSubmit={() => goSetup(3)}>
-            <AuthField label={tMemory(lang).fullName} autoFocus autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-          </AuthStep>
-        )}
-        {needsSetup && setupStep === 3 && (
-          <AuthStep key="admin-phone" step={3} of={3} title={ui("Telefon nömrəniz?")} hint={ui("Sonra bu nömrə ilə daxil olacaqsınız.")} error={authErr} action={ui("Hesabı yarat")} ready={phoneReady(phone)} onBack={() => goSetup(2)} onSubmit={setupAdmin}>
-            <PhoneField look="line" label={ui("Telefon nömrəsi")} autoFocus value={phone} onChange={(v) => { setPhone(v); setAuthErr(""); }} />
-          </AuthStep>
-        )}
-        {!needsSetup && !otpSent && (
-          <AuthStep key="phone" step={1} of={2} title={ui("Telefon nömrəniz?")} hint={ui("Giriş kodunu WhatsApp ilə göndərəcəyik.")} error={authErr} action={ui("Davam et")} ready={phoneReady(phone)} onSubmit={requestOtp}>
-            <PhoneField look="line" label={ui("Telefon nömrəsi")} autoFocus value={phone} onChange={(v) => { setPhone(v); setAuthErr(""); }} />
-          </AuthStep>
-        )}
-        {!needsSetup && otpSent && (
-          <AuthStep key="code" step={2} of={2} title={ui("Kodu daxil edin")} hint={<>{ui("6 rəqəmli kod göndərildi:")} <span className="whitespace-nowrap font-medium text-ink tabular">{prettyPhone(phone)}</span></>} error={authErr} action={ui("Daxil ol")} ready={otpCode.length === 6}
-            onBack={() => { setOtpSent(false); setOtpCode(""); setAuthErr(""); }} onSubmit={verifyOtp}>
-            <AuthField label={ui("6 rəqəmli kod")} autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} placeholder="000000" className="text-[30px] tracking-[0.28em] tabular"
-              onChange={(e) => {
-                const code = e.target.value.replace(/\D/g, ""), form = e.target.form;
-                setOtpCode(code);
-                setAuthErr("");
-                if (code.length === 6) setTimeout(() => form?.requestSubmit(), 0);   // the last digit is the answer, no extra press
-              }} />
-          </AuthStep>
-        )}
-      </AuthShell>
-    );
-  }
+  if (!me) return <SignIn lang={lang} onLang={changeLang} needsSetup={needsSetup} canSkip={canSkip} onIn={signedIn} />;
+
+  if (!co && !needsSetup) return <NoCompany lang={lang} onLang={changeLang} me={me} onLeave={signOut} />;
 
   // Company setup screen
   if (!co) {
@@ -796,6 +612,7 @@ export default function App() {
 
       <main className="relative z-10 flex min-w-0 flex-1 flex-col md:h-full md:py-3 md:pr-3">
         <div className="sheet flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] border border-white/90 md:rounded-[30px]">
+          <PushGate wait={touring || voiceOpen} />
           {/* whose work this is, and how it stands */}
           <header className="flex items-center gap-4 px-4 pt-4 md:px-7 md:pt-[18px]">
             <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -818,10 +635,12 @@ export default function App() {
                 <PeopleStack names={members.map((m) => m.full_name)} max={5} size={32} />
               </button>
               {canInvite && (
-                <InkButton onClick={() => setAddMode("member")}>
-                  <UserPlus size={15} strokeWidth={2.4} />
-                  {ui("Dəvət et")}
-                </InkButton>
+                <span data-tour="invite">
+                  <InkButton onClick={() => setAddMode("member")}>
+                    <UserPlus size={15} strokeWidth={2.4} />
+                    {ui("Dəvət et")}
+                  </InkButton>
+                </span>
               )}
             </div>
           </header>
@@ -842,7 +661,7 @@ export default function App() {
                 <Segmented label={L.board} options={["All", "Mine", "Urgent"] as BoardFilter[]} names={{ All: L.all, Mine: L.mine, Urgent: L.urgent } as Partial<Record<BoardFilter, string>>} value={boardFilter} onChange={setBoardFilter} />
               </div>
             )}
-            <div className="hidden shrink-0 pb-1.5 md:block">
+            <div data-tour="new" className="hidden shrink-0 pb-1.5 md:block">
               <InkButton onClick={() => setQuickCreateStatus("todo")}>
                 <Plus size={15} strokeWidth={2.6} />
                 <span className="sr-only xl:not-sr-only">{L.newTask}</span>
@@ -983,11 +802,11 @@ export default function App() {
 
             {view === "team" && (
               <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap gap-2">
+                {canInvite && <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setAddMode("member")}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-ink px-3.5 text-[13px] font-semibold text-white"
+                    className="md:hidden inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-ink px-3.5 text-[13px] font-semibold text-white"
                   >
                     <UserPlus size={15} /> {L.addMember}
                   </button>
@@ -998,7 +817,16 @@ export default function App() {
                   >
                     <Plus size={15} /> {L.addBranch}
                   </button>
-                </div>
+                </div>}
+
+                {co.role === "owner" && (
+                  <JoinRequests companyId={co.id} branches={branches} tick={joinTick} onError={showErr} onJoined={(m, told) => {
+                    loadAll(co.id).catch(showErr);
+                    // no message could be sent, so the owner passes the sign-in link on
+                    if (told) setNotice({ title: m.full_name, body: ui("Komandaya əlavə olundu, WhatsApp ilə xəbər verildi.") });
+                    else setInviting(m);
+                  }} />
+                )}
 
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 md:gap-4">
                   {members.map((m) => {
@@ -1038,47 +866,10 @@ export default function App() {
                                   title={ui("Test bildirişi göndər")}
                                   aria-label={ui("Test bildirişi göndər")}
                                   onClick={async () => {
-                                    const nowIso = new Date().toISOString();
-                                    const subtitle = `${ui("Test bildirişi")} (${m.full_name}) | ${fmtDate(nowIso)}`;
-                                    setActiveAlarm({
-                                      task: {
-                                        id: "test-" + m.id,
-                                        project_id: "",
-                                        title: `Test · ${m.full_name}`,
-                                        description: null,
-                                        status: "todo",
-                                        priority: "normal",
-                                        due_at: nowIso,
-                                        duration_min: 30,
-                                        assignees: [{ user_id: m.id, name: m.full_name }],
-                                      } as ApiTask,
-                                      subtitle,
-                                      phase: "start",
-                                    });
                                     try {
-                                      const AC = window.AudioContext || (window as any).webkitAudioContext;
-                                      if (AC) {
-                                        const ctx = new AC();
-                                        const t0 = ctx.currentTime;
-                                        [587.33, 880].forEach((freq, i) => {
-                                          const osc = ctx.createOscillator();
-                                          const gain = ctx.createGain();
-                                          osc.type = "sine";
-                                          osc.frequency.setValueAtTime(freq, t0 + i * 0.14);
-                                          gain.gain.setValueAtTime(0.001, t0 + i * 0.14);
-                                          gain.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.14 + 0.03);
-                                          gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.14 + 0.45);
-                                          osc.connect(gain);
-                                          gain.connect(ctx.destination);
-                                          osc.start(t0 + i * 0.14);
-                                          osc.stop(t0 + i * 0.14 + 0.46);
-                                        });
-                                      }
-                                    } catch {}
-                                    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-                                      try { new Notification(`Tasker · ${m.full_name}`, { body: subtitle }); } catch {}
-                                    }
-                                    await api("POST", `/companies/${co.id}/members/${m.id}/notify-test`, {}).catch(() => {});
+                                      const r = await api("POST", `/companies/${co.id}/members/${m.id}/notify-test`, {});
+                                      setNotice({ title: `${ui("Test bildirişi")}: ${m.full_name}`, body: `${ui("Bildiriş açıq cihazlar")}: ${r.devices} · WhatsApp: ${r.whatsapp_sent ? "✓" : "✗"}` });
+                                    } catch (e) { showErr(e); }
                                   }}
                                   className="grid h-9 w-9 place-items-center rounded-lg text-ink-3 hover:bg-lilac/40 hover:text-lilac-ink"
                                 >
@@ -1110,92 +901,12 @@ export default function App() {
         </div>
       </main>
 
-      {notifPerm === "default" && (
-        <div className="fixed bottom-20 left-1/2 z-[64] flex w-[min(92vw,420px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-line-strong bg-sheet px-4 py-3 shadow-xl md:bottom-5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <BellRing size={18} className="shrink-0 text-lilac-deep" />
-            <span className="truncate text-[13px] font-semibold text-ink">{ui("Canlı bildirişlər üçün icazə verin")}</span>
-          </div>
-          <button
-            type="button"
-            onClick={async () => {
-              if ("Notification" in window) {
-                const res = await Notification.requestPermission().catch(() => "denied");
-                setNotifPerm(res);
-              }
-            }}
-            className="shrink-0 rounded-xl bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition hover:opacity-90"
-          >
-            {ui("İcazə ver")}
-          </button>
-        </div>
-      )}
-      {activeAlarm && (
-        <div className="fixed left-1/2 top-4 z-[65] flex w-[min(94vw,430px)] -translate-x-1/2 items-center gap-3.5 rounded-2xl border border-white/15 bg-[#141414] px-4 py-3.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.55)]">
-          {/* Structured Coral Check-Circle App Icon */}
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white">
-            <BellRing size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/60">
-                {activeAlarm.nagging ? <span className="rounded bg-rose-deep px-1.5 py-0.5 text-[9.5px] text-white">{ui("İSRARLI")}</span> : null}
-                {/* a reminder somebody set, or simply a task that is about to start */}
-                {activeAlarm.ping ? ui("Xatırlatma") : ui("Tapşırıq")}
-              </span>
-              <span className="text-[11px] font-medium text-white/45">{ui("indi")}</span>
-            </div>
-            <div className="truncate font-display text-[15px] font-semibold leading-snug text-white">
-              {activeAlarm.task.title}
-            </div>
-            <div className="mt-0.5 text-[12.5px] leading-snug text-white/80 tabular">
-              {activeAlarm.subtitle}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] font-medium">
-              {[
-                [5, "+" + ui("5 dəq")],
-                [15, "+" + ui("15 dəq")],
-                [60, "+" + ui("1 saat")],
-              ].map(([mins, lbl]) => (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={async () => {
-                    const t = activeAlarm.task;
-                    const snoozed = new Date(Date.now() + Number(mins) * 60e3).toISOString();
-                    // later = another reminder; the time of the task does not change. "r-…" is a reminder without a task
-                    await api("POST", "/reminders", { ...(/^(r|sock)-/.test(t.id) ? { note: t.title } : { task_id: t.id }), remind_at: snoozed }).catch(showErr);
-                    setActiveAlarm(null);
-                    if (co) await loadAll(co.id);
-                  }}
-                  className="rounded-lg bg-white/10 px-2.5 py-1.5 text-white transition hover:bg-white/20"
-                >
-                  {lbl}
-                </button>
-              ))}
-              {!/^(r|sock)-/.test(activeAlarm.task.id) && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await advanceTask(activeAlarm.task, "done");
-                    setActiveAlarm(null);
-                  }}
-                  className="rounded-lg px-2 py-1.5 text-white hover:bg-white/10"
-                >
-                  {L.complete}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setActiveAlarm(null)}
-                className="ml-auto rounded-lg px-2 py-1.5 text-white/70 hover:text-white"
-              >
-                {L.close}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {touring && <Tour first={!me.tour_seen} canInvite={canInvite} isOwner={co.role === "owner"} onClose={() => {
+        setTouring(false);
+        if (!me.tour_seen) { setMe({ ...me, tour_seen: 1 }); api("PATCH", "/me", { tour_seen: true }).catch(() => {}); }
+      }} onTry={() => { setStarter(samplePrompt()); setVoiceOpen(true); }} />}
+      {!touring && <PushCard floating />}
+      <AlarmCenter tasks={tasks} meId={me.id} onOpenTask={setEditTask} onChanged={() => loadRef.current()} onError={showErr} />
       <Celebrate done={finished} onUndo={(d) => { setFinished(null); setStatus(d.id, d.from); }} />
       {toastErr && (
         <div role="alert" className="fixed left-1/2 top-4 z-[90] -translate-x-1/2 rounded-2xl border border-rose bg-rose px-4 py-2.5 text-[13px] font-semibold text-rose-ink shadow-lg">
@@ -1255,6 +966,7 @@ export default function App() {
             <button
               key={n.id}
               type="button"
+              data-tour={`tab-${n.id}`}
               onClick={n.go}
               aria-current={n.on ? "page" : undefined}
               className={`flex h-[52px] touch-manipulation flex-col items-center justify-center gap-1 rounded-xl text-[11px] ${
@@ -1307,7 +1019,8 @@ export default function App() {
 
       <LeylaVoiceModal
         open={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
+        starter={starter}
+        onClose={() => { setVoiceOpen(false); setStarter(""); }}
         members={members}
         meId={me.id}
         lang={lang}
@@ -1357,7 +1070,7 @@ export default function App() {
                       {ui(co.role === "owner" ? "Admin / Sahib" : co.role === "manager" ? "Menecer" : "İşçi")}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-[12.5px] text-ink-3 tabular">{me.phone} · {co.name}</div>
+                  <div className="mt-0.5 truncate text-[12.5px] text-ink-3 tabular">{[me.phone, co.name].filter(Boolean).join(" · ")}</div>
                 </div>
               </div>
 
@@ -1418,10 +1131,12 @@ export default function App() {
                 <ThemeToggle theme={theme} onToggle={toggleTheme} lightLabel={L.lightMode} darkLabel={L.darkMode} />
               </div>
 
+              <button type="button" onClick={() => { setProfileOpen(false); switchView("board"); setTimeout(() => setTouring(true), 350); }} className="self-start text-[13px] font-medium text-lilac-ink hover:underline">{ui("Tanıtımı yenidən göstər")}</button>
+
               <div className="mt-1 flex items-center justify-end gap-2 border-t border-line pt-3">
                 <button
                   type="button"
-                  onClick={() => { setProfileOpen(false); forgetTranslations(); setToken(""); setMe(null); setCo(null); }}
+                  onClick={() => { setProfileOpen(false); signOut(); }}
                   className="mr-auto inline-flex items-center gap-1.5 rounded-xl border border-rose/60 bg-rose/25 px-3 py-2 text-[12.5px] font-semibold text-rose-ink hover:bg-rose/40"
                 >
                   <LogOut size={14} />

@@ -48,7 +48,7 @@ export function Board({ tasks, hops, lang = "az", facts, onAdvance, onDropTask, 
     <div>
       <Copilot facts={facts} placeholder={L.copilotPlaceholder} weekLabel={ui("Bu həftə")} planLabel={L.day} onOpenChat={onOpenChat} onPlan={onPlan} onOpenTask={onSelectTask} />
 
-      <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+      <div data-tour="board" className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 xl:grid-cols-4">
         {COLUMNS.map((col, ci) => {
           const items = tasks.filter((t) => t.column === col.id);
           const pile = col.id === "done" && !doneOpen && items.length > 1;

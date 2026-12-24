@@ -21,7 +21,7 @@ Postgres 16 (docker, 127.0.0.1:5434)
 3. `parseMessage()` asks the model for a forced tool call `create_task_draft` (title, assignee_ids, ambiguous_ids, due_at, remind_at, priority). On any error it uses `ruleParse()` and returns `ai_error`.
 4. The reply message stores the draft in `messages.proposal` with `proposal_state='pending'`.
 5. `POST /messages/:id/confirm` (the card's edits override the draft) creates the task in project "Ümumi", plus `task_assignees`, `reminders` (owner and assignees) and `task_events`. `…/reject` cancels it.
-6. The worker (every `REMINDER_POLL_MS`, default 30 s) takes due reminders with `for update skip locked`, posts "⏰ Xatırlatma" chat messages and sets `sent_at`.
+6. The worker (every `REMINDER_POLL_MS`, default 5 s) takes due reminders, posts "⏰ Xatırlatma" chat messages and sets `sent_at` in one transaction, then sends socket, push and WhatsApp. A reminder stays open until `acked_at` is set; with `nag` it rings again at `ring_at`, six times at most.
 
 ## Data (supabase/migrations)
 - `companies`, `branches`, `profiles` (users, by phone), `members` (company role: owner/manager/employee, branch).
