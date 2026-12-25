@@ -426,7 +426,8 @@ html[data-theme="dark"],
 @keyframes chat-reveal { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 .voice-room { background: linear-gradient(#e6dcff, #d9ccff 60%, #caa98a); }
 [data-theme="dark"] .voice-room { background: linear-gradient(#2a2340, #1d1830 60%, #3b2f2a); }
-.voice-room article { background-color: var(--color-white, #fff); }   /* a see-through card cannot be read over her */
+.voice-room article { background-color: #fff; }
+[data-theme="dark"] .voice-room article { background-color: #1a1a1a; }   /* a see-through card cannot be read over her */
 .voice-shade { background: linear-gradient(transparent, rgba(24, 16, 44, .5) 45%, rgba(20, 13, 38, .88)); }
 .voice-caption { text-shadow: 0 1px 14px rgba(20, 13, 38, .6); text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .voice-caption.is-short { -webkit-line-clamp: 2; font-size: 16px; }
