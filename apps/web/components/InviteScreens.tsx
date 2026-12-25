@@ -1,5 +1,6 @@
 "use client";
 
+import { siteOrigin } from "@/lib/native";
 import { ArrowRight, Check, Copy, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AUTH_BUTTON, AUTH_TITLE, AuthShell } from "@/components/AuthScreen";
@@ -85,7 +86,7 @@ export function InviteDialog({ member, own, companyId, onClose }: { member: ApiM
     if (!member) return;
     let live = true;
     api<{ token: string }>("POST", `/companies/${companyId}/members/${member.id}/invite`, {})
-      .then((r) => live && setLink(`${location.origin}/${PREFIX}${r.token}`))
+      .then((r) => live && setLink(`${siteOrigin()}/${PREFIX}${r.token}`))
       .catch((e) => live && setErr(e.message));
     return () => {
       live = false;

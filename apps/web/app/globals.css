@@ -398,3 +398,36 @@ html[data-theme="dark"],
 .code-field:focus-within [data-next] { border-color: var(--color-lilac-deep); box-shadow: 0 0 0 1px var(--color-lilac-deep); }
 .phone-field input:focus-visible, .phone-search:focus-visible { outline: none; box-shadow: none; }
 .phone-menu { max-height: min(var(--radix-popover-content-available-height), 380px); }
+
+/* the phone app (apps/mobile): edge to edge, so the page keeps clear of the clock and the camera */
+.native body { -webkit-touch-callout: none; overscroll-behavior-y: none; }
+.native body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); z-index: 40; pointer-events: none; opacity: 0; transition: opacity .18s; background: color-mix(in srgb, var(--color-canvas) 72%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.native.scrolled body::before { opacity: 1; }   /* at the top the background goes on behind the clock */
+/* on the page itself: an open dialog sets the padding of the body to 0 */
+.native .min-h-screen, .native .min-h-\[100dvh\], .native .h-\[100dvh\] { padding-top: env(safe-area-inset-top); }
+.native :is(input, textarea, select) { font-size: 16px !important; }   /* a smaller field makes an iPhone zoom the page */
+.native .fixed.top-4 { top: calc(1rem + env(safe-area-inset-top)); }
+.native .max-h-\[90dvh\] { max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - var(--kb, 0px) - 8px)); }
+/* the chat and the dialogs end where the keyboard begins */
+.native .h-\[100dvh\] { height: calc(100dvh - var(--kb, 0px)); transition: height .3s cubic-bezier(.2, .85, .25, 1); }
+.native.typing .chat-foot { padding-bottom: 10px; }
+.native .fixed.inset-0.items-end { padding-bottom: var(--kb, 0px); }
+
+/* Tasker AI: answers run out under the top bar and the writing box instead of being cut */
+.chat-list { -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 30px), transparent); }
+.chat-name { width: fit-content; max-width: 100%; background: linear-gradient(95deg, #4f7df0, #8a5cf0 45%, #e0668f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chat-shimmer { background: linear-gradient(100deg, var(--color-ink-3) 35%, var(--color-lilac-deep) 50%, var(--color-ink-3) 65%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: chat-shimmer 1.8s linear infinite; }
+@keyframes chat-shimmer { from { background-position: 125% 0; } to { background-position: -25% 0; } }
+.chat-hello > *, .chat-ask { animation: chat-up .5s cubic-bezier(.2, .8, .2, 1) both; }
+.chat-hello > :nth-child(2) { animation-delay: .06s; }
+.chat-hello > :nth-child(3) { animation-delay: .14s; }
+@keyframes chat-up { from { opacity: 0; transform: translateY(12px); } }
+.chat-reveal { -webkit-mask: linear-gradient(#000 60%, transparent 85%) 0 100% / 100% 300% no-repeat; mask: linear-gradient(#000 60%, transparent 85%) 0 100% / 100% 300% no-repeat; animation: chat-reveal 1.1s cubic-bezier(.3, .5, .3, 1) both; }
+@keyframes chat-reveal { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+.voice-room { background: linear-gradient(#e6dcff, #d9ccff 60%, #caa98a); }
+[data-theme="dark"] .voice-room { background: linear-gradient(#2a2340, #1d1830 60%, #3b2f2a); }
+.voice-shade { background: linear-gradient(transparent, rgba(24, 16, 44, .5) 45%, rgba(20, 13, 38, .88)); }
+.voice-caption { text-shadow: 0 1px 14px rgba(20, 13, 38, .6); text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.voice-caption.is-short { -webkit-line-clamp: 2; font-size: 16px; }
+.voice-orb { box-shadow: 0 0 0 calc(var(--level, 0) * 24px) rgba(255, 255, 255, .28), 0 12px 34px -10px rgba(20, 13, 38, .7); transition: box-shadow .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .chat-hello > *, .chat-ask, .chat-reveal, .chat-shimmer { animation: none !important; } .chat-reveal { -webkit-mask: none; mask: none; } }

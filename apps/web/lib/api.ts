@@ -1,7 +1,7 @@
+import { API_BASE, keepNativeToken } from "@/lib/native";
 import type { Rule } from "@/lib/tasks";
 import { ui, uiLang } from "@/lib/ui";
 
-const API_BASE = typeof window !== "undefined" ? (process.env.NEXT_PUBLIC_API_URL || "") : "";
 
 export function getToken(): string {
   if (typeof window === "undefined") return "";
@@ -14,6 +14,7 @@ export function setToken(t: string, keep = true) {
   sessionStorage.removeItem("leyla_token");
   localStorage.removeItem("leyla_token");
   if (t) (keep ? localStorage : sessionStorage).setItem("leyla_token", t);
+  keepNativeToken(t);
 }
 
 export class ApiError extends Error {

@@ -2,6 +2,7 @@
 
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isNative } from "@/lib/native";
 import { ui } from "@/lib/ui";
 
 const scripts = (doc: Document) =>
@@ -12,7 +13,7 @@ export function UpdateNotice() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") return;
+    if (process.env.NODE_ENV !== "production" || isNative()) return;
     const running = new Set(scripts(document));
     let last = 0;
     const check = async () => {

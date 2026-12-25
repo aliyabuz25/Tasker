@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_sign_in">Tasker-i açıb daxil olun</string>
+    <string name="widget_done">Tamamlandı</string>
+    <string name="widget_before">Əvvəlki ay</string>
+    <string name="widget_after">Növbəti ay</string>
+    <string name="widget_speak">Danış</string>
+</resources>

@@ -1,0 +1,11 @@
+{
+  "appId": "az.octotech.tasker",
+  "appName": "Tasker",
+  "webDir": "../web/out",
+  "backgroundColor": "#f3edf5",
+  "ios": { "contentInset": "never", "scheme": "Tasker" },
+  "plugins": {
+    "Keyboard": { "resize": "none" },
+    "LocalNotifications": { "iconColor": "#7A57E4" }
+  }
+}

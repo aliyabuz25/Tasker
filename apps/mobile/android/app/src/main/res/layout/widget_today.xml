@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back" android:baselineAligned="false" android:orientation="horizontal" android:padding="12dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="11" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="26dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/month" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_accent" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/before" android:layout_width="28dp" android:layout_height="match_parent" android:gravity="center" android:text="‹" android:textColor="@color/widget_ink2" android:textSize="18sp" android:contentDescription="@string/widget_before" />
+            <TextView android:id="@+id/after" android:layout_width="28dp" android:layout_height="match_parent" android:gravity="center" android:text="›" android:textColor="@color/widget_ink2" android:textSize="18sp" android:contentDescription="@string/widget_after" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/month_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="12dp" android:layout_weight="10" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/day" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_ink" android:textSize="14sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/mic" android:layout_width="34dp" android:layout_height="26dp" android:background="@drawable/widget_strong" android:padding="5dp" android:src="@drawable/widget_mic" android:contentDescription="@string/widget_speak" />
+        </LinearLayout>
+        <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="6dp" android:textColor="@color/widget_ink2" android:textSize="13sp" />
+        <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/tick1" android:layout_width="30dp" android:layout_height="34dp" android:paddingEnd="8dp" android:src="@drawable/widget_tick" android:contentDescription="@string/widget_done" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title1" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_ink" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/time1" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/tick2" android:layout_width="30dp" android:layout_height="34dp" android:paddingEnd="8dp" android:src="@drawable/widget_tick" android:contentDescription="@string/widget_done" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title2" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_ink" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/time2" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/tick3" android:layout_width="30dp" android:layout_height="34dp" android:paddingEnd="8dp" android:src="@drawable/widget_tick" android:contentDescription="@string/widget_done" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title3" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_ink" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/time3" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row4" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/tick4" android:layout_width="30dp" android:layout_height="34dp" android:paddingEnd="8dp" android:src="@drawable/widget_tick" android:contentDescription="@string/widget_done" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title4" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/widget_ink" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/time4" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

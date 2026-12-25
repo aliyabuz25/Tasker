@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, DM_Sans, Onest } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
   appleWebApp: { capable: true, title: "Tasker" },
 };
+
+// cover: without it a phone reports no room for the clock and the camera (env(safe-area-inset-*) stays 0)
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -767,6 +767,21 @@ const DICT: Record<string, string[]> = {
   "Bir dəfə, Ayarlar bölməsində. Açarı seçdiyiniz xidmət verir, Tasker onu şifrələnmiş saxlayır. Açarsız da işləyir, amma yalnız sadə cümlələri başa düşür.": ["Bir kez, Ayarlar bölümünde. Anahtarı seçtiğiniz servis verir, Tasker onu şifreli saklar. Anahtarsız da çalışır ama yalnızca basit cümleleri anlar.", "Once, in Settings. The service you choose gives you a key and Tasker stores it encrypted. It works without a key too, but understands only simple sentences.", "Один раз, в настройках. Ключ выдаёт выбранный сервис, Tasker хранит его зашифрованным. Без ключа тоже работает, но понимает только простые фразы.", "Einmal, in den Einstellungen. Den Schlüssel gibt der gewählte Dienst, Tasker speichert ihn verschlüsselt. Ohne Schlüssel geht es auch, aber nur mit einfachen Sätzen.", "Une seule fois, dans les réglages. Le service choisi vous donne une clé, que Tasker garde chiffrée. Sans clé, seules les phrases simples sont comprises."],
   "Nümunə mesajı özüm göndərim": ["Örnek mesajı kendim göndereyim", "Let me send the sample myself", "Отправлю пример сам", "Das Beispiel selbst senden", "J’envoie l’exemple moi-même"],
   "Tərcümə hazırda işləmir. Bir azdan yenidən yoxlayın.": ["Çeviri şu an çalışmıyor. Birazdan tekrar deneyin.", "Translation is not working right now. Try again shortly.", "Перевод сейчас не работает. Попробуйте чуть позже.", "Die Übersetzung geht gerade nicht. Bitte gleich noch einmal versuchen.", "La traduction ne fonctionne pas pour l’instant. Réessayez bientôt."],
+  "Bildirişlər bağlıdır. Telefonun ayarlarında Tasker üçün açın.": ["Bildirimler kapalı. Telefonun ayarlarından Tasker için açın.","Notifications are off. Turn them on for Tasker in the phone's settings.","Уведомления выключены. Включите их для Tasker в настройках телефона.","Mitteilungen sind aus. Schalten Sie sie in den Telefoneinstellungen für Tasker ein.","Les notifications sont désactivées. Activez-les pour Tasker dans les réglages du téléphone."],
+  "10 dəq sonra": ["10 dk sonra","In 10 min","Через 10 мин","In 10 Min.","Dans 10 min"],
+  "Gecikir": ["Gecikti","Overdue","Просрочено","Überfällig","En retard"],
+  "Bu gün iş qalmayıb": ["Bugün iş kalmadı","Nothing left today","На сегодня всё","Heute nichts mehr","Plus rien aujourd’hui"],
+  "Tasker AI-yə yaz": ["Tasker AI’a yaz","Write to Tasker AI","Написать Tasker AI","An Tasker AI schreiben","Écrire à Tasker AI"],
+  "Danış": ["Konuş","Speak","Говорить","Sprechen","Parler"],
+  "Tasker-i açıb daxil olun": ["Tasker’ı açıp giriş yapın","Open Tasker and sign in","Откройте Tasker и войдите","Tasker öffnen und anmelden","Ouvrez Tasker et connectez-vous"],
+  "Salam": ["Merhaba","Hello","Здравствуйте","Hallo","Bonjour"],
+  "Səsli söhbət": ["Sesli sohbet","Voice chat","Голосовой чат","Sprachchat","Discussion vocale"],
+  "Yazıya keç": ["Yazıya geç","Switch to typing","Перейти к тексту","Zum Schreiben wechseln","Passer à l’écrit"],
+  "Toxunun və sözünü kəsin": ["Araya girmek için dokunun","Tap to interrupt","Нажмите, чтобы перебить","Zum Unterbrechen tippen","Touchez pour interrompre"],
+  "Sözünü kəs": ["Araya gir","Interrupt","Перебить","Unterbrechen","Interrompre"],
+  "Hazırdır, əlavə etdim. Başqa nə lazımdır?": ["Tamamdır, ekledim. Başka ne lazım?","Done, I added it. What else do you need?","Готово, я добавила. Что ещё нужно?","Erledigt, ich habe es eingetragen. Was brauchen Sie noch?","C’est fait, je l’ai ajouté. De quoi d’autre avez-vous besoin ?"],
+  "Yaxşı, ləğv etdim. Başqa nə lazımdır?": ["Peki, iptal ettim. Başka ne lazım?","All right, I cancelled it. What else do you need?","Хорошо, я отменила. Что ещё нужно?","Gut, ich habe es verworfen. Was brauchen Sie noch?","Très bien, j’ai annulé. De quoi d’autre avez-vous besoin ?"],
+  "Bu gündə iş yoxdur": ["Bu günde iş yok","Nothing on this day","В этот день дел нет","An diesem Tag steht nichts an","Rien ce jour-là"],
 };
 
 /** For searching: "TEKLİFİ", "teklifi" and "Teklifi" are the same word, and so are ı and i. */

@@ -4,6 +4,7 @@ import { InviteDialog, InviteWelcome, useInviteToken } from "@/components/Invite
 import { UpdateNotice } from "@/components/UpdateNotice";
 import { dateText, fold, setUiLang, ui, uiMonth } from "@/lib/ui";
 import { io } from "socket.io-client";
+import { barStyle, isNative, listenToPhone, nativeToken, saveWidget, scheduleReminders, siteOrigin } from "@/lib/native";
 import {
   BarChart3,
   BellRing,
@@ -168,6 +169,7 @@ export default function App() {
 
   // Auth / Setup / Company states
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [talk, setTalk] = useState(false);   // the chat opens listening
   const [starter, setStarter] = useState("");   // already in the box when the chat opens
   const [touring, setTouring] = useState(false);
   const [canSkip, setCanSkip] = useState(false);
@@ -215,6 +217,13 @@ export default function App() {
     setMembers(m);
     setTasks(t);
     setRemindersCount(Array.isArray(rems) ? new Set(rems.map((r) => r.series || r.id)).size : 0);
+    if (Array.isArray(rems)) scheduleReminders(rems, { done: ui("Tamamlandı"), later: ui("10 dəq sonra"), ping: ui("Xatırlatma") }).catch(() => {});
+    saveWidget({ tasks: t.filter((x) => ["todo", "in_progress", "review"].includes(x.status)).map((x) => ({ id: x.id, title: x.title, icon: x.icon, due_at: x.due_at, all_day: x.all_day, urgent: x.priority === "urgent" })),
+      done: t.filter((x) => x.status === "done" && x.completed_at).map((x) => x.completed_at).slice(-200),
+      // names for the calendar in the widget: the phone's own language may be another one
+      months: Array.from({ length: 12 }, (_, i) => dateText({ month: "long" }, new Date(2026, i, 15))),
+      week: Array.from({ length: 7 }, (_, i) => dateText({ weekday: "short" }, new Date(2026, 5, 1 + i))),
+      text: { today: ui("Bu gün"), none: ui("Bu gündə iş yoxdur"), late: ui("Gecikir"), next: ui("Növbəti"), free: ui("Bu gün iş qalmayıb"), ask: ui("Tasker AI-yə yaz"), speak: ui("Danış"), all_day: ui("Bütün gün"), sign_in: ui("Tasker-i açıb daxil olun") } });
     if (Array.isArray(pr) && pr[0]?.id) setDefaultProjectId(pr[0].id);
     else if (t[0]?.project_id) setDefaultProjectId(t[0].project_id);
   }, []);
@@ -225,6 +234,7 @@ export default function App() {
       setNeedsSetup(Boolean(st.needs_setup));
       setCanSkip(Boolean(st.skip));
     } catch {}
+    if (!getToken()) { const kept = await nativeToken(); if (kept) setToken(kept); }
     if (!getToken()) {
       setReady(true);
       return;
@@ -259,7 +269,7 @@ export default function App() {
     if (!me || typeof window === "undefined") return;
     const token = getToken();
     if (!token) return;
-    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "") || window.location.origin;
+    const base = siteOrigin();
     const socket = io(base, {
       auth: { token },
       transports: ["websocket", "polling"],
@@ -311,6 +321,31 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleTheme]);
+
+  useEffect(() => { barStyle(theme === "dark"); }, [theme]);
+  // the phone app: links from widgets, the back button, buttons on a reminder
+  const phoneRef = useRef({ link: (_: string, __: string) => {} });
+  phoneRef.current.link = (what, id) => {
+    if (what === "voice" || what === "chat") { setTalk(what === "voice"); setVoiceOpen(true); }
+    else if (what === "new") setQuickCreateStatus("todo");
+    else if (what === "day" || what === "alarms" || what === "board") switchView(what);
+    else if (what === "task") { const t = tasks.find((x) => x.id === id); if (t) setEditTask(t); }
+  };
+  const signedInId = me?.id;
+  useEffect(() => {
+    if (!signedInId || !isNative()) return;
+    return listenToPhone({
+      onLink: (what, id) => phoneRef.current.link(what, id),
+      onBack: () => { if (!document.querySelector("[role=dialog]")) return false; document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; },
+      onReturn: () => loadRef.current(),
+      onRing: (action, ring, taskId) => {
+        const again = (left: number): Promise<unknown> => api("POST", `/reminders/${ring}/answer`, action === "later" ? { action: "snooze", minutes: 10 } : { action: action === "done" ? "done" : "ok" })
+          .catch((e) => (left ? new Promise((r) => setTimeout(r, 2000)).then(() => again(left - 1)) : showErr(e)));   // the server marks it as rung a moment later
+        void again(4).then(() => loadRef.current());
+        if (action === "tap" && taskId) phoneRef.current.link("task", taskId);
+      },
+    });
+  }, [signedInId, showErr]);
 
   const switchView = (v: ViewId) => {
     setView(v);
@@ -1020,7 +1055,8 @@ export default function App() {
       <LeylaVoiceModal
         open={voiceOpen}
         starter={starter}
-        onClose={() => { setVoiceOpen(false); setStarter(""); }}
+        talk={talk}
+        onClose={() => { setVoiceOpen(false); setStarter(""); setTalk(false); }}
         members={members}
         meId={me.id}
         lang={lang}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25 (the phone app, the voice room)
+- **Tasker for iPhone and Android** (`apps/mobile`, Capacitor): native speech recognition, reminders that ring with the app closed, links and widgets. The phone apps always use https://tasker.octotech.az. The Android app has not been built yet.
+- **A calendar on the home screen:** the month with a dot on every busy day, the tasks of the tapped day, a circle to complete them.
+- **The voice room:** Leyla, a 3D secretary, listens, answers aloud with moving lips and listens again without a button. "Yes" and "cancel" answer the plan on the table.
+- Every language is read by a voice of its own, so languages no longer mix; the sound has twice the bit rate.
+- A calmer chat on phones, and the message box stays above the keyboard.
+
 ## 2026-12-24 (translation without a key)
 - Tasks and comments are translated by a free service that needs no key, so it works without a connected AI. If it refuses, the connected AI takes over for a minute. A text already in the reader's language stays word for word. `TRANSLATE_URL=off` turns the service off.
 

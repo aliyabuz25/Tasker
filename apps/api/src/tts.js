@@ -2,7 +2,8 @@
 // (it can change or be limited without notice) and the reply text leaves the server.
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
-// Russian uses a multilingual voice: the service fails on nearly every request to its own ru-RU voices
+// A voice of the language itself wherever there is one: the multilingual voices guess the language of every sentence
+// and slip into another one at a name or a few words. Russian has to use one: the service fails on nearly every request to its ru-RU voices
 export const TTS_VOICES = {
   az: 'az-AZ-BanuNeural', tr: 'tr-TR-EmelNeural', ru: 'en-US-EmmaMultilingualNeural',
   en: 'en-US-AvaMultilingualNeural', de: 'de-DE-TanjaNeural', fr: 'fr-FR-YvetteNeural',
@@ -53,7 +54,7 @@ export async function synthesize(raw, lang) {
 async function speakOnce(voice, text) {
   const tts = new MsEdgeTTS({ connectionTimeoutMs: 5000, synthesisTimeoutMs: 12000 });
   try {
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
     const chunks = [];
     for await (const c of tts.toStream(escapeXml(text)).audioStream) chunks.push(c);
     const audio = Buffer.concat(chunks);

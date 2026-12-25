@@ -3,6 +3,7 @@
 import { BellRing, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { isNative, openPhoneSettings, testNote } from "@/lib/native";
 import { enablePush, pushState, syncPush, type PushState } from "@/lib/push";
 import { ui } from "@/lib/ui";
 
@@ -28,7 +29,7 @@ export function PushCard({ floating = false }: { floating?: boolean }) {
     try { setNote(await f()); } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
   }
   const enable = () => run(async () => { const s = await enablePush(); setState(s); window.dispatchEvent(new Event("tasker-push")); return s === "off" ? ui("Bildirişlər açılmadı. Yenidən yoxlayın.") : ""; });
-  const test = () => run(async () => ((await api<{ sent: number }>("POST", "/push/test", {})).sent ? ui("Sınaq bildirişi göndərildi.") : ui("Bildiriş göndərilmədi. İcazəni yenidən verin.")));
+  const test = () => run(async () => isNative() ? (await testNote(ui("Bildirişlər işləyir")), ui("Sınaq bildirişi göndərildi.")) : ((await api<{ sent: number }>("POST", "/push/test", {})).sent ? ui("Sınaq bildirişi göndərildi.") : ui("Bildiriş göndərilmədi. İcazəni yenidən verin.")));
   const button = "min-h-9 shrink-0 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-50";
 
   if (!state) return null;
@@ -48,7 +49,7 @@ export function PushCard({ floating = false }: { floating?: boolean }) {
     tab: ui("Bu cihaz yalnız Tasker açıq olanda xəbər verir."),
     insecure: ui("Bildirişlər yalnız təhlükəsiz (https) ünvanda işləyir. Tasker-i https ünvanından açın."),
     off: ui("Tətbiq bağlı olanda bu cihaz susur. Bildirişləri açın."),
-    denied: ui("Bildirişlər bu sayt üçün bloklanıb. Brauzerin sayt ayarlarından icazə verin."),
+    denied: isNative() ? ui("Bildirişlər bağlıdır. Telefonun ayarlarında Tasker üçün açın.") : ui("Bildirişlər bu sayt üçün bloklanıb. Brauzerin sayt ayarlarından icazə verin."),
     ios: ui("iPhone-da: Paylaş düyməsi, sonra “Ana ekrana əlavə et”. Tasker-i oradan açıb bildirişlərə icazə verin."),
     unsupported: ui("Bu brauzer tətbiq bağlı olanda bildiriş göstərə bilmir."),
   }[state];
@@ -60,6 +61,7 @@ export function PushCard({ floating = false }: { floating?: boolean }) {
         {note && <div role="status" className="text-[12.5px] text-ink-3">{note}</div>}
       </div>
       {(state === "off" || state === "tab") && <button type="button" disabled={busy} onClick={enable} className={button}>{ui("Bildirişləri aç")}</button>}
+      {state === "denied" && isNative() && <button type="button" onClick={openPhoneSettings} className={button}>{ui("Ayarlar")}</button>}
       {state === "on" && <button type="button" disabled={busy} onClick={test} className="min-h-9 shrink-0 rounded-xl border border-line-strong px-3 text-[12.5px] font-medium text-ink-2 hover:text-ink disabled:opacity-50">{ui("Sınaq göndər")}</button>}
     </section>
   );
