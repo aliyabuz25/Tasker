@@ -13,6 +13,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cleanPhone, guestSpace, isGuest, profileByPhone } from './phone.js';
 import { cleanProgram, dayAlarms, programDays, progressOf } from './programs.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
+import { createPresence } from './presence.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
 import { cleanColor, cleanEnergy, cleanIcon, cleanRule, dayKey, foldSeries, isDay, endOfDay } from './series.js';
 import { freeOn, translateFree } from './translate.js';
@@ -65,11 +66,28 @@ io.use((socket, next) => {
   }
 });
 io.on('connection', (socket) => {
-  if (socket.data.uid) socket.join('user:' + socket.data.uid);
+  const { uid } = socket.data;
+  if (!uid) return;
+  socket.join('user:' + uid);
+  // pages from before this feature never say "here": connected is enough for them
+  presence.seen(uid, socket.id);
+  socket.on('here', on => { if (on === false) presence.hidden(uid, socket.id); else presence.seen(uid, socket.id); });
+  socket.on('online', async () => {   // the page asks for the list, also when its team has changed
+    try { const people = await colleagues(uid); socket.emit('online', people.filter(presence.isOnline)); } catch (e) { app.log.warn(`online: ${e.message}`); }
+  });
+  socket.on('disconnect', () => presence.gone(uid, socket.id));
 });
 const emitToUser = (uid, event, payload) => {
   try { io.to('user:' + uid).emit(event, payload); } catch {}
 };
+// only people who share a company see each other
+const colleagues = async uid => (await pool.query('select distinct o.user_id from members m join members o on o.company_id=m.company_id where m.user_id=$1', [uid])).rows.map(r => r.user_id);
+const presence = createPresence({
+  ...(+process.env.PRESENCE_GONE_MS ? { goneMs: +process.env.PRESENCE_GONE_MS } : {}),
+  onChange: async uid => {
+    try { for (const id of await colleagues(uid)) emitToUser(id, 'presence', { id: uid, online: presence.isOnline(uid) }); } catch (e) { app.log.warn(`presence: ${e.message}`); }
+  },
+});
 const wa = createWhatsApp(path.join(path.dirname(path.resolve(SQLITE_PATH)), 'wa-auth'), app.log);
 
 // owners who really signed up; a guest (somebody who skipped the sign-in) owns only a space of their own

@@ -3,7 +3,7 @@
 import { InviteDialog, InviteWelcome, useInviteToken } from "@/components/InviteScreens";
 import { UpdateNotice } from "@/components/UpdateNotice";
 import { dateText, fold, setUiLang, ui, uiMonth } from "@/lib/ui";
-import { io } from "socket.io-client";
+import { io, type Socket } from "socket.io-client";
 import { barStyle, isNative, listenToPhone, nativeToken, saveWidget, scheduleReminders, siteOrigin } from "@/lib/native";
 import {
   BarChart3,
@@ -53,7 +53,7 @@ import { Backdrop, Sidebar } from "@/components/Sidebar";
 import { BounceText } from "@/components/motion";
 import { BlobTabs } from "@/components/ui/BlobTabs";
 import { InkButton, Segmented, Switch } from "@/components/ui/Controls";
-import { PeopleStack } from "@/components/ui/Stats";
+import { OnlineDot, PeopleStack } from "@/components/ui/Stats";
 import { Board } from "@/components/views/Board";
 import { Timeline } from "@/components/views/Timeline";
 import { Celebrate, type Finished } from "@/components/Celebrate";
@@ -118,6 +118,8 @@ export default function App() {
   const [defaultProjectId, setDefaultProjectId] = useState("");
   const [quickCreateStatus, setQuickCreateStatus] = useState<ApiTask["status"] | null>(null);
   const [programTick, setProgramTick] = useState(0);
+  const [online, setOnline] = useState<Set<string> | null>(null);   // null: no live connection, so nobody can tell
+  const socketRef = useRef<Socket | null>(null);
   const [remindersCount, setRemindersCount] = useState(0);
 
   const [view, setView] = useState<ViewId>("board");
@@ -282,7 +284,22 @@ export default function App() {
       setTimeout(() => loadRef.current(), 1500);   // it is delivered now: update the counter and the lists
     });
     socket.on("alarm-off", (x) => tellAlarms("off", x));
-    socket.on("connect", () => tellAlarms("sync"));   // what rang while there was no connection
+    const here = () => { if (socket.connected) socket.emit("here", !document.hidden); };
+    socket.on("connect", () => {
+      tellAlarms("sync");   // what rang while there was no connection
+      here();
+      socket.emit("online");
+    });
+    socket.on("disconnect", () => setOnline(null));
+    socket.on("online", (ids: string[]) => setOnline(new Set(ids)));
+    socket.on("presence", (p: { id: string; online: boolean }) => setOnline((s) => {
+      if (!s || s.has(p.id) === p.online) return s;
+      const next = new Set(s);
+      if (p.online) next.add(p.id); else next.delete(p.id);
+      return next;
+    }));
+    document.addEventListener("visibilitychange", here);
+    socketRef.current = socket;
     // someone gave me a task: show it at once, without a page refresh
     socket.on("assigned", (n: { title?: string; body?: string }) => {
       setNotice({ title: n?.title || "", body: n?.body || "" });
@@ -303,9 +320,15 @@ export default function App() {
       setJoinTick((x) => x + 1);
     });
     return () => {
+      document.removeEventListener("visibilitychange", here);
+      socketRef.current = null;
       socket.disconnect();
+      setOnline(null);
     };
   }, [me]);
+  const memberIds = members.map((m) => m.id).join();
+  useEffect(() => { if (socketRef.current?.connected) socketRef.current.emit("online"); }, [memberIds]);
+  const onlineCount = online && members.length > 1 ? members.filter((m) => online.has(m.id)).length : 0;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -428,6 +451,7 @@ export default function App() {
     if (co) loadAll(co.id).catch(() => {});
   };
 
+  const byOnline = useMemo(() => [...members].sort((a, b) => Number(online?.has(b.id) || 0) - Number(online?.has(a.id) || 0)), [members, online]);
   const memberBranchMap = useMemo(() => new Map(members.map((m) => [m.id, m.branch_id])), [members]);
 
   // the lists show what people wrote in the reader's language; the edit window gets the task as it was written
@@ -667,6 +691,11 @@ export default function App() {
                 <div className="flex items-center gap-x-1.5 whitespace-nowrap text-[12.5px] font-medium text-ink-3">
                   <span className="hidden font-semibold text-ink-2 sm:inline">{dateText({ weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Baku" }, new Date())}</span>
                   <span className="font-semibold text-ink-2 sm:hidden">{ui(`${openCount} açıq`)}</span>
+                  {onlineCount > 0 && (
+                    <button type="button" onClick={() => switchView("team")} className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-mint px-2 py-px text-[11px] font-semibold text-mint-ink tabular">
+                      <OnlineDot size={6} />{ui(`${onlineCount} onlayn`)}
+                    </button>
+                  )}
                   {lateCount > 0 && <span className="ml-1 rounded-full bg-rose px-2 py-px text-[11px] font-semibold text-rose-ink">{ui(`${lateCount} gecikir`)}</span>}
                 </div>
                 <h1 className="mt-1 truncate font-display text-[26px] font-bold leading-[1.15] tracking-[-0.025em] md:hidden">{here.label}</h1>
@@ -676,7 +705,7 @@ export default function App() {
 
             <div className="hidden shrink-0 items-center gap-2.5 md:flex">
               <button type="button" onClick={() => switchView("team")} aria-label={L.team} className="hidden lg:block">
-                <PeopleStack names={members.map((m) => m.full_name)} max={5} size={32} />
+                <PeopleStack names={byOnline.map((m) => m.full_name)} online={byOnline.map((m) => Boolean(online?.has(m.id)))} max={5} size={32} />
               </button>
               {canInvite && (
                 <span data-tour="invite">
@@ -885,10 +914,11 @@ export default function App() {
                     return (
                       <div key={m.id} className="clay flex min-w-0 flex-col gap-3 rounded-[24px] border border-white bg-white p-4">
                         <div className="flex items-center gap-3">
-                          <PeopleStack names={[m.full_name]} max={1} size={42} />
+                          <PeopleStack names={[m.full_name]} online={[Boolean(online?.has(m.id))]} max={1} size={42} />
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-display text-[16px] font-semibold text-ink">{m.full_name}</div>
                             <div className="truncate text-[12.5px] text-ink-3 tabular">{[ui(m.role === "owner" ? "Admin / Sahib" : m.role === "manager" ? "Menecer" : "İşçi"), m.phone].filter(Boolean).join(", ")}</div>
+                            {online && <div className={`mt-0.5 text-[12px] font-semibold ${online.has(m.id) ? "text-mint-ink" : "text-ink-3"}`}>{ui(online.has(m.id) ? "Onlayn" : "Oflayn")}</div>}
                           </div>
                           {m.branch_id && branches.some((b) => b.id === m.branch_id) && (
                             <span className={`max-w-[110px] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[TEAM_TONES[branches.findIndex((b) => b.id === m.branch_id) % TEAM_TONES.length]].chip}`}>{brName}</span>
