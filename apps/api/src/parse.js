@@ -1,3 +1,4 @@
+import { cleanProgram } from './programs.js';
 import { CHAT_LANGS, chatLang, chatText } from './chat-lang.js';
 import { COLORS, cleanColor, cleanEnergy, cleanIcon, cleanRule, dayKey, endOfDay, isDay, sameTimeOn, timesBetween } from './series.js';
 import { ruleText } from './chat-lang.js';
@@ -598,6 +599,12 @@ const SCHEMA = { type: 'object', properties: {
   replaces_draft: { type: 'boolean', description: 'true only when tasks correct the unsaved drafts from your previous turn' },
   tasks: { type: 'array', items: ITEM, description: 'new tasks; one item per separate task; usually one. Split only when the message gives different work to different people or lists separate jobs' },
   edits: { type: 'array', items: EDIT, description: 'changes to EXISTING open tasks when the message asks to change, move, delete or complete them; empty otherwise' } }, required: ['reply', 'tasks'] };
+SCHEMA.properties.program = { type: ['object', 'null'], description: 'a PROGRAM of the team: a shared goal over many days that everybody in the company sees, that people join by themselves and where each person ticks their own days ("ekip için SSP çalışma programı kur, her gün 18:00-19:00", "30 günlük ortak spor programı oluştur"). Only when the message asks for a program for the team or several people, or to set up a joint program; a personal plan stays tasks or reminders. Its alarms come from its hours: leave tasks and reminders empty for it. Else null',
+  properties: { title: { type: 'string', description: '2-6 words, without "program kur"' }, description: { type: 'string', description: 'the goal and the rules, if they were said' }, icon: { type: 'string', description: 'one emoji' },
+    start_day: { type: 'string', description: 'YYYY-MM-DD; today unless said' }, end_day: { type: 'string', description: 'YYYY-MM-DD, the last day; nothing said: 30 days in all' },
+    weekdays: { type: ['array', 'null'], items: { type: 'integer' }, description: '0=Sunday..6, only when not every day' },
+    start_time: { type: ['string', 'null'], description: 'HH:MM; null if no hour was said' }, end_time: { type: ['string', 'null'], description: 'HH:MM or null' },
+    step_min: { type: ['integer', 'null'], description: 'an alarm every so many minutes between the two hours ("10 dakikada bir"); null: one alarm at the start' } }, required: ['title', 'start_day', 'end_day'] };
 const taskList = out => (Array.isArray(out?.tasks) ? out.tasks : out?.title ? [out] : []).filter(t => t && t.title);
 const editList = out => (Array.isArray(out?.edits) ? out.edits : []).filter(e => e && ['shift', 'move', 'cancel', 'complete', 'update'].includes(e.action) && Array.isArray(e.task_ids))
   .map(e => (!e.due_at && isoOf(e.set?.due_at) ? { ...e, due_at: e.set.due_at } : e));   // some models put the new hour into `set`
@@ -754,10 +761,11 @@ export function shortIds(members, tasks, reminders) {
 }
 // a dictated message: the planner knows that words may be misheard, and sees what else the recogniser heard
 const spokenNote = (heard, text) => !heard ? '' : `\nTHIS MESSAGE WAS SPOKEN and written down by speech recognition, so words, endings and names may be wrong. Read it by its sound and by what makes sense here: the member names, the open tasks, the conversation. Titles and notes get the words that were meant, correctly spelled, never the misheard ones. If the person corrects themselves, only the correction counts. When the meaning is clear, act on it and do not mention the mistakes; when a person, a day or a time could be two different things, ask one short question that names both.${heard.filter(h => h !== text).length ? ` The same words as also heard:\n${heard.filter(h => h !== text).map(h => `- ${h.replace(/\s+/g, ' ')}`).join('\n')}` : ''}\n`;
+const programNote = list => !list?.length ? '' : `\nPROGRAMS OF THE TEAM (people join, leave and tick their days on the Programs page, not through you):\n${list.slice(0, 20).map(p => `- ${p.title} · ${p.start_day} to ${p.end_day}${p.start_time ? ` · ${p.start_time}${p.end_time ? '-' + p.end_time : ''}` : ''} · ${p.people.length ? p.people.map(x => `${x.name} ${x.done}/${x.total} days`).join(', ') : 'nobody joined yet'}`).join('\n')}\n`;
 export async function aiParse(text, members, senderId, cfg, now = new Date(), tasks = [], history = [], image = null, lang = 'az', reminders = [], log = null) {
   if (!cfg) return null;
   if (!cfg.api_key && detectProvider(cfg).provider === 'anthropic') return null;   // local OpenAI-compatible servers (Ollama) may need no key
-  const t0 = Date.now(), ids = shortIds(members, tasks, reminders), system = ids.short(systemPrompt(members, senderId, now, tasks, history, !!image, lang, cfg.model || DEFAULT_MODEL[detectProvider(cfg).provider], reminders)) + ids.short(askedHour(text, tasks, senderId, now)) + spokenNote(cfg.heard, text);
+  const t0 = Date.now(), ids = shortIds(members, tasks, reminders), system = ids.short(systemPrompt(members, senderId, now, tasks, history, !!image, lang, cfg.model || DEFAULT_MODEL[detectProvider(cfg).provider], reminders)) + ids.short(askedHour(text, tasks, senderId, now)) + spokenNote(cfg.heard, text) + programNote(cfg.programs);
   const ctx = { members, senderId, now, tasks, reminders, text: image ? '' : text, fresh: !history.length };
   let { out, model } = await callModel(cfg, system, text, image);
   out = renewed(ids.long(out), ctx);
@@ -781,7 +789,9 @@ export async function aiParse(text, members, senderId, cfg, now = new Date(), ta
   open.saved = new Set(reminders.map(r => r.id));
   const list = taskList(out).slice(0, MAX_TASKS).map(t => toCard(toDraft(t, text, members, model, open), now))
     .filter(c => { const k = JSON.stringify([c.kind, norm(c.title), c.due_at, c.assignee_ids, c.reminders]); return !once.has(k) && once.add(k); });
-  const reply = typeof out?.reply === 'string' && out.reply.trim() ? [{ kind: 'reply', text: (list.length || edits.length ? notSavedYet(out.reply.trim()) : out.reply.trim()).slice(0, 1500), source: 'ai', model, replaces_draft: out.replaces_draft === true && list.length > 0 }] : [];
+  const reply = typeof out?.reply === 'string' && out.reply.trim() ? [{ kind: 'reply', text: (list.length || edits.length || out.program ? notSavedYet(out.reply.trim()) : out.reply.trim()).slice(0, 1500), source: 'ai', model, replaces_draft: out.replaces_draft === true && (list.length > 0 || Boolean(out.program)) }] : [];
+  const program = programDraft(out.program, now, { source: 'ai', model });
+  if (program) return [...reply, ...edits, ...list, program];
   if (!list.length && !edits.length) {
     if (reply.length && SAYS_READY.test(reply[0].text)) reply[0].text = chatText(chatLang(lang)).notReady;   // never "it is prepared" without a card
     if (reply.length) return reply;
@@ -968,6 +978,10 @@ export function reviewAnswer(out, { members, senderId, now = new Date(), tasks =
   const wrong = [], people = new Set(members.map(m => m.id)), at = v => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? +d : null; };
   const say = ms => `${WEEKDAY[toLocal(new Date(ms)).getUTCDay()].slice(0, 3)} ${localIso(new Date(ms)).slice(0, 16)}`, past = +now - 60e3;
   const list = taskList(out), blocks = [];
+  if (out?.program) {
+    try { const p = cleanProgram(out.program, now); if (p.end_day < dayKey(now)) wrong.push(`the program "${p.title}" ends on ${p.end_day}, which is past`); } catch (e) { wrong.push(`program: ${e.message}`); }
+    if (!list.length && !editList(out).length) return wrong;
+  } else if (WANTS_PROGRAM.test(norm(text)) && FOR_TEAM.test(norm(text)) && fresh && (list.length || SAYS_READY.test(String(out?.reply || '')))) wrong.push('the user asks for a program of the team, but "program" is empty. Fill it in and leave tasks empty');
   // "Monday 15:00" is the coming Monday, not the one two weeks later
   const plain = norm(text), wd = WEEKDAYS.find(([w]) => plain.includes(w))?.[1];
   const nextWeek = /\b(haftaya|gelen hefte|gelecek hafta|next week)\b/.test(plain) && !/\d{1,2}[./]\d|\d ?(hafta|heft|week)/.test(plain);
@@ -1284,7 +1298,7 @@ function themNames(text, members) {
 }
 /** marks the task cards whose reminders go only to the people of the task (only_them), and says so on changes of saved tasks */
 export function onlyThem(drafts, text, senderId, tasks = [], members = []) {
-  const jobs = drafts.filter(d => !['reply', 'edit', 'reminder'].includes(d.kind)), said = remindsThem(text), names = themNames(text, members);
+  const jobs = drafts.filter(d => !['reply', 'edit', 'reminder', 'program'].includes(d.kind)), said = remindsThem(text), names = themNames(text, members);
   const meant = d => jobs.length === 1 || (d.assignee_ids || []).some(id => names.includes(norm(members.find(m => m.id === id)?.full_name || '-').split(/\s+/)[0]));
   for (const d of jobs) {
     const who = d.assignee_ids || [], rs = d.reminders || [];
@@ -1468,10 +1482,36 @@ async function parseImage(text, members, senderId, log, cfg, tasks, history, ima
 // Without a model only a clear job becomes a card. A question ("sen hangi modelsin?") must not turn into a task.
 const QUESTION = /\?\s*$|\b(misin|misiniz|musun|musunuz|misan|musan|hangi|hansi|neden|niye|kimsin|kimsen|nasilsin|necesen|what|which|who|why|how|can you|could you)\b/;
 const isPlain = d => !d.kind && !d.due_at && !d.remind_at && !d.assignee_ids?.length && !d.ambiguous?.length;
+const WANTS_PROGRAM = /(?<!\p{L})pro[gq]ram\p{L}* (?:olustur|kur|yarat|qur|ac|baslat|hazirla|yap|ekle|elave et|duzelt)(?!u|ul)\p{L}*|(?<!\p{L})(?:create|start|set up|make) (?:a |an |the )?(?:\p{L}+ ){0,4}program/u;
+const FOR_TEAM = /(?<!\p{L})(?:ekip|ekib|takim|komanda|hami|herkes|ortak|birge|birlikte|sirket|team|everyone|everybody|shared|joint)/u;
+/** what a program card holds, or null */
+export function programDraft(p, now = new Date(), extra = {}) { try { return p ? { kind: 'program', ...cleanProgram(p, now), ...extra } : null; } catch { return null; } }
+/** "ekip için 30 günlük SSP programı kur, her gün 18:00-19:00, 10 dakikada bir" without a model */
+export function ruleProgram(text, senderId, now = new Date()) {
+  const n = norm(text);
+  if (!WANTS_PROGRAM.test(n) || (!FOR_TEAM.test(n) && /pro[gq]ram\p{L}* (?:yap|hazirla)/u.test(n))) return null;   // "make me a running program" is a plan of one person
+  const at = n.match(WANTS_PROGRAM), months = n.match(/(?<![\d:.])(\d+|bir|iki|uc) ay(?:lik|liq)?(?!\p{L})/u);
+  let s = n.length === text.length ? text.slice(0, at.index) + ' ' + text.slice(at.index + at[0].length) : text;
+  if (months) s = s.slice(0, months.index) + ' ' + s.slice(months.index + months[0].length);
+  s = s.replace(/(?<!\p{L})(?:(?:ekip|ekib|takım|komanda|hamı|herkes)\p{L}*(?: (?:için|üçün))?|ortak|birgə|birlikte)(?!\p{L})/giu, ' ');
+  const work = /(?<!\p{L})(?:hafta|hefte|is) ?(?:ici|gunleri)(?!\p{L})/u.test(n), gap = /(?:dakika|deqiqe|saat)\p{L}*[ta-z]* (?:bir|ara)|every \d+ min/u.test(n);
+  if (!/(?<!\p{L})(?:her|every)(?!\p{L})/u.test(n.replace(/her \d+ (?:dakika|deqiqe|saat)/, ''))) s += ' her gün';
+  const d = ruleParse(`${s}${gap ? '' : ' 15 dakikada bir'} hatırlat`, [], senderId, now), r = d.repeat;
+  if (!r || !d.remind_at) return null;
+  const times = repeatTimes(d.remind_at, r), hm = x => toLocal(x).toISOString().slice(11, 16), start_day = dayKey(/\d|pazar|bazar|sali|carsamba|persembe|cuma|sabah|yarin|tomorrow/.test(n.replace(/\d+ ?(?:gun|hafta|hefte|ay)\p{L}*/u, '')) || r.weekdays ? times[0] : now);
+  const hour = /\d{1,2}[:.]\d\d|saat \d|\d-?(?:da|de|ta|te)(?!\p{L})/u.test(n), range = n.match(/\d{1,2}[:.]\d\d\D{1,8}?(\d{1,2})[:.](\d\d)/);
+  const ended = /\d+ ?(?:gun|hafta|hefte|days?|weeks?)|(?:bir|iki|uc|dort|dord|bes) (?:hafta|hefte)|(?<!\p{L})(?:kadar|dek|qeder|kimi|until)(?!\p{L})/u.test(n);
+  const long = months ? ({ bir: 1, iki: 2, uc: 3 }[months[1]] || +months[1]) * 30 : 30;
+  const title = d.title.replace(/^(?:için|üçün|bir)\s+/i, '').replace(/\s+(?:her|bir)$/i, '');
+  return programDraft({ title: /^(?:xatırlatma|her gün)$/i.test(title) ? 'Program' : title, start_day, end_day: ended && !months ? dayKey(times.at(-1)) : dayKey(+new Date(start_day + 'T12:00:00+04:00') + (long - 1) * 864e5), weekdays: r.weekdays || (work ? [1, 2, 3, 4, 5] : null),
+    start_time: hour || gap ? hm(times[0]) : null, end_time: range ? `${range[1].padStart(2, '0')}:${range[2]}` : gap ? hm(times[r.count - 1]) : null, step_min: gap ? Math.round(gapOf(r) / 60e3) : null }, now, { source: 'rules' });
+}
 function ruleAnswer(text, members, senderId, tasks, lang, aiError = null) {
   const T = chatText(lang), down = aiError ? (T.aiDown + aiError).slice(0, 400) : null;
   const small = smallTalk(text, lang);
   if (small) return [small];
+  const program = ruleProgram(text, senderId);
+  if (program) return [{ ...program, ...(aiError && { ai_error: aiError.slice(0, 200) }) }];
   const edit = ruleEdit(text, tasks, members, senderId);
   const list = edit ? [edit] : ruleParseMany(text, members, senderId);
   const ping = ruleTaskReminder(text, tasks, members, senderId);

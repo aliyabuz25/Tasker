@@ -22,6 +22,7 @@ import {
   ChartGantt,
   Trash2,
   UserPlus,
+  Target,
   Users,
   X,
 } from "lucide-react";
@@ -58,6 +59,7 @@ import { Timeline } from "@/components/views/Timeline";
 import { Celebrate, type Finished } from "@/components/Celebrate";
 import { forgetTranslations, setTranslate, translateOn, useTranslated } from "@/lib/translate";
 import { AlarmsHub } from "@/components/views/AlarmsHub";
+import { ProgramsView } from "@/components/views/ProgramsView";
 import { AnalyticsView } from "@/components/views/AnalyticsView";
 import { EisenhowerMatrix } from "@/components/views/EisenhowerMatrix";
 import { SmartInbox } from "@/components/views/SmartInbox";
@@ -75,7 +77,7 @@ import {
   type ApiUser,
 } from "@/lib/api";
 
-type ViewId = "board" | "timeline" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "team" | "ai";
+type ViewId = "board" | "timeline" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "programs" | "team" | "ai";
 
 const fmtDate = (iso: string | null) => {
   if (!iso) return ui("Tarixsiz");
@@ -115,6 +117,7 @@ export default function App() {
   const loadRef = useRef<() => void>(() => {});
   const [defaultProjectId, setDefaultProjectId] = useState("");
   const [quickCreateStatus, setQuickCreateStatus] = useState<ApiTask["status"] | null>(null);
+  const [programTick, setProgramTick] = useState(0);
   const [remindersCount, setRemindersCount] = useState(0);
 
   const [view, setView] = useState<ViewId>("board");
@@ -289,6 +292,11 @@ export default function App() {
           new Notification(n?.title || "Tasker", { body: n?.body });
         } catch {}
       }
+    });
+    socket.on("programs", (n: { title?: string; by?: string }) => {
+      if (n?.title) setNotice({ title: `${ui("Yeni proqram")}: ${n.title}`, body: n.by || "" });
+      setProgramTick((x) => x + 1);
+      loadRef.current();   // the alarms of a changed program are other ones now
     });
     socket.on("join", (n: { full_name?: string }) => {
       setNotice({ title: ui("Qoşulma müraciəti"), body: n?.full_name || "" });
@@ -541,6 +549,7 @@ export default function App() {
     { id: "timeline", label: ui("Zaman xətti"), icon: <ChartGantt size={16} /> },
     { id: "day", label: L.day, icon: <CalendarRange size={16} /> },
     { id: "alarms", label: L.alarms, icon: <BellRing size={16} />, count: remindersCount || undefined },
+    { id: "programs", label: ui("Proqramlar"), icon: <Target size={16} /> },
     { id: "inbox", label: L.inbox, icon: <Inbox size={16} />, count: inboxCount || undefined },
     { id: "matrix", label: L.matrix, icon: <LayoutGrid size={16} /> },
     { id: "analytics", label: L.analytics, icon: <BarChart3 size={16} /> },
@@ -750,6 +759,10 @@ export default function App() {
                   if (co) await loadAll(co.id);
                 }}
               />
+            )}
+
+            {view === "programs" && (
+              <ProgramsView companyId={co.id} meId={me.id} tick={programTick} onChanged={() => loadRef.current()} />
             )}
 
             {view === "alarms" && (

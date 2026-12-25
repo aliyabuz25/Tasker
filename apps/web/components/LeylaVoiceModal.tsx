@@ -18,6 +18,7 @@ import { VoiceRoom } from "@/components/VoiceRoom";
 import { ChatHistory, type Chat } from "@/components/ChatHistory";
 import { OverdueCard } from "@/components/OverdueCard";
 import { needsPick, PlanCard } from "@/components/PlanCard";
+import { ProgramCard } from "@/components/Programs";
 import { ReminderCard } from "@/components/ReminderCard";
 import { ReminderAdder, ReminderList } from "@/components/Reminders";
 import { shrinkPhoto } from "@/lib/photo";
@@ -816,6 +817,12 @@ export function LeylaVoiceModal({ open, starter = "", talk = false, onClose, mem
 
   async function acceptCard(card: any, asTask = false) {
     const p = card.proposal || {};
+    if (p.kind === "program") {
+      const { title, description, icon, start_day, end_day, weekdays, start_time, end_time, step_min } = p;
+      await api("POST", `/messages/${card.id}/confirm`, { title, description, icon, start_day, end_day, weekdays, start_time, end_time, step_min, lang: appLang });
+      setMessages((prev) => prev.map((m) => (m.id === card.id ? { ...m, proposal_state: "confirmed" } : m)));
+      return;
+    }
     const assignee_ids = p.assignee_ids?.length ? p.assignee_ids : [meId];
     const ping = p.kind === "reminder" && !asTask;
     const body = ping || asTask
@@ -940,6 +947,9 @@ export function LeylaVoiceModal({ open, starter = "", talk = false, onClose, mem
   const drawMessage = (m: any) => {
     const isMine = m.sender === "user";
     const isProposal = Boolean(m.proposal && m.proposal.kind !== "edit" && m.proposal.kind !== "replan");
+    if (isProposal && m.proposal.kind === "program") {
+      return <ProgramCard key={m.id} card={m} lang={appLang} busy={busy} onAccept={() => quickAcceptCard(m)} onChange={(patch) => patchCard(m.id, patch)} onDiscard={() => discardCard(m)} />;
+    }
     if (isProposal && m.proposal.kind === "reminder") {
       return (
         <ReminderCard

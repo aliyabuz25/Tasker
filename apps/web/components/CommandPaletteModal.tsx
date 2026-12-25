@@ -23,7 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApiTask } from "@/lib/api";
 
-export type CommandViewId = "board" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "team" | "ai";
+export type CommandViewId = "board" | "inbox" | "day" | "alarms" | "matrix" | "analytics" | "programs" | "team" | "ai";
 
 type Props = {
   open: boolean;
@@ -149,6 +149,7 @@ export function CommandPaletteModal({
       { id: "v-board", group: "views", label: ui("Lövhə"), meta: ui("Kanban idarəetməsi"), icon: <KanbanSquare size={15} />, run: wrap(() => onNavigate("board")) },
       { id: "v-inbox", group: "views", label: ui("Gələnlər"), meta: ui("Tarixsiz və gecikən işlər"), icon: <Inbox size={15} />, run: wrap(() => onNavigate("inbox")) },
       { id: "v-day", group: "views", label: ui("Gün planı"), meta: ui("Saatlıq bloklar və vərdişlər"), icon: <CalendarRange size={15} />, run: wrap(() => onNavigate("day")) },
+      { id: "v-programs", group: "views", label: ui("Proqramlar"), meta: ui("Komandanın ortaq məqsədləri"), icon: <CalendarRange size={15} />, run: wrap(() => onNavigate("programs")) },
       { id: "v-alarms", group: "views", label: ui("Alarmlar"), meta: ui("Sürətli alarm və növbə"), icon: <BellRing size={15} />, run: wrap(() => onNavigate("alarms")) },
       { id: "v-matrix", group: "views", label: ui("Matris"), meta: ui("Təcili və Vacib"), icon: <LayoutGrid size={15} />, run: wrap(() => onNavigate("matrix")) },
       { id: "v-analytics", group: "views", label: ui("Analitika"), meta: ui("Göstəricilər və statistika"), icon: <BarChart3 size={15} />, run: wrap(() => onNavigate("analytics")) },

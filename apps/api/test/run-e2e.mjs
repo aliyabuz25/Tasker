@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 const RESET = 'r'.repeat(40);   // the token that test/reset.mjs sends
-const suites = process.argv.length > 2 ? process.argv.slice(2) : ['chat', 'isolation', 'structured', 'push', 'guard', 'create', 'voice', 'assign', 'invite', 'join', 'skip', 'rings', 'proof', 'reminders', 'chats', 'changes', 'tasks', 'setup', 'reset', 'reset-hash'];
+const suites = process.argv.length > 2 ? process.argv.slice(2) : ['chat', 'isolation', 'structured', 'push', 'guard', 'create', 'voice', 'assign', 'invite', 'join', 'skip', 'rings', 'proof', 'reminders', 'programs', 'chats', 'changes', 'tasks', 'setup', 'reset', 'reset-hash'];
 const base = +(process.env.E2E_PORT || 4400), mockPort = base + 50;
 // no AI or voice keys from the shell: the tests must never reach a real provider
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|OPENAI|LEYLA|AI|STT|GROQ|TRANSLATE)_/.test(k)));

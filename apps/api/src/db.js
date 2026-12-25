@@ -139,6 +139,38 @@ CREATE TABLE IF NOT EXISTS reminders (
 );
 CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(remind_at) WHERE sent_at IS NULL;
 
+-- programs of the team: everybody in the company sees them, people join by themselves and tick their own days
+CREATE TABLE IF NOT EXISTS programs (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  created_by TEXT NOT NULL REFERENCES profiles(id),
+  title TEXT NOT NULL,
+  description TEXT,
+  icon TEXT,
+  color TEXT,
+  start_day TEXT NOT NULL,                -- YYYY-MM-DD, Baku
+  end_day TEXT NOT NULL,
+  weekdays TEXT,                          -- '1,3,5' (0 = Sunday); null: every day
+  start_time TEXT,                        -- HH:MM; null: no hour, no alarms
+  end_time TEXT,
+  step_min INTEGER,                       -- an alarm every so many minutes between the two hours; null: one at the start
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_programs_company ON programs(company_id);
+CREATE TABLE IF NOT EXISTS program_members (
+  program_id TEXT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES profiles(id),
+  alarms INTEGER NOT NULL DEFAULT 1,
+  joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (program_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS program_days (
+  program_id TEXT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES profiles(id),
+  day TEXT NOT NULL,
+  PRIMARY KEY (program_id, user_id, day)
+);
+
 CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY,
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,

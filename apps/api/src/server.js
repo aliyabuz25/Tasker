@@ -11,9 +11,10 @@ import { chatLang, chatText, shiftLabel, ruleText, allDayText } from './chat-lan
 import { synthesize } from './tts.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cleanPhone, guestSpace, isGuest, profileByPhone } from './phone.js';
+import { cleanProgram, dayAlarms, programDays, progressOf } from './programs.js';
 import { initPush, publicKey, pushToUser, allowedEndpoint } from './push.js';
 import { taskOps, cleanAlarms, alarmsFrom, SCOPES } from './task-ops.js';
-import { cleanColor, cleanEnergy, cleanIcon, cleanRule, foldSeries, isDay, endOfDay } from './series.js';
+import { cleanColor, cleanEnergy, cleanIcon, cleanRule, dayKey, foldSeries, isDay, endOfDay } from './series.js';
 import { freeOn, translateFree } from './translate.js';
 import { suggestSteps, translateTexts, surelyAz, parseMessage, onlyThem, localIso, cleanReminders, cleanStyle, remindersOf, repeatTimes, cleanRepeat, gapOf, cleanSubtasks, cleanDuration, norm, detectProvider, envConfig, testModel, listModels, explainError, cleanKey, DEFAULT_MODEL, EFFORTS } from './parse.js';
 
@@ -476,6 +477,10 @@ app.delete('/companies/:id/members/:userId', async req => tx(req.uid, async c =>
   if (req.params.userId === req.uid) throw fail(400, 'owner cannot remove themselves');
   await c.query('delete from members where company_id=$1 and user_id=$2', [req.params.id, req.params.userId]);
   await c.query('delete from reminders where user_id=$1 and sent_at is null and task_id in (select id from tasks where company_id=$2)', [req.params.userId, req.params.id]);
+  for (const p of (await c.query('select id from programs where company_id=$1', [req.params.id])).rows) {
+    await c.query('delete from program_members where program_id=$1 and user_id=$2', [p.id, req.params.userId]);
+    await c.query('delete from reminders where series=$1 and sent_at is null', [programSeries(p.id, req.params.userId)]);
+  }
   return { ok: true };
 }));
 // People who asked to join. The form does not know the companies, so every owner sees the requests and takes the person into their own company.
@@ -891,6 +896,107 @@ app.get('/reminders', async req => tx(req.uid, async c => {
     where r.sent_at is null and (($2 is not null and r.task_id=$2) or ($2 is null and (r.user_id=$1 or ($3='all' and r.created_by=$1)) and ${NEAREST})) order by r.remind_at`, [req.uid, task_id, scope])).rows;
 }));
 
+// ── programs of the team: everybody in the company sees them, people join by themselves and tick their own days
+const programSeries = (id, uid) => `program:${id}:${uid}`;
+const programOf = async (c, uid, id) => {
+  const p = (await c.query('select * from programs where id=$1', [id])).rows[0], m = p && await memberOf(c, uid, p.company_id);
+  if (!m) throw fail(404, 'program not found');
+  return { ...p, weekdays: p.weekdays ? String(p.weekdays).split(',').map(Number) : null, can_edit: p.created_by === uid || m.role !== 'employee' };
+};
+// the alarms still ahead of one person; a day that is ticked needs none. `day`: only that one
+async function programAlarms(c, p, uid, day = null) {
+  const series = programSeries(p.id, uid);
+  for (const r of (await c.query('select id, remind_at from reminders where series=$1 and sent_at is null', [series])).rows) if (!day || dayKey(r.remind_at) === day) await c.query('delete from reminders where id=$1', [r.id]);
+  if (!(await c.query('select 1 from program_members where program_id=$1 and user_id=$2 and alarms=1', [p.id, uid])).rowCount) return;
+  const done = new Set((await c.query('select day from program_days where program_id=$1 and user_id=$2', [p.id, uid])).rows.map(r => r.day)), now = Date.now();
+  for (const d of programDays(p)) if ((!day || d === day) && !done.has(d)) for (const at of dayAlarms(p, d)) if (+at > now)
+    await c.query('insert into reminders(id,user_id,created_by,note,remind_at,series,personal) values ($1,$2,$2,$3,$4,$5,1)', [uuid(), uid, p.title, at.toISOString(), series]);
+}
+// somebody who deletes these alarms on the Alarms page or in the chat has switched them off
+const alarmsDropped = async (c, series, uid) => { if (String(series || '').startsWith('program:')) await c.query('update program_members set alarms=0 where program_id=$1 and user_id=$2', [series.split(':')[1], uid]); };
+async function listPrograms(c, uid, co, id = null) {
+  const rows = (await c.query('select p.*, a.full_name as by_name from programs p join profiles a on a.id=p.created_by where p.company_id=$1 and ($2 is null or p.id=$2) order by p.end_day, p.created_at', [co, id])).rows;
+  if (!rows.length) return [];
+  const people = (await c.query('select m.*, u.full_name from program_members m join programs p on p.id=m.program_id join profiles u on u.id=m.user_id where p.company_id=$1 order by m.joined_at, u.full_name', [co])).rows;
+  const ticks = new Map();
+  for (const t of (await c.query('select d.* from program_days d join programs p on p.id=d.program_id where p.company_id=$1', [co])).rows) { const k = t.program_id + t.user_id; ticks.set(k, [...(ticks.get(k) || []), t.day]); }
+  const role = (await memberOf(c, uid, co))?.role, today = dayKey(new Date());
+  return rows.map(r => {
+    const p = { ...r, weekdays: r.weekdays ? String(r.weekdays).split(',').map(Number) : null }, days = programDays(p), mine = people.find(m => m.program_id === p.id && m.user_id === uid);
+    return { ...p, days, alarms_per_day: dayAlarms(p, days[0]).length, can_edit: p.created_by === uid || role !== 'employee', joined: Boolean(mine), alarms: Boolean(mine?.alarms), my_days: (ticks.get(p.id + uid) || []).sort(),
+      people: people.filter(m => m.program_id === p.id).map(m => ({ user_id: m.user_id, name: m.full_name, ...progressOf(days, ticks.get(p.id + m.user_id) || [], today) })) };
+  });
+}
+const programFields = p => [p.title, p.description, p.icon, p.color, p.start_day, p.end_day, p.weekdays?.join(',') || null, p.start_time, p.end_time, p.step_min];
+async function createProgram(c, req, co, b) {
+  const p = { ...cleanProgram(b), id: uuid() };
+  if (p.end_day < dayKey(new Date())) throw fail(400, 'Bitmə günü artıq keçib');
+  await c.query('insert into programs(id,company_id,created_by,title,description,icon,color,start_day,end_day,weekdays,start_time,end_time,step_min) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)', [p.id, co, req.uid, ...programFields(p)]);
+  await c.query('insert into program_members(program_id,user_id) values ($1,$2)', [p.id, req.uid]);
+  await programAlarms(c, p, req.uid);
+  req.programs = { co, title: p.title };
+  return p;
+}
+const programReply = async (c, req, p) => { req.programs ||= { co: p.company_id }; return (await listPrograms(c, req.uid, p.company_id, p.id))[0]; };
+app.addHook('onResponse', async (req, reply) => {   // after the save: open pages of the company read the list again
+  if (!req.programs || reply.statusCode >= 300) return;
+  try {
+    const { co, title } = req.programs, by = title && (await pool.query('select full_name from profiles where id=$1', [req.uid])).rows[0]?.full_name;
+    for (const m of (await pool.query('select user_id from members where company_id=$1', [co])).rows) emitToUser(m.user_id, 'programs', title && m.user_id !== req.uid ? { title, by } : {});
+  } catch (e) { req.log.warn(`programs: ${e.message}`); }
+});
+
+app.get('/programs', async req => tx(req.uid, async c => {
+  const co = req.query.company_id || await myCompany(c, req.uid);
+  if (!(await memberOf(c, req.uid, co))) throw fail(404, 'not found');
+  return listPrograms(c, req.uid, co);
+}));
+app.post('/programs', async req => tx(req.uid, async c => {
+  const co = req.body?.company_id || await myCompany(c, req.uid);
+  if (!(await memberOf(c, req.uid, co))) throw fail(404, 'not found');
+  return programReply(c, req, { ...(await createProgram(c, req, co, req.body)), company_id: co });
+}));
+app.patch('/programs/:id', async req => tx(req.uid, async c => {
+  const old = await programOf(c, req.uid, req.params.id);
+  if (!old.can_edit) throw fail(403, 'Proqramı yalnız onu yaradan və ya menecer dəyişə bilər');
+  const p = { ...old, ...cleanProgram({ ...old, ...req.body }) };
+  await c.query('update programs set title=$2, description=$3, icon=$4, color=$5, start_day=$6, end_day=$7, weekdays=$8, start_time=$9, end_time=$10, step_min=$11 where id=$1', [p.id, ...programFields(p)]);
+  for (const m of (await c.query('select user_id from program_members where program_id=$1', [p.id])).rows) await programAlarms(c, p, m.user_id);
+  return programReply(c, req, p);
+}));
+app.delete('/programs/:id', async req => tx(req.uid, async c => {
+  const p = await programOf(c, req.uid, req.params.id);
+  if (!p.can_edit) throw fail(403, 'Proqramı yalnız onu yaradan və ya menecer silə bilər');
+  await c.query("delete from reminders where series like $1 and sent_at is null", [`program:${p.id}:%`]);
+  await c.query('delete from programs where id=$1', [p.id]);
+  req.programs = { co: p.company_id };
+  return { ok: true };
+}));
+// join, or switch my alarms on and off: { alarms }
+app.put('/programs/:id/me', async req => tx(req.uid, async c => {
+  const p = await programOf(c, req.uid, req.params.id);
+  await c.query('insert into program_members(program_id,user_id,alarms) values ($1,$2,$3) on conflict (program_id,user_id) do update set alarms=excluded.alarms', [p.id, req.uid, req.body?.alarms === false ? 0 : 1]);
+  await programAlarms(c, p, req.uid);
+  return programReply(c, req, p);
+}));
+// the ticked days stay, for somebody who comes back
+app.delete('/programs/:id/me', async req => tx(req.uid, async c => {
+  const p = await programOf(c, req.uid, req.params.id);
+  await c.query('delete from program_members where program_id=$1 and user_id=$2', [p.id, req.uid]);
+  await programAlarms(c, p, req.uid);
+  return programReply(c, req, p);
+}));
+app.put('/programs/:id/days/:day', async req => tx(req.uid, async c => {
+  const p = await programOf(c, req.uid, req.params.id), day = req.params.day;
+  if (!(await c.query('select 1 from program_members where program_id=$1 and user_id=$2', [p.id, req.uid])).rowCount) throw fail(400, 'Əvvəlcə proqrama qoşulun');
+  if (!programDays(p).includes(day)) throw fail(400, 'Bu gün proqramda yoxdur');
+  if (day > dayKey(new Date())) throw fail(400, 'Gələcək günü indidən işarələmək olmaz');
+  if (req.body?.done === false) await c.query('delete from program_days where program_id=$1 and user_id=$2 and day=$3', [p.id, req.uid, day]);
+  else await c.query('insert into program_days(program_id,user_id,day) values ($1,$2,$3) on conflict do nothing', [p.id, req.uid, day]);
+  await programAlarms(c, p, req.uid, day);
+  return programReply(c, req, p);
+}));
+
 // all=1: the whole reminder (every repeat). Its author, or whoever may change the task, deletes it for everybody; others only for themselves.
 app.delete('/reminders/:id', async req => tx(req.uid, async c => {
   const r = (await c.query('select * from reminders where id=$1 and sent_at is null', [req.params.id])).rows[0];
@@ -900,7 +1006,7 @@ app.delete('/reminders/:id', async req => tx(req.uid, async c => {
     boss = Boolean(co) && await canChange(c, req.uid, r.task_id, (await memberOf(c, req.uid, co)).role);
   }
   if (!r || (r.user_id !== req.uid && !boss)) throw fail(404, 'reminder not found');
-  if (req.query.all && r.series) await c.query('delete from reminders where series=$1 and sent_at is null and ($3=1 or user_id=$2)', [r.series, req.uid, boss ? 1 : 0]);
+  if (req.query.all && r.series) { await c.query('delete from reminders where series=$1 and sent_at is null and ($3=1 or user_id=$2)', [r.series, req.uid, boss ? 1 : 0]); await alarmsDropped(c, r.series, req.uid); }
   else await c.query('delete from reminders where id=$1', [r.id]);
   return { ok: true };
 }));
@@ -1216,7 +1322,9 @@ function editPlan(e, tasks) {
 }
 
 // what stands on a card, so a later "make it an hour later" can give the whole card back
-const draftFacts = p => !p ? '' : p.items ? p.items.slice(0, 20).map(x => `${p.action || p.kind} "${x.title}"${x.to ? ` to ${localIso(new Date(x.to)).slice(0, 16)}` : ''}`).join('; ') + (p.set ? ` ${JSON.stringify(p.set)}` : '') + (p.scope ? ` (${p.scope} of the repeating task)` : '') : [p.duration_min ? `${p.duration_min} min` : '', p.priority && p.priority !== 'normal' ? `priority ${p.priority}` : '', p.description ? `notes: ${String(p.description).slice(0, 400)}` : '',
+const isJob = x => !['reminder', 'program'].includes(x.kind);
+const programLine = (p, lang) => { const day = d => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T00:00Z')); return `🗓 ${day(p.start_day)} – ${day(p.end_day)}${p.start_time ? ` · ${p.start_time}${p.end_time ? '–' + p.end_time : ''}` : ''}`; };
+const draftFacts = p => !p ? '' : p.kind === 'program' ? `program ${JSON.stringify(programFields(p))}` : p.items ? p.items.slice(0, 20).map(x => `${p.action || p.kind} "${x.title}"${x.to ? ` to ${localIso(new Date(x.to)).slice(0, 16)}` : ''}`).join('; ') + (p.set ? ` ${JSON.stringify(p.set)}` : '') + (p.scope ? ` (${p.scope} of the repeating task)` : '') : [p.duration_min ? `${p.duration_min} min` : '', p.priority && p.priority !== 'normal' ? `priority ${p.priority}` : '', p.description ? `notes: ${String(p.description).slice(0, 400)}` : '',
   p.all_day ? 'all day' : '', p.repeat ? `repeats ${JSON.stringify(p.repeat)}` : '', p.color ? `color ${p.color}` : '', p.energy != null ? `energy ${p.energy}` : '', p.subtasks?.length ? `subtasks: ${p.subtasks.join('; ')}` : '', ...remindersOf(p).map(r => `reminder ${new Date(+new Date(r.remind_at) + 4 * 3600e3).toISOString().slice(0, 16)}+04:00${r.repeat ? ` ${JSON.stringify(r.repeat)}` : ''}`)].filter(Boolean).join(' | ');
 // newest first in, oldest first out; as much of the conversation as fits
 function fitHistory(rows, max = 14000) {
@@ -1238,7 +1346,8 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
   const T = chatText(lang);
   let cfg = (await aiConfig(co)) || envConfig();
   if (cfg && heard) cfg = { ...cfg, heard };
-  const { tasks, history, lastPick, pings } = await tx(uid, async c => ({
+  const { tasks, history, lastPick, pings, programs } = await tx(uid, async c => ({
+    programs: await listPrograms(c, uid, co),
     tasks: await openTasks(c, uid, co),
     // this conversation, so "Nəyi xatırladım?" → "hesabatı" is read together with the request; without one, the last two hours
     history: fitHistory((await c.query(`select sender, body, proposal, proposal_state, created_at from messages where company_id=$1 and user_id=$2 and id <> $3 and chat_id is $5 and created_at > $4
@@ -1249,6 +1358,7 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
     lastPick: new Map((await c.query(`select a.user_id, max(a.created_at) at from task_assignees a join tasks t on t.id=a.task_id
       where t.company_id=$1 and a.assigned_by=$2 group by a.user_id`, [co, uid])).rows.map(r => [r.user_id, +new Date(r.at)])),
   }));
+  if (cfg && programs.length) cfg = { ...cfg, programs };
   const seen = new Set(tasks.map(t => t.id)), saved = pings.filter(r => r.mine || seen.has(r.task_id));
   const folded = foldSeries(tasks).slice(0, 80);
   const drafts = onlyThem(oneMove(await parseMessage(body, members, uid, log, cfg, folded, history, image && { mime: image.mime, data: image.data }, lang, saved)), body, uid, tasks, members);   // outside the transaction: may take seconds
@@ -1259,7 +1369,7 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
     // "make it 17:00": the corrected cards take the place of the unsaved ones from the previous turn
     let replaces = [];
     if (drafts.some(d => d.replaces_draft)) {
-      const prev = (await c.query("select json_extract(proposal,'$.batch') b from messages where company_id=$1 and user_id=$2 and chat_id is $3 and proposal_state='pending' and coalesce(json_extract(proposal,'$.kind'),'reminder')='reminder' order by created_at desc limit 1", [co, uid, chat_id])).rows[0]?.b;
+      const prev = (await c.query("select json_extract(proposal,'$.batch') b from messages where company_id=$1 and user_id=$2 and chat_id is $3 and proposal_state='pending' and coalesce(json_extract(proposal,'$.kind'),'reminder') in ('reminder','program') order by created_at desc limit 1", [co, uid, chat_id])).rows[0]?.b;
       if (prev) replaces = (await c.query("update messages set proposal_state='rejected' where user_id=$1 and proposal_state='pending' and json_extract(proposal,'$.batch')=$2 returning id", [uid, prev])).rows.map(r => r.id);
     }
     for (const draft of drafts) {
@@ -1277,6 +1387,10 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
         continue;
       }
       if (draft.kind === 'reply') { out.push(await say(c, co, uid, draft.text, { chat_id })); continue; }
+      if (draft.kind === 'program') {
+        out.push(await say(c, co, uid, `${T.programReady}: “${draft.title}”\n${programLine(draft, lang)}${n === 1 ? '\n' + T.confirm : ''}`, { chat_id, proposal: { ...draft, ...(replaces.length && { replaces }), batch, batch_i: i, batch_n: n } }));
+        continue;
+      }
       if (image) draft.from_image = true;
       draft.ambiguous ||= [];
       for (const a of draft.ambiguous) {   // two "Nurlan"s: take the one this sender assigned last; the card still lets them switch
@@ -1289,7 +1403,7 @@ async function draftCards(co, members, uid, body, batch, log, image = null, lang
       Object.assign(draft, { ...(replaces.length && { replaces }), batch, batch_i: i, batch_n: n, icon: draft.icon || (ping && taskIcon(draft.title) === '✅' ? '🔔' : taskIcon(draft.title)), ...(!ping && { conflicts: conflictsOf(draft, tasks, members) }) });
       const names = draft.assignee_ids.map(id => members.find(m => m.id === id)?.full_name);
       const ask = draft.ambiguous.map(a => a.picked ? T.lastPick(a.name, members.find(m => m.id === a.picked)?.full_name) : T.many(a.name, a.ids.length)).join(' ');
-      const head = ping ? T.pingReady : cards.filter(x => x.kind !== 'reminder').length > 1 ? T.nth(cards.slice(0, i + 1).filter(x => x.kind !== 'reminder').length, cards.filter(x => x.kind !== 'reminder').length) : T.ready;
+      const head = ping ? T.pingReady : cards.filter(isJob).length > 1 ? T.nth(cards.slice(0, i + 1).filter(isJob).length, cards.filter(isJob).length) : T.ready;
       out.push(await say(c, co, uid, `${head}: “${draft.title}”${names.length ? ' → ' + names.join(', ') : ''}\n${whenLine(draft, lang)}${ask || n === 1 ? '\n' + (ask || T.confirm) : ''}`, { proposal: draft, chat_id }));
     }
     return out;
@@ -1318,6 +1432,11 @@ const taskIcon = t => (ICONS.find(([re]) => re.test(t || '')) || [, '✅'])[1];
 // turn one pending draft message into a task (+ assignees, reminders)
 async function confirmDraft(c, m, edits, uid, req) {
   if (m.proposal?.kind === 'edit') return applyEdit(c, m, edits, uid, req);
+  if (m.proposal?.kind === 'program') {
+    const { kind: _k, batch: _b, ...changes } = edits || {}, p = await createProgram(c, req, m.company_id, { ...m.proposal, ...changes });
+    await c.query("update messages set proposal_state='confirmed', proposal=$2 where id=$1", [m.id, { ...m.proposal, ...p, id: undefined, program_id: p.id }]);
+    return { program: p };
+  }
   // the card may edit title, people, due time and reminders; what it is and which task it belongs to come from the saved draft
   const { lang: _lang, as, kind: _kind, task_id: _task, remind_at, repeat, task_repeat, instead: _instead, ...changes } = edits || {};
   const d = { ...m.proposal, ...changes };
@@ -1344,7 +1463,7 @@ async function confirmDraft(c, m, edits, uid, req) {
     if (d.assignee_ids.length > 50) throw fail(400, 'too many people');
     const note = [d.title, d.description].filter(Boolean).join('\n').slice(0, 500);
     // the same words for the same person at the same minute would only ring twice ("aynı saatte her gün olsun" after a single one)
-    const before = d.task_id ? [] : (await c.query('select id, user_id, remind_at, note from reminders where created_by=$1 and task_id is null and sent_at is null', [uid])).rows.filter(r => norm(String(r.note || '').split('\n')[0]) === norm(d.title));
+    const before = d.task_id ? [] : (await c.query('select id, user_id, remind_at, note from reminders where created_by=$1 and task_id is null and sent_at is null and coalesce(series, id) not like $2', [uid, 'program:%'])).rows.filter(r => norm(String(r.note || '').split('\n')[0]) === norm(d.title));
     d.reminders = await saveReminders(c, { list: d.reminders, users: d.assignee_ids, co: m.company_id, taskId: d.task_id || null, note, uid, personal: true });
     if (before.length) {
       const old = new Set(before.map(r => r.id)), key = r => r.user_id + +new Date(r.remind_at);
@@ -1398,7 +1517,7 @@ async function applyEdit(c, m, edits, uid, req) {
     if (x.ping) {   // a reminder that stands on its own
       const rows = (await c.query('select id, remind_at from reminders where coalesce(series, id)=$1 and user_id=$2 and task_id is null and sent_at is null', [x.id, uid])).rows;
       if (!rows.length) continue;
-      if (p.action === 'cancel') for (const r of rows) await c.query('delete from reminders where id=$1', [r.id]);
+      if (p.action === 'cancel') { for (const r of rows) await c.query('delete from reminders where id=$1', [r.id]); await alarmsDropped(c, x.id, uid); }
       else if (p.action === 'shift' && x.to) for (const r of rows) await c.query('update reminders set remind_at=$2 where id=$1', [r.id, new Date(+new Date(r.remind_at) + (+new Date(x.to) - +new Date(x.from))).toISOString()]);
       else continue;
       done.push(x); continue;
@@ -1419,10 +1538,12 @@ async function applyEdit(c, m, edits, uid, req) {
   return { t: { title: chatText(edits?.lang).done(done.length, p.action) }, d: {}, edited: done };
 }
 
+const programSaid = (p, lang) => `${p.icon} ${chatText(lang).programSet(p.title)}\n${programLine(p, chatLang(lang))}`;
 app.post('/messages/:id/confirm', async req => tx(req.uid, async c => {
   const m = (await c.query("select * from messages where id=$1 and user_id=$2 and proposal_state='pending'", [req.params.id, req.uid])).rows[0];
   if (!m) throw fail(404, 'no pending draft');
-  const { t, d, edited, reminder } = await confirmDraft(c, m, req.body, req.uid, req);
+  const { t, d, edited, reminder, program } = await confirmDraft(c, m, req.body, req.uid, req);
+  if (program) return { program, message: await say(c, m.company_id, req.uid, programSaid(program, req.body?.lang), { kind: 'system', chat_id: m.chat_id }) };
   if (reminder) return { reminders: d.reminders, message: await say(c, m.company_id, req.uid, `⏰ ${chatText(req.body?.lang).pingSet(d.title, d.task_title)}\n${whenLine(d, chatLang(req.body?.lang))}`, { kind: 'system', chat_id: m.chat_id }) };
   if (!edited) noteAssigned(req, t, d.assignee_ids, d);
   if (edited) return { edited, message: await say(c, m.company_id, req.uid, `✅ ${t.title}: ${edited.map(x => '“' + x.title + '”').join(', ')}`, { kind: 'system', chat_id: m.chat_id }) };
@@ -1443,7 +1564,7 @@ app.post('/messages/batch/:batch/confirm', async req => tx(req.uid, async c => {
   const aIds = [...new Set(created.flatMap(x => x.d.assignee_ids || []))];
   const names = new Map(aIds.length ? (await c.query(`select id, full_name from profiles where id in (${aIds.map((_, i) => `$${i + 1}`).join(',')})`, aIds)).rows.map(r => [r.id, r.full_name]) : []);
   const lines = created.map(x => `• ${x.t.title}${x.d.assignee_ids?.length ? ' → ' + x.d.assignee_ids.map(id => names.get(id)).filter(Boolean).join(', ') : ''}\n   ${whenLine(x.d, chatLang(req.body?.lang))}`);
-  const msg = await say(c, ms[0].company_id, req.uid, [created.length ? `✅ ${chatText(req.body?.lang).createdN(created.length)}\n${lines.join('\n')}` : '', ...pings.map(x => `⏰ ${chatText(req.body?.lang).pingSet(x.d.title, x.d.task_title)}\n   ${whenLine(x.d, chatLang(req.body?.lang))}`), ...changed.map(x => `✅ ${x.t.title}`)].filter(Boolean).join('\n'), { kind: 'system', chat_id: ms[0].chat_id });
+  const msg = await say(c, ms[0].company_id, req.uid, [created.length ? `✅ ${chatText(req.body?.lang).createdN(created.length)}\n${lines.join('\n')}` : '', ...made.filter(x => x.program).map(x => programSaid(x.program, req.body?.lang)), ...pings.map(x => `⏰ ${chatText(req.body?.lang).pingSet(x.d.title, x.d.task_title)}\n   ${whenLine(x.d, chatLang(req.body?.lang))}`), ...changed.map(x => `✅ ${x.t.title}`)].filter(Boolean).join('\n'), { kind: 'system', chat_id: ms[0].chat_id });
   return { tasks: created.map(x => x.t), message: msg };
 }));
 

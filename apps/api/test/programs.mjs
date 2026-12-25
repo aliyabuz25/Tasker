@@ -1,0 +1,62 @@
+// Programs of the team: everybody sees them, people join, each ticks their own days and gets their own alarms.
+const { API, MOCK_URL } = process.env;
+const call = async (method, path, body, token) => {
+  const r = await fetch(API + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+const ok = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exit(1); } console.log('ok  ', msg); };
+const login = async (phone, name) => (await call('POST', '/auth/verify', { phone, code: '000000', full_name: name })).body;
+const day = n => new Date(Date.now() + 4 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+const { token: a, user } = await login('+905320000901', 'Ali');
+const co = (await call('POST', '/companies', { name: 'Programs' }, a)).body;
+const add = (full_name, phone) => call('POST', `/companies/${co.id}/members`, { full_name, phone }, a).then(r => r.body);
+const ayse = await add('Ayşe Kaya', '+905320000902'); await add('Can Öztürk', '+905320000903');
+const [tA, tC] = await Promise.all(['902', '903'].map(async x => (await login('+905320000' + x)).token));
+const { token: x } = await login('+905320000909', 'Yabancı'); await call('POST', '/companies', { name: 'Başka' }, x);
+const pings = async t => (await call('GET', '/reminders', null, t)).body;
+const list = async t => (await call('GET', '/programs', null, t)).body;
+
+let r = await call('POST', '/programs', { title: 'SSP', start_day: day(-1), end_day: day(3), start_time: '18:00', end_time: '19:00', step_min: 10 }, tA);
+const id = r.body.id;
+ok(r.status === 200 && r.body.joined && r.body.days.length === 5 && r.body.alarms_per_day === 7, 'an employee makes a program and is in it');
+ok((await pings(tA)).length >= 21 && (await pings(tC)).length === 0 && new Set((await pings(tA)).map(p => p.series)).size === 1, 'alarms only for the person who is in it');
+ok((await list(tC))[0].joined === false && (await list(x)).length === 0, 'the company sees it, others do not');
+ok((await call('PUT', `/programs/${id}/me`, {}, x)).status === 404 && (await call('GET', `/programs?company_id=${co.id}`, null, x)).status === 404, 'a stranger can neither join nor read');
+ok((await call('PUT', `/programs/${id}/days/${day(0)}`, {}, tC)).status === 400, 'days are ticked after joining');
+r = await call('PUT', `/programs/${id}/me`, {}, tC);
+ok(r.body.people.length === 2 && (await pings(tC)).length >= 21, 'joining sets the alarms');
+await call('PUT', `/programs/${id}/days/${day(-1)}`, {}, tC);
+r = await call('PUT', `/programs/${id}/days/${day(0)}`, { done: true }, tC);
+const of = (p, n) => p.people.find(y => y.name.startsWith(n));
+ok(of(r.body, 'Can').done === 2 && of(r.body, 'Can').streak === 2 && of(r.body, 'Can').today && of(r.body, 'Ayşe').done === 0, 'each person has their own progress');
+ok((await pings(tC)).length === 21, 'no more alarms on a day that is done');
+ok((await call('PUT', `/programs/${id}/days/${day(1)}`, {}, tC)).status === 400 && (await call('PUT', `/programs/${id}/days/${day(9)}`, {}, tC)).status === 400, 'a day to come or outside cannot be ticked');
+r = await call('PUT', `/programs/${id}/days/${day(-1)}`, { done: false }, tC);
+ok(of(r.body, 'Can').done === 1, 'a tick can be taken back');
+ok((await call('PATCH', `/programs/${id}`, { title: 'X' }, tC)).status === 403 && (await call('DELETE', `/programs/${id}`, null, tC)).status === 403, 'another employee cannot change or delete it');
+r = await call('PATCH', `/programs/${id}`, { step_min: 30 }, a);
+ok(r.body.alarms_per_day === 3 && r.body.title === 'SSP' && (await pings(tC)).length === 9 && of(r.body, 'Can').done === 1, 'a manager changes it: alarms follow, progress stays');
+await call('DELETE', `/reminders/${(await pings(tC))[0].id}?all=1`, null, tC);
+ok((await list(tC))[0].alarms === false && (await list(tC))[0].joined && (await pings(tA)).length >= 9, 'alarms deleted on the Alarms page are off, for that person only');
+await call('PUT', `/programs/${id}/days/${day(0)}`, { done: false }, tC);
+ok((await pings(tC)).length === 0, 'and stay off');
+await call('PUT', `/programs/${id}/me`, { alarms: true }, tC);
+r = await call('DELETE', `/programs/${id}/me`, null, tC);
+ok(!r.body.joined && r.body.people.length === 1 && (await pings(tC)).length === 0, 'leaving ends the alarms');
+ok((await call('POST', '/programs', { title: '', start_day: day(0) }, a)).status === 400 && (await call('POST', '/programs', { title: 'Eski', start_day: day(-9), end_day: day(-2) }, a)).status === 400, 'no name or an end in the past is refused');
+
+r = await call('POST', '/messages', { body: 'Ekip için 10 günlük İngilizce programı kur, her gün 20:00-21:00', lang: 'tr' }, a);
+let card = r.body[1];
+ok(card.proposal.kind === 'program' && card.proposal.start_time === '20:00' && /^Program hazır/.test(card.body), 'chat: a program card without AI');
+r = await call('POST', `/messages/${card.id}/confirm`, { lang: 'tr' }, a);
+ok(r.status === 200 && /Program oluşturuldu/.test(r.body.message.body) && (await list(a)).length === 2 && (await call('GET', '/tasks', null, a)).body.length === 0, 'confirmed: a program, no task');
+await call('PUT', `/companies/${co.id}/ai`, { provider: 'openai', base_url: MOCK_URL, api_key: 'test-key-123', model: 'mock-small' }, a);
+r = await call('POST', '/messages', { body: '#answer ' + JSON.stringify({ reply: 'Programı hazırladım.', tasks: [], program: { title: 'Kitap', start_day: day(1), end_day: day(10), start_time: '21:00' } }), lang: 'tr' }, a);
+card = r.body.at(-1);
+ok(card.proposal?.kind === 'program' && card.proposal.source === 'ai' && r.body.length === 3, 'chat: a program card from the AI');
+r = await call('POST', `/messages/batch/${card.proposal.batch}/confirm`, { lang: 'tr' }, a);
+ok(r.status === 200 && /Kitap/.test(r.body.message.body) && (await list(a)).length === 3, 'accept all takes it too');
+
+await call('DELETE', `/companies/${co.id}/members/${ayse.id}`, null, a);
+ok((await list(a)).find(p => p.id === id).people.length === 0 && (await pings(tA)).length === 0, 'who leaves the company leaves its programs');
+ok((await call('DELETE', `/programs/${id}`, null, a)).status === 200 && (await list(a)).length === 2, 'deleted');

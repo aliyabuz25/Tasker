@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 (programs of the team)
+- **A shared goal with days and hours.** Everybody in the company sees it, people join by themselves, each ticks their own days and gets their own alarms; the progress of everyone stands side by side. New page "Proqramlar", on web and phone.
+- API: `GET/POST /programs`, `PATCH/DELETE /programs/:id`, `PUT/DELETE /programs/:id/me` (join, alarms on or off, leave), `PUT /programs/:id/days/:day`. Three new tables, made at start. Only the author or a manager changes or deletes a program.
+- Leyla prepares one from a message ("ekip için 30 günlük İngilizce programı kur, her gün 20:00-21:00"), with or without AI; it is saved by its button.
+
 ## 2026-12-25 (alarms that repeat within the day, on several days)
 - **"Every day, 10 minutes apart, until next Friday" is one reminder.** A gap in minutes or hours can come back on several days or weekdays (`repeat.days`, at most 600 pings). If the AI only writes about it, its answer is sent back, and in the end the words of the message set it.
 - Cards, the task and the Alarms page say how often, on how many days and how many in all; every hour can be opened, day by day. The forms offer 10 and 15 minutes and a number of days.
