@@ -6,6 +6,6 @@
   "ios": { "contentInset": "never", "scheme": "Tasker" },
   "plugins": {
     "Keyboard": { "resize": "none" },
-    "LocalNotifications": { "iconColor": "#7A57E4" }
+    "LocalNotifications": { "smallIcon": "ic_stat_tasker", "iconColor": "#7A57E4" }
   }
 }

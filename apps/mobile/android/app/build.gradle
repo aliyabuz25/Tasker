@@ -22,8 +22,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The key is on the computer of the person who builds, never in the repository.
+    def keyFile = file("${System.getProperty('user.home')}/.tasker-android/key.properties")
+    def key = new Properties()
+    if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile = file(key['storeFile'])
+                storePassword = key['password']
+                keyAlias = key['alias']
+                keyPassword = key['password']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keyFile.exists()) signingConfig = signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
