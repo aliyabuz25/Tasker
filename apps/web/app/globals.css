@@ -433,3 +433,10 @@ html[data-theme="dark"],
 .voice-caption.is-short { -webkit-line-clamp: 2; font-size: 16px; }
 .voice-orb { box-shadow: 0 0 0 calc(var(--level, 0) * 24px) rgba(255, 255, 255, .28), 0 12px 34px -10px rgba(20, 13, 38, .7); transition: box-shadow .12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .chat-hello > *, .chat-ask, .chat-reveal, .chat-shimmer { animation: none !important; } .chat-reveal { -webkit-mask: none; mask: none; } }
+
+/* iPhone: a native date or time box takes a width of its own and hangs over its neighbour; drawn plainly it keeps to the given one */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="time"], input[type="datetime-local"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  input[type="date"]:not([class*="h-"]), input[type="time"]:not([class*="h-"]), input[type="datetime-local"]:not([class*="h-"]) { min-height: 38px; }
+  input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
