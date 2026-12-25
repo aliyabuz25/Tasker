@@ -1,10 +1,11 @@
 "use client";
 
-import { ListTodo, Trash2, Users } from "lucide-react";
+import { ChevronDown, ListTodo, Trash2, Users } from "lucide-react";
+import { useState } from "react";
 import { type ReminderGroup } from "@/lib/reminders";
 import { ui } from "@/lib/ui";
 import { TimeChips } from "@/components/Reminders";
-import { gapText, leadText, rangeText, whenText } from "@/lib/when";
+import { countText, gapText, leadText, rangeText, whenText } from "@/lib/when";
 
 type Props = {
   groups: ReminderGroup[];
@@ -18,10 +19,12 @@ type Props = {
 
 /** Saved reminders, one line per reminder as it was set. */
 export function ReminderGroups({ groups, dueIso, inTask, meId, onDelete, onOpenTask }: Props) {
+  const [open, setOpen] = useState<string[]>([]);
   return (
     <ul className="flex flex-col divide-y divide-line">
       {groups.map((g) => {
         const times = g.times.map((t) => new Date(t));
+        const key = g.series || g.id, shown = open.includes(key);
         const lead = g.count > 1 ? "" : leadText(g.remind_at, dueIso);
         const text = g.note && g.note !== (inTask ?? g.task_title) ? g.note : "";
         const others = inTask || g.people.length > 1 || (meId && g.user_id !== meId) ? g.people.join(", ") : "";
@@ -35,11 +38,15 @@ export function ReminderGroups({ groups, dueIso, inTask, meId, onDelete, onOpenT
                 </button>
               )}
               <div className={`tabular ${inTask ? "text-[14px] font-medium text-ink" : ""}`}>
-                {g.count > 1 ? [rangeText(times), gapText(times), ui(`${g.count} dəfə`)].filter(Boolean).join(" · ") : whenText(g.remind_at)}
+                {g.count > 1 ? rangeText(times) : whenText(g.remind_at)}
                 {lead && <span className="font-normal text-ink-3"> · {lead}</span>}
               </div>
-              {/* an even rhythm is already said in words */}
-              {g.count > 1 && !gapText(times) && <TimeChips times={times} />}
+              {g.count > 1 && (
+                <button type="button" aria-expanded={shown} onClick={() => setOpen((o) => (shown ? o.filter((k) => k !== key) : [...o, key]))} className="inline-flex items-center gap-1 text-left text-ink-3 tabular transition hover:text-ink">
+                  {[gapText(times), countText(times)].filter(Boolean).join(" · ")} <ChevronDown size={13} className={`shrink-0 transition-transform ${shown ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+              )}
+              {g.count > 1 && shown && <TimeChips times={times} />}
               {(Boolean(g.nag) || g.sound === "silent") && <div className="text-ink-3">{[g.nag && ui("Cavab verənə qədər çalır"), g.sound === "silent" && ui("Səssiz")].filter(Boolean).join(" · ")}</div>}
               {inTask && text && <div>{text}</div>}
               {others && <div className="mt-0.5 flex items-start gap-1.5"><Users size={12} className="mt-[3px] shrink-0 text-ink-3" aria-hidden="true" /> {others}</div>}

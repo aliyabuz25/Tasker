@@ -786,6 +786,7 @@ async function saveReminders(c, { list, users, co, taskId = null, note, uid, per
       for (const at of times)
         await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [uuid(), taskId, u, uid, note || null, at.toISOString(), series, personal || r.user_ids ? 1 : 0, r.sound ?? like?.sound ?? null, (r.nag ?? like?.nag) ? 1 : 0]);
     }
+    if (r.repeat?.days) { saved.push({ ...r, series }); continue; }   // a run on several days stays as it was set, its hours that are past included
     saved.push({ ...r, remind_at: times[0].toISOString(), repeat: r.repeat && times.length > 1 ? { ...r.repeat, count: times.length } : null, series });
   }
   if (taskId && saved.length) await c.query("insert into task_events(task_id,actor_id,type,data) values ($1,$2,'reminder_set',$3)", [taskId, uid, { remind_at: saved[0].remind_at, repeat: saved[0].repeat, count: saved.length }]);
@@ -1190,7 +1191,7 @@ const repeatLabel = r => r.every === 'day' ? `${r.count} gün hər gün xatırla
 const MON_AZ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avq', 'sen', 'okt', 'noy', 'dek'];
 const dtIn = (v, lang) => { if (!v) return null; if (lang !== 'az') return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, { timeZone: 'Asia/Baku', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(v)); const d = new Date(new Date(v).getTime() + 4 * 3600e3); return `${d.getUTCDate()} ${MON_AZ[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 // "🗓 8 dek, 18:00 · ⏰ 8 dek, 17:30 (hər həftə …)" for chat lines
-const gapLabel = (r, lang) => { const [m, h] = chatText(lang).units, times = repeatTimes(r.remind_at, r.repeat); return ` – ${dtIn(times.at(-1), lang)} · ${r.repeat.step || 1} ${r.repeat.every === 'hour' ? h : m} ×${times.length}`; };
+const gapLabel = (r, lang) => { const [m, h, d] = chatText(lang).units, times = repeatTimes(r.remind_at, r.repeat); return ` – ${dtIn(times.at(-1), lang)} · ${r.repeat.step || 1} ${r.repeat.every === 'hour' ? h : m} ×${r.repeat.count}${r.repeat.days > 1 ? ` · ${r.repeat.days} ${d}` : ''}`; };
 const pingLine = (r, lang) => gapOf(r.repeat) ? `⏰ ${dtIn(r.remind_at, lang)}${gapLabel(r, lang)}` : `⏰ ${dtIn(r.remind_at, lang)}${r.repeat ? ' · ' + (lang === 'az' ? repeatLabel(r.repeat) : '×' + r.repeat.count) : ''}`;
 // a task says when it is due and which reminders it has; a reminder only says when it comes
 const whenLine = (d, lang = 'az') => [d.kind === 'reminder' ? null : `🗓 ${!d.due_at ? chatText(lang).noDate : d.all_day ? dtIn(d.due_at, lang).replace(/,? ?\S*\d\d:\d\d.*$/, '') + ' · ' + allDayText(lang) : dtIn(d.due_at, lang)}`, d.kind !== 'reminder' && cleanRule(d.repeat) ? `🔁 ${ruleText(cleanRule(d.repeat), lang)}` : null, ...remindersOf(d).map(r => pingLine(r, lang))].filter(Boolean).join(' · ');

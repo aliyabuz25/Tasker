@@ -29,7 +29,7 @@ export const keepNativeToken = (token: string) => { if (isNative()) Phone.saveSe
 
 // ── reminders: put on the phone's own clock, so they ring with the app closed and without a network
 type Rem = { id: string; note?: string | null; task_title?: string | null; task_id?: string | null; remind_at: string; sound?: string | null };
-const MOST = 60;   // an iPhone keeps 64
+const MOST = () => (Capacitor.getPlatform() === "ios" ? 60 : 400);   // an iPhone keeps 64, Android 500
 const numberOf = (id: string) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) || 1; };
 export const noteState = async (): Promise<"on" | "off" | "denied"> => {
   const s = (await Notes.checkPermissions()).display;
@@ -38,16 +38,17 @@ export const noteState = async (): Promise<"on" | "off" | "denied"> => {
 export const askNotes = async () => { await Notes.requestPermissions(); return noteState(); };
 export const openPhoneSettings = () => Phone.openSettings().catch(() => {});
 
-export async function scheduleReminders(list: Rem[], text: { done: string; later: string; ping: string }) {
+export async function scheduleReminders(list: Rem[], text: { done: string; later: string; ping: string; more: string }) {
   if (!isNative() || (await noteState()) !== "on") return;
   await Notes.registerActionTypes({ types: [
     { id: "task", actions: [{ id: "done", title: text.done, foreground: true }, { id: "later", title: text.later, foreground: true }] },
     { id: "note", actions: [{ id: "later", title: text.later, foreground: true }] },
   ] }).catch(() => {});
   if (Capacitor.getPlatform() === "android") await Notes.createChannel({ id: "reminders", name: text.ping, importance: 5, visibility: 1, vibration: true }).catch(() => {});
-  const next = list.filter((r) => +new Date(r.remind_at) > Date.now() + 1000).sort((a, b) => a.remind_at.localeCompare(b.remind_at)).slice(0, MOST);
-  const want = next.map((r) => ({
-    id: numberOf(r.id), title: (r.note || r.task_title || text.ping).split("\n")[0], body: text.ping, channelId: "reminders",
+  const next = list.filter((r) => +new Date(r.remind_at) > Date.now() + 1000).sort((a, b) => a.remind_at.localeCompare(b.remind_at)).slice(0, MOST()), cut = list.filter((r) => +new Date(r.remind_at) > Date.now() + 1000).length > next.length;
+  // the phone holds no more: the last one asks to open the app, which sets the following ones
+  const want = next.map((r, i) => ({
+    id: numberOf(r.id), title: (r.note || r.task_title || text.ping).split("\n")[0], body: cut && i === next.length - 1 ? text.more : text.ping, channelId: "reminders",
     schedule: { at: new Date(r.remind_at), allowWhileIdle: true }, actionTypeId: r.task_id ? "task" : "note",
     ...(r.sound !== "silent" && { sound: "default" }), extra: { ring: r.id, task_id: r.task_id || null },
   }));

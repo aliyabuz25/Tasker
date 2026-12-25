@@ -217,7 +217,7 @@ export default function App() {
     setMembers(m);
     setTasks(t);
     setRemindersCount(Array.isArray(rems) ? new Set(rems.map((r) => r.series || r.id)).size : 0);
-    if (Array.isArray(rems)) scheduleReminders(rems, { done: ui("Tamamlandı"), later: ui("10 dəq sonra"), ping: ui("Xatırlatma") }).catch(() => {});
+    if (Array.isArray(rems)) scheduleReminders(rems, { done: ui("Tamamlandı"), later: ui("10 dəq sonra"), ping: ui("Xatırlatma"), more: ui("Növbəti xatırlatmalar üçün Tasker-i açın") }).catch(() => {});
     saveWidget({ tasks: t.filter((x) => ["todo", "in_progress", "review"].includes(x.status)).map((x) => ({ id: x.id, title: x.title, icon: x.icon, due_at: x.due_at, all_day: x.all_day, urgent: x.priority === "urgent" })),
       done: t.filter((x) => x.status === "done" && x.completed_at).map((x) => x.completed_at).slice(-200),
       // names for the calendar in the widget: the phone's own language may be another one

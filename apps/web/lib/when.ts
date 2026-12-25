@@ -38,8 +38,28 @@ export function everyText(every: Repeat["every"], step = 1) {
   return every === "day" ? ui("Hər gün") : every === "week" ? ui("Hər həftə") : ui("Hər ay");
 }
 
+/** The same run of pings on several days: "18:00–19:00 every 10 minutes, every day". The first day may have begun already. */
+export function runOf(times: Date[]) {
+  const by = new Map<string, Date[]>();
+  for (const t of times) by.set(dayKey(t), [...(by.get(dayKey(t)) || []), t]);
+  const days = [...by.values()], full = days.reduce((a, b) => (b.length > a.length ? b : a), days[0] || []), hours = full.map(clock).join();
+  if (days.length < 2 || full.length < 2 || !days.every((d, i) => d.map(clock).join() === hours || (i === 0 && hours.endsWith(d.map(clock).join())))) return null;
+  return { days, full, daily: days.every((d, i) => !i || Math.round((+d[d.length - 1] - +days[i - 1][days[i - 1].length - 1]) / 864e5) === 1) };
+}
+const dayNames = (days: number[], lang?: string) => days.map((d) => dateText({ weekday: "short", timeZone: "UTC" }, new Date(Date.UTC(2023, 0, 1 + d)), lang)).join(", ");
+/** "56 dəfə", or "Gündə 7 dəfə · 8 gün · Cəmi 56 xatırlatma" */
+export function countText(times: Date[]) {
+  const run = runOf(times);
+  return run ? [ui(`Gündə ${run.full.length} dəfə`), ui(`${run.days.length} gün`), ui(`Cəmi ${times.length} xatırlatma`)].join(" · ") : ui(`${times.length} dəfə`);
+}
+
 /** The even gap between times, in words; nothing when they are not evenly spread. */
-export function gapText(times: Date[]) {
+export function gapText(times: Date[]): string {
+  const run = runOf(times);
+  if (run) {
+    const gap = run.full.length > 1 ? gapText(run.full) : "", days = [...new Set(run.days.map((d) => new Date(+d[0] + 4 * 36e5).getUTCDay()))].sort();
+    return gap && `${gap} · ${run.daily ? ui("Hər gün") : dayNames(days)}`;
+  }
   const min = times.length > 1 ? Math.round((+times[1] - +times[0]) / 60e3) : 0;
   if (min <= 0 || times.some((t, i) => i > 0 && Math.round((+t - +times[i - 1]) / 60e3) !== min)) return "";
   if (min < 60) return everyText("minute", min);
@@ -52,12 +72,14 @@ export function rangeText(times: Date[], lang: string = uiLang()) {
   const a = times[0], b = times[times.length - 1];
   if (times.length < 2) return whenText(a.toISOString(), lang);
   if (sameDay(a, b)) return `${dayText(a, lang)}, ${clock(a)}–${clock(b)}`;
+  const run = runOf(times);
+  if (run) return `${shortDay(a, lang)} – ${shortDay(b, lang)}, ${clock(run.full[0])}–${clock(b)}`;
   return clock(a) === clock(b) ? `${clock(a)}, ${shortDay(a, lang)} – ${shortDay(b, lang)}` : `${shortDay(a, lang)} ${clock(a)} – ${shortDay(b, lang)} ${clock(b)}`;
 }
 
 /** "Hər həftə (Pzt, Cum)" */
 export function repeatText(r: Reminder["repeat"], lang: string = uiLang()) {
   if (!r) return "";
-  const days = (r.weekdays || []).map((d) => dateText({ weekday: "short", timeZone: "UTC" }, new Date(Date.UTC(2023, 0, 1 + d)), lang)).join(", ");
-  return `${everyText(r.every, r.step)}${days ? ` (${days})` : ""}`;
+  const days = dayNames(r.weekdays || [], lang);
+  return `${everyText(r.every, r.step)}${days ? ` (${days})` : (r.days || 1) > 1 ? ` · ${ui("Hər gün")}` : ""}`;
 }

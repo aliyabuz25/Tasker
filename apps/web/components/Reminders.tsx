@@ -5,7 +5,7 @@ import { useState } from "react";
 import { fromBakuInput, toBakuInput } from "@/lib/alarms";
 import { reminderTimes, type Reminder, type Repeat } from "@/lib/reminders";
 import { ui } from "@/lib/ui";
-import { clock, everyText, gapText, leadText, rangeText, repeatText, sameDay, shortDay } from "@/lib/when";
+import { clock, countText, everyText, gapText, leadText, rangeText, repeatText, runOf, sameDay, shortDay } from "@/lib/when";
 
 type Person = { id: string; name: string };
 const chip = "rounded-full border px-2.5 py-1 text-[12px] font-semibold transition disabled:opacity-40";
@@ -17,6 +17,27 @@ const FOLD = 8;
 /** Every time it will ring: hours when it is all one day, days when the hour stays the same. */
 export function TimeChips({ times, lang, onRemove }: { times: Date[]; lang?: string; onRemove?: (i: number) => void }) {
   const [all, setAll] = useState(false);
+  const run = onRemove ? null : runOf(times);
+  if (run) {   // one line a day, with every hour
+    const days = all || run.days.length <= 4 ? run.days : run.days.slice(0, 3);
+    return (
+      <div className="mt-1.5 flex flex-col gap-1.5">
+        {days.map((d) => (
+          <div key={+d[0]} className="flex items-start gap-2">
+            <span className="tabular w-14 shrink-0 pt-0.5 text-[12px] font-semibold text-ink-2">{shortDay(d[0], lang)}</span>
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {d.map((t) => <span key={+t} className={`tabular rounded-lg border border-line-strong px-1.5 py-0.5 text-[12px] ${+t < Date.now() - 60e3 ? "text-ink-3 line-through" : "text-ink-2"}`}>{clock(t)}</span>)}
+            </span>
+          </div>
+        ))}
+        {run.days.length > days.length && (
+          <button type="button" onClick={() => setAll(true)} className="self-start rounded-lg px-1.5 py-0.5 text-[12px] font-medium text-lilac-ink transition hover:opacity-75">
+            {ui("Hamısı")} ({ui(`${run.days.length} gün`)})
+          </button>
+        )}
+      </div>
+    );
+  }
   const day = times.every((t) => sameDay(t, times[0])), hour = times.every((t) => clock(t) === clock(times[0]));
   const text = (t: Date) => (day ? clock(t) : hour ? shortDay(t, lang) : `${shortDay(t, lang)} ${clock(t)}`);
   const shown = all || times.length <= FOLD + 1 ? times : times.slice(0, FOLD);
@@ -70,7 +91,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], repeat
         const lead = many ? "" : leadText(r.remind_at, dueIso);
         const who = same === null ? whoOf(r) : "";
         const key = r.remind_at + at[0], regular = Boolean(r.repeat), shown = !regular || open.includes(key);
-        const often = [r.repeat ? repeatText(r.repeat, lang) : gapText(times), ui(`${times.length} dəfə`)].filter(Boolean).join(", ");
+        const often = [r.repeat ? repeatText(r.repeat, lang) : gapText(times), countText(times)].filter(Boolean).join(" · ");
         return (
           <li key={key} className="flex items-start gap-2 text-[13px] leading-snug">
             <Bell size={13} className="mt-[3px] shrink-0 text-lilac-deep" aria-hidden="true" />
@@ -103,7 +124,7 @@ export function ReminderList({ list, dueIso, lang, nameOf, everyone = [], repeat
   );
 }
 
-const STEPS: [Repeat["every"], number?][] = [["minute", 30], ["hour", 1], ["hour", 2], ["hour", 3], ["day"], ["week"], ["month"]];
+const STEPS: [Repeat["every"], number?][] = [["minute", 10], ["minute", 15], ["minute", 30], ["hour", 1], ["hour", 2], ["hour", 3], ["day"], ["week"], ["month"]];
 /** How often: every half hour up to every month; a gap the chat found ("every 45 minutes") stays selectable. */
 export function RepeatSelect({ value, onChange }: { value?: Repeat | null; onChange: (r: Repeat | null) => void }) {
   const key = (e: Repeat["every"], s?: number) => (e === "hour" || e === "minute" ? `${e}:${s || 1}` : e);
@@ -112,13 +133,32 @@ export function RepeatSelect({ value, onChange }: { value?: Repeat | null; onCha
   return (
     <select
       value={now}
-      onChange={(e) => { const [every, step] = e.target.value.split(":"); onChange(every ? { every: every as Repeat["every"], ...(step && { step: Number(step) }), count: value?.count || 5 } : null); }}
+      onChange={(e) => { const [every, step] = e.target.value.split(":"); onChange(every ? { every: every as Repeat["every"], ...(step && { step: Number(step) }), count: value?.count || 5, ...(step && value?.days && { days: value.days }) } : null); }}
       aria-label={ui("Təkrar")}
       className={field}
     >
       <option value="">{ui("Bir dəfə")}</option>
       {options.map(([e, s]) => <option key={key(e, s)} value={key(e, s)}>{everyText(e, s)}</option>)}
     </select>
+  );
+}
+
+const clamp = (n: number, min: number) => Math.min(Math.max(Math.round(n) || min, min), 60);
+/** How many times and, for a gap inside the day, on how many days. */
+export function RepeatCount({ value, onChange, className = field }: { value: Repeat; onChange: (r: Repeat) => void; className?: string }) {
+  const inDay = value.every === "minute" || value.every === "hour";
+  const [n, setN] = useState(String(value.count)), [d, setD] = useState(String(value.days || 1));
+  return (
+    <>
+      <label className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-2">
+        <input type="number" inputMode="numeric" min={2} max={60} value={n} onChange={(e) => { setN(e.target.value); if (+e.target.value >= 2) onChange({ ...value, count: clamp(+e.target.value, 2) }); }} onBlur={() => setN(String(value.count))} className={`${className} w-16`} /> {ui("dəfə")}
+      </label>
+      {inDay && (
+        <label className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-2">
+          <input type="number" inputMode="numeric" min={1} max={60} value={d} onChange={(e) => { setD(e.target.value); if (+e.target.value >= 1) onChange({ ...value, days: clamp(+e.target.value, 1) }); }} onBlur={() => setD(String(value.days || 1))} className={`${className} w-16`} /> {ui("gün ardıcıl")}
+        </label>
+      )}
+    </>
   );
 }
 
@@ -135,11 +175,7 @@ export function ReminderFields({ list, onChange }: { list: Reminder[]; onChange:
         <div key={i} className="flex flex-wrap items-center gap-1.5">
           <input type="datetime-local" value={toBakuInput(r.remind_at)} onChange={(e) => { const iso = fromBakuInput(e.target.value); if (iso) set(i, { remind_at: iso }); }} aria-label={ui("Xatırlatma vaxtı")} className={field} />
           <RepeatSelect value={r.repeat} onChange={(repeat) => set(i, { repeat })} />
-          {r.repeat && (
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-2">
-              <input type="number" min={2} max={60} defaultValue={r.repeat.count} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 2 && n <= 60) set(i, { repeat: { ...r.repeat!, count: n } }); }} className={`${field} w-16`} /> {ui("dəfə")}
-            </label>
-          )}
+          {r.repeat && <RepeatCount key={r.repeat.every} value={r.repeat} onChange={(repeat) => set(i, { repeat })} />}
           {list.length > 1 && (
             <button type="button" onClick={() => onChange(list.filter((_, k) => k !== i))} aria-label={ui("Xatırlatmanı sil")} title={ui("Xatırlatmanı sil")} className="grid h-8 w-8 place-items-center rounded-full text-ink-3 transition hover:text-rose-ink">
               <X size={14} />
@@ -175,7 +211,7 @@ export function ReminderAdder({ dueIso, people = [], taken = [], disabled, onAdd
     if (!iso) return setErr(ui("Vaxt seçin."));
     if (+new Date(iso) <= Date.now()) return setErr(ui("Bu vaxt artıq keçib. Başqa vaxt seçin."));
     setErr("");
-    await onAdd({ remind_at: iso, repeat: repeat && { ...repeat, count: Math.min(Math.max(Math.round(repeat.count) || 2, 2), 60) }, ...extra });
+    await onAdd({ remind_at: iso, repeat, ...extra });
     setRepeat(null);
     if (dueIso) setOpen(false);
   }
@@ -212,11 +248,7 @@ export function ReminderAdder({ dueIso, people = [], taken = [], disabled, onAdd
         <div className="flex flex-wrap items-center gap-1.5">
           <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label={ui("Xatırlatma vaxtı")} className={field} />
           <RepeatSelect value={repeat} onChange={(r) => setRepeat(r && { ...r, count: repeat?.count || 5 })} />
-          {repeat && (
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-2">
-              <input type="number" min={2} max={60} value={repeat.count || ""} onChange={(e) => setRepeat({ ...repeat, count: Number(e.target.value) })} className={`${field} w-16`} /> {ui("dəfə")}
-            </label>
-          )}
+          {repeat && <RepeatCount key={repeat.every} value={repeat} onChange={setRepeat} />}
           <button type="button" disabled={disabled} onClick={add} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-lilac-deep px-3 text-[12.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-40">
             <Plus size={14} /> {ui("Xatırlatma əlavə et")}
           </button>

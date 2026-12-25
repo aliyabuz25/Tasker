@@ -1,6 +1,7 @@
 // When the reminders of a draft will come. Same rules as repeatTimes in apps/api/src/parse.js
 // (apps/api/test/unit/reminders.test.mjs compares the two).
-export type Repeat = { every: "minute" | "hour" | "day" | "week" | "month"; step?: number; count: number; weekdays?: number[]; month_day?: number };
+export type Repeat = { every: "minute" | "hour" | "day" | "week" | "month"; step?: number; count: number; weekdays?: number[]; month_day?: number;
+  /** only for minute and hour: the same run of pings comes back on so many days (on `weekdays`, if given) */ days?: number };
 
 const DAY = 864e5;
 const BAKU = 4 * 3600e3;
@@ -16,7 +17,13 @@ export function reminderTimes(first: string | Date, repeat?: Repeat | null): Dat
   const local = new Date(f.getTime() + BAKU);
   const gap = gapOf(repeat);
   if (gap) {
-    for (let i = 1; i < n; i++) out.push(new Date(f.getTime() + i * gap));
+    out.pop();
+    for (let k = 0, left = repeat.days || 1; left > 0 && k < 500; k++) {
+      const start = f.getTime() + k * DAY;
+      if (k && repeat.weekdays?.length && !repeat.weekdays.includes(new Date(start + BAKU).getUTCDay())) continue;
+      for (let i = 0; i < n; i++) out.push(new Date(start + i * gap));
+      left--;
+    }
   } else if (repeat.every === "month") {
     const day = repeat.month_day || local.getUTCDate();
     for (let i = 1; out.length < n; i++) {

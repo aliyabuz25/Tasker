@@ -33,6 +33,15 @@ ok((await call('POST', `/messages/${r.body[1].id}/confirm`, { reminders: [{ remi
 c = await call('POST', `/messages/${r.body[1].id}/confirm`, { as: 'task' }, a);
 ok(c.body.task?.due_at === r.body[1].proposal.reminders[0].remind_at && (await board(a)).length === 1, 'the card can be made a task instead');
 
+// "every day, 10 minutes apart": one reminder with a run on every day
+r = await call('POST', '/messages', { body: "Her gün 18:00-19:00 arası 10 dakikada bir İngilizce çalışmayı hatırlat, 3 gün boyunca", lang: 'tr' }, tE);
+let runs = r.body[1]?.proposal?.reminders?.[0]?.repeat;
+ok(runs?.step === 10 && runs.count === 7 && runs.days === 3 && /×7 · 3 gün/.test(r.body[1].body), 'chat: every 10 minutes on three days is one entry');
+c = await call('POST', `/messages/${r.body[1].id}/confirm`, { lang: 'tr' }, tE);
+runs = await list(tE);
+ok(c.status === 200 && runs.length >= 14 && runs.length <= 21 && new Set(runs.map(x => x.series)).size === 1 && new Set(runs.map(x => x.remind_at)).size === runs.length, 'every ping is saved, all of one reminder');
+ok((await call('DELETE', `/reminders/${runs[0].id}?all=1`, null, tE)).status === 200 && (await list(tE)).length === 0, 'and deleted together');
+
 // chat: a task without a reminder gets none
 r = await call('POST', '/messages', { body: 'Ayşe yarın 15:00 stok sayımını bitirsin' }, a);
 c = await call('POST', `/messages/${r.body[1].id}/confirm`, {}, a);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 (alarms that repeat within the day, on several days)
+- **"Every day, 10 minutes apart, until next Friday" is one reminder.** A gap in minutes or hours can come back on several days or weekdays (`repeat.days`, at most 600 pings). If the AI only writes about it, its answer is sent back, and in the end the words of the message set it.
+- Cards, the task and the Alarms page say how often, on how many days and how many in all; every hour can be opened, day by day. The forms offer 10 and 15 minutes and a number of days.
+- An iPhone keeps 60 reminders ahead; the last one asks to open Tasker, which sets the next ones.
+
 ## 2026-12-25 (the phone app, the voice room)
 - **Tasker for iPhone and Android** (`apps/mobile`, Capacitor): native speech recognition, reminders that ring with the app closed, links and widgets. The phone apps always use https://tasker.octotech.az. The Android app has not been built yet.
 - **A calendar on the home screen:** the month with a dot on every busy day, the tasks of the tapped day, a circle to complete them.

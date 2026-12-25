@@ -782,6 +782,10 @@ const DICT: Record<string, string[]> = {
   "Hazırdır, əlavə etdim. Başqa nə lazımdır?": ["Tamamdır, ekledim. Başka ne lazım?","Done, I added it. What else do you need?","Готово, я добавила. Что ещё нужно?","Erledigt, ich habe es eingetragen. Was brauchen Sie noch?","C’est fait, je l’ai ajouté. De quoi d’autre avez-vous besoin ?"],
   "Yaxşı, ləğv etdim. Başqa nə lazımdır?": ["Peki, iptal ettim. Başka ne lazım?","All right, I cancelled it. What else do you need?","Хорошо, я отменила. Что ещё нужно?","Gut, ich habe es verworfen. Was brauchen Sie noch?","Très bien, j’ai annulé. De quoi d’autre avez-vous besoin ?"],
   "Bu gündə iş yoxdur": ["Bu günde iş yok","Nothing on this day","В этот день дел нет","An diesem Tag steht nichts an","Rien ce jour-là"],
+  "Gündə {0} dəfə": ["Günde {0} kez", "{0} times a day", "{0} раз в день", "{0}-mal am Tag", "{0} fois par jour"],
+  "{0} gün": ["{0} gün", "{0} days", "{0} дн.", "{0} Tage", "{0} jours"],
+  "gün ardıcıl": ["gün boyunca", "days in a row", "дней подряд", "Tage lang", "jours de suite"],
+  "Növbəti xatırlatmalar üçün Tasker-i açın": ["Sonraki hatırlatmalar için Tasker’ı açın", "Open Tasker for the next reminders", "Откройте Tasker, чтобы получать следующие напоминания", "Öffnen Sie Tasker für die nächsten Erinnerungen", "Ouvrez Tasker pour les prochains rappels"],
 };
 
 /** For searching: "TEKLİFİ", "teklifi" and "Teklifi" are the same word, and so are ı and i. */

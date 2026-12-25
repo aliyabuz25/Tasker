@@ -10,10 +10,10 @@ export const SCOPES = ['one', 'future', 'all'];
 const minutes = (from, to) => Math.round((+new Date(to) - +new Date(from)) / 60e3);
 
 /** alarms from a form: [{ offset_min, label? }], minutes from the start; up to 31 days before and a day after */
-export const cleanAlarms = list => (Array.isArray(list) ? list : []).slice(0, 10).map(a => ({ offset_min: Math.round(Number(a?.offset_min)), ...(a?.label && { label: String(a.label).slice(0, 60) }), ...(Array.isArray(a?.users) && a.users.length && { users: a.users }), ...cleanStyle(a) }))
+export const cleanAlarms = list => (Array.isArray(list) ? list : []).slice(0, 60).map(a => ({ offset_min: Math.round(Number(a?.offset_min)), ...(Number.isInteger(a?.run) && { run: a.run }), ...(a?.label && { label: String(a.label).slice(0, 60) }), ...(Array.isArray(a?.users) && a.users.length && { users: a.users }), ...cleanStyle(a) }))
   .filter(a => Number.isFinite(a.offset_min) && a.offset_min >= -44640 && a.offset_min <= 1440);
 /** reminders with a date → minutes from the task, so every occurrence gets its own; one that repeats is spread out first */
-export const alarmsFrom = (list, due) => cleanAlarms(list.flatMap(r => repeatTimes(r.remind_at, r.repeat).map(at => ({ offset_min: minutes(due, at), users: r.user_ids, ...cleanStyle(r) }))));
+export const alarmsFrom = (list, due) => cleanAlarms(list.flatMap((r, i) => repeatTimes(r.remind_at, r.repeat).map(at => ({ offset_min: minutes(due, at), ...(r.repeat && { run: i }), users: r.user_ids, ...cleanStyle(r) }))));
 
 export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTask, assertUserInCompany, noteDone }) {
   const event = (c, id, uid, type, data) => c.query('insert into task_events(task_id,actor_id,type,data) values ($1,$2,$3,$4)', [id, uid, type, data]);
@@ -22,10 +22,11 @@ export function taskOps({ fail, saveReminders, moveReminders, joinTask, leaveTas
   async function saveAlarms(c, t, alarms, people, uid) {
     if (!t.due_at || !alarms.length) return;
     let n = 0;
+    const runs = {};   // the pings of one reminder stay one reminder
     for (const a of alarms) {
       const at = new Date(+new Date(t.due_at) + a.offset_min * 60e3);
       if (+at <= Date.now() - 60e3) continue;
-      const series = uuid(), note = a.label ? `${t.title} · ${a.label}` : t.title;
+      const series = a.run === undefined ? uuid() : (runs[a.run] ||= uuid()), note = a.label ? `${t.title} · ${a.label}` : t.title;
       for (const u of a.users || people) await c.query('insert into reminders(id,task_id,user_id,created_by,note,remind_at,series,personal,sound,nag) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [uuid(), t.id, u, uid, note, at.toISOString(), series, a.users ? 1 : 0, a.sound || null, a.nag ? 1 : 0]);
       n++;
     }

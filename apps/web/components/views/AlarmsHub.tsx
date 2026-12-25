@@ -4,7 +4,7 @@ import { ui } from "@/lib/ui";
 import { Plus, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PushCard } from "@/components/PushCard";
-import { RepeatSelect } from "@/components/Reminders";
+import { RepeatCount, RepeatSelect } from "@/components/Reminders";
 import { ReminderGroups } from "@/components/ReminderGroups";
 import { api, type ApiMember, type ApiTask } from "@/lib/api";
 import { groupReminders, type Repeat, type ReminderRow } from "@/lib/reminders";
@@ -94,7 +94,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
         note: note.trim(),
         remind_at: remindIso,
         user_ids: [who || meId],
-        repeat: repeat && { ...repeat, count: Math.min(Math.max(Math.round(repeat.count) || 2, 2), 60) },
+        repeat,
         sound,
         nag,
       });
@@ -181,11 +181,7 @@ export function AlarmsHub({ tasks, members, meId, onRefresh, onSelectTask }: Pro
             </select>
           </label>
           <RepeatSelect value={repeat} onChange={setRepeat} />
-          {repeat && (
-            <label className="inline-flex items-center gap-1.5">
-              <input type="number" min={2} max={60} value={repeat.count || ""} onChange={(e) => setRepeat({ ...repeat, count: Number(e.target.value) })} className={`${field} w-16`} /> {ui("dəfə")}
-            </label>
-          )}
+          {repeat && <RepeatCount key={repeat.every} value={repeat} onChange={setRepeat} className={field} />}
           <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5">
             <input type="checkbox" checked={nag} onChange={(e) => setNag(e.target.checked)} className="h-4 w-4 accent-[var(--color-ink)]" /> {ui("Cavab verənə qədər çalsın")}
           </label>

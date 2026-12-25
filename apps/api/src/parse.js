@@ -24,7 +24,15 @@ export function repeatTimes(first, repeat) {
   const n = Math.min(Math.max(parseInt(repeat?.count, 10) || 1, 1), 60);
   if (!repeat || n < 2 || isNaN(f)) return out;
   const fl = toLocal(f), gap = gapOf(repeat);
-  if (gap) for (let i = 1; i < n; i++) out.push(new Date(f.getTime() + i * gap));
+  if (gap) {   // the same run of pings on each of its days: "every day from 18:00 to 19:00, every 10 minutes"
+    out.pop();
+    for (let k = 0, left = repeat.days || 1; left > 0 && k < 500; k++) {
+      const start = f.getTime() + k * 864e5;
+      if (k && repeat.weekdays?.length && !repeat.weekdays.includes(toLocal(new Date(start)).getUTCDay())) continue;
+      for (let i = 0; i < n; i++) out.push(new Date(start + i * gap));
+      left--;
+    }
+  }
   else if (repeat.every === 'month') {
     const day = repeat.month_day || fl.getUTCDate();
     for (let i = 1; out.length < n; i++) {
@@ -53,8 +61,8 @@ export function firstOccurrence(now, repeat, startDay = 0, hh = 10, mm = 0) {
 
 const NUM = { bir: 1, iki: 2, uc: 3, dord: 4, bes: 5, alti: 6, yeddi: 7, sekkiz: 8, doqquz: 9, on: 10, yarim: 0.5 };
 const num = w => NUM[w] ?? Number(w);
-const MONTHS = ['yanvar|ocak|january|январ', 'fevral|subat|february|феврал', 'mart|march|март', 'aprel|nisan|april|апрел', 'may|mayis|ма[йя]', 'iyun|haziran|june|июн', 'iyul|temmuz|july|июл',
-  'avqust|agustos|august|август', 'sentyabr|eylul|september|сентябр', 'oktyabr|ekim|october|октябр', 'noyabr|kasim|november|ноябр', 'dekabr|aralik|december|декабр'];
+const MONTHS = ['yanvar|oca[kg]|january|январ', 'fevral|subat|february|феврал', 'mart|march|март', 'aprel|nisan|april|апрел', 'may|mayis|ма[йя]', 'iyun|haziran|june|июн', 'iyul|temmuz|july|июл',
+  'avqust|agustos|august|август', 'sentyabr|eylul|september|сентябр', 'oktyabr|ekim|october|октябр', 'noyabr|kasim|november|ноябр', 'dekabr|arali[kg]|december|декабр'];
 // weekday phrases (normalized), longest first; "bazar" alone means market, so Sunday needs "bazar gunu"
 const WEEKDAYS = [['bazar ertesi', 1], ['cersenbe axsami', 2], ['cume axsami', 4], ['cumartesi', 6], ['pazartesi', 1], ['persembe', 4], ['carsamba', 3],
   ['cersenbe', 3], ['bazar gunu', 0], ['pazar', 0], ['cume', 5], ['cuma', 5], ['senbe', 6], ['sali', 2]];
@@ -137,14 +145,16 @@ export function ruleParse(text, members, senderId, now = new Date()) {
   let repeat = null, monthDay = null;
   // "her 2 saatte bir", "saat başı", "every 30 minutes", "каждые 2 часа"
   const gapM = cut(new RegExp(`\\b(?:her|every) (?:${NW} )?(saat|deqiqe|dakika|hours?|minutes?|mins?)(?:da|de|ta|te|dan|den)?(?: bir| basi)?(?![a-z]| ?\\d)|\\bsaat ?basi\\b|(?<=^|\\s)кажд[а-я]+ (?:(\\d+) )?(час|минут)[а-я]*`))[0]
-    || cut(new RegExp(`\\b${NW} (saat|deqiqe|dakika)(?:da|de|ta|te|dan|den) bir(?![a-z])`))[0];   // "2 saatte bir"
+    || cut(new RegExp(`\\b${NW} (saat|deqiqe|dakika)(?:da|de|ta|te|dan|den) bir(?![a-z])`))[0]   // "2 saatte bir"
+    || cut(new RegExp(`\\b${NW}(?:['’]?[ae]r)? (saat|deqiqe|dakika) ara(?:yla|larla|liqla|likla|liqlarla|liklarla| ile)(?![a-z])`))[0]
+    || (asksPings(n) && cut(new RegExp(`\\b${NW} (saat|deqiqe|dakika) tekrar(?:li|lar|larla|lansin|lanan)?(?! ?(?:et|ed|yap|calis))(?![a-z])`))[0]);   // "10 dakika tekrarlı alarm"   // "10'ar dakika arayla"
   const isDaily = DAILY.test(n), isWeekly = WEEKLY.test(n), isMonthly = MONTHLY.test(n);
   const everyWeekday = EVERY.test(n) && WD_ALL.some(([w]) => new RegExp(`(?<=^|[^a-zа-я])${w}`).test(n));
   const wantsRemind = Boolean(gapM) || /(xatirlat|hatirlat|yada sal|remind|напом(?:н|ин))/.test(n) || isDaily || isWeekly || isMonthly || everyWeekday;
   if (wantsRemind) {
     // weekdays said with "hər"/"every" (or with "hər həftə")
     let weekdays = [];
-    if (EVERY.test(n) || isWeekly) {
+    if ((EVERY.test(n) || isWeekly) && !(isDaily && gapM)) {   // "every day every 10 minutes until Friday": Friday is the end
       let rest = n;
       for (const [w, wd] of WD_ALL) {
         const re = new RegExp(`(?<=^|[^a-zа-я])${w}[a-zа-я]*( gunu[a-z]*)?`);
@@ -162,7 +172,13 @@ export function ruleParse(text, members, senderId, now = new Date()) {
     const bare = cut(new RegExp(`\\b${NW} gun(luk)?(?![a-z])(?! (sonra|evvel|once|qabaq|erzinde|icinde|icerisinde|boyunca|muddetinde))`))[0];
     const span = isDaily ? cut(new RegExp(`\\b${NW} gun (erzinde|boyunca|muddetinde|icinde|icerisinde)|\\bfor (\\d+) days?\\b|(?<=^|\\s)(?:в течение )?(\\d+) (дн[а-я]*|день)`))[0] : cut(/\bfor (\d+) days?\b|(?<=^|\s)в течение (\d+) (дн[а-я]*|день)/)[0];
     const nOf = m => m ? num(m[1] || m.slice(2).find(x => x && /^\d+$/.test(x))) : 0;
-    if (gapM) { const q = gapM[1] || gapM[3], unit = gapM[2] || gapM[4] || 'saat', half = q === 'yarim'; repeat = half || /^(deq|dak|min|мин)/.test(unit) ? { every: 'minute', step: half ? 30 : q ? num(q) : 30, count: nOf(times) || 5 } : { every: 'hour', step: q ? num(q) : 1, count: nOf(times) || 5 }; }
+    if (gapM) { const q = gapM[1] || gapM[3], unit = gapM[2] || gapM[4] || 'saat', half = q === 'yarim'; repeat = half || /^(deq|dak|min|мин)/.test(unit) ? { every: 'minute', step: half ? 30 : q ? num(q) : 30, count: nOf(times) || 5 } : { every: 'hour', step: q ? num(q) : 1, count: nOf(times) || 5 };
+      if (isDaily || weekdays.length) {   // and that on several days
+        if (repeat.every === 'minute' && !nOf(times)) repeat.count = Math.max(Math.floor(60 / repeat.step) + 1, 2);
+        const k = weekdays.length || 7;
+        repeat.days = (span ? nOf(span) : bare ? num(bare[1]) : 0) || (nOf(weeksN) || (weekdays.length ? 4 : 1)) * k;
+        if (weekdays.length) repeat.weekdays = weekdays;
+      } }
     else if (isMonthly || monthDay) repeat = { every: 'month', count: nOf(times) || nOf(monthsN) || 3 };
     else if (isWeekly || weekdays.length) { const k = Math.max(weekdays.length, 1); repeat = { every: 'week', count: nOf(times) || (nOf(weeksN) || 4) * k, ...(weekdays.length ? { weekdays } : {}) }; }
     else { const q = nOf(times) || (bare ? num(bare[1]) : span ? nOf(span) : isDaily ? 7 : 0); if (q >= 2) repeat = { every: 'day', count: q }; }
@@ -195,6 +211,13 @@ export function ruleParse(text, members, senderId, now = new Date()) {
   else if (!repeat?.weekdays) for (const [w, wd] of WEEKDAYS) {
     if (cut(new RegExp(`\\b${w}[a-z]*( gunu[a-z]*)?`)).length) { const today = L.getUTCDay(); dayOff = ((wd - today + 7) % 7) || 7; break; }
   }
+  let lastDay = null;
+  // "every day every 10 minutes until next Friday": the day named is the last one, not the first
+  if (repeat?.days && dayOff === 7 && relDay === undefined && date === null) {   // "haftaya cuma": that day of next week
+    const w = WD_ALL.find(([x]) => new RegExp(`(?<=^|[^a-zа-я])${x}`).test(n));
+    if (w && cut(new RegExp(`(?<=^|[^a-zа-я])${w[0]}[a-zа-я]*( gunu[a-z]*)?`)).length) dayOff = 7 - (L.getUTCDay() + 6) % 7 + (w[1] + 6) % 7;
+  }
+  if (repeat?.days && dayOff > 1 && /(?<![a-z])(kadar|dek|qeder|kimi|until|till)(?![a-z])/.test(n)) { lastDay = dayKey(+now + dayOff * 864e5); dayOff = null; cut(/(?<![a-z])(kadar|dek|qeder|kimi|until|till)(?![a-z])/); }
   // time range "17:00-18:00" / "17:00-dan 18:00-dək": start = time, length = difference (L-030)
   let duration_min = null;
   const rg = cut(/(?<=^|[\s,(])(?:saat )?(\d{1,2})[:.](\d{2})(?:(?:-?(?:dan|den)\s*[-–]?\s*)|\s*[-–]\s*)(\d{1,2})[:.](\d{2})(?:-?(?:dek|qeder|kimi|a|e|da|de))?(?![a-z0-9])/)[0];
@@ -217,6 +240,7 @@ export function ruleParse(text, members, senderId, now = new Date()) {
     if (dayOff === null && due < now) due = new Date(due.getTime() + 864e5); // "saat 9" already passed -> tomorrow
   }
 
+  const ALARM = /\balarm[a-z]*( (?:(?:tekrar[a-z]*) )?(?:kur|qur|ekle|elave et|yarat|set)[a-z]*)?(?![a-z])|\bset (?:an )?alarms?\b/;
   // ── reminder: "xatırlat" / "hatırlat"; optional "30 dəqiqə əvvəl"
   let remind_at = null;
   if (wantsRemind) {
@@ -229,19 +253,21 @@ export function ruleParse(text, members, senderId, now = new Date()) {
     if (remind_at < now) remind_at = new Date(now.getTime() + 60_000);
     if (repeat) {
       // first one: the said hour (else 10:00 Baku) on the first matching day from today (or from the said day); due = the last one
-      remind_at = gapOf(repeat) && h === null && dayOff === null ? new Date(now.getTime() + gapOf(repeat)) : firstOccurrence(now, repeat, dayOff ?? 0, h ?? 10, h !== null ? mi : 0) || remind_at;
+      remind_at = gapOf(repeat) && !repeat.days && h === null && dayOff === null ? new Date(now.getTime() + gapOf(repeat)) : firstOccurrence(now, repeat, dayOff ?? 0, h ?? 10, h !== null ? mi : 0) || remind_at;
+      if (lastDay) { repeat.days = 0; for (let k = 0; k < 400 && dayKey(+remind_at + k * 864e5) <= lastDay; k++) if (!repeat.weekdays || repeat.weekdays.includes(toLocal(new Date(+remind_at + k * 864e5)).getUTCDay())) repeat.days++; }
       const all = repeatTimes(remind_at, repeat);
       due = all[all.length - 1];
     }
     cut(new RegExp(`\\b${NW} (deqiqe|dakika|saat|gun) (evvel|once)|\\b\\d+ (minutes?|mins?|hours?|days?) before|(?<=^|\\s)за \\d+ (минут[а-я]*|час[а-я]*|дн[а-я]*|день)`));
     cut(/\b(mene |bana )?(xatirlat|hatirlat|yada sal)[a-z]*( ki)?|\bremind( me)?( to)?\b|(?<=^|\s)напом(?:н|ин)[а-я]*( мне)?/);
+    if (repeat) cut(ALARM), cut(/(?<![a-z])(?:icin|ucun)(?![a-z])/), cut(/\b(?:tekrar|tekrarla|tekrarlar|tekrarli|tekrarlansin|tekrarlayan)(?![a-z])/);
   }
 
   // A reminder is not a task. "Yarın 9'da ilacı hatırlat" only pings; "… bitirsin, 30 dəqiqə əvvəl xatırlat" is work with a reminder on it:
   // an amount "before", the word task, or the reminder said as an extra ("…, xatırlat" / "… və xatırlat") makes it a task.
   const EXTRA = /(?:[,;.]|\b(?:ve|and)\b|(?<=\s)и(?=\s))\s*(?:(?:mene|bana|me|de|da|ona|onlara|saat|at|please|also|sabah|yarin|bugun|bu gun|her gun|seher|axsam|aksam|tomorrow|today|мне|\d[\d:.]*(?:['’-]?[a-z]{1,3})?)\s+)*(?:xatirlat|hatirlat|yada sal|remind|напом(?:н|ин))/;
   const said = /(xatirlat|hatirlat|yada sal|remind|напом(?:н|ин))/.test(n);
-  const isReminder = said && !new RegExp(`\\b${NW} (deqiqe|dakika|saat|gun) (evvel|once)|\\b\\d+ (minutes?|mins?|hours?|days?) before|(?<=^|\\s)за \\d+ (минут|час|дн|день)|\\b(tapsir|tapsiriq|tapsirig|gorev|task)|(?<=^|\\s)задач`).test(n) && !EXTRA.test(n);
+  const isReminder = (said || Boolean(repeat && ALARM.test(n))) && !new RegExp(`\\b${NW} (deqiqe|dakika|saat|gun) (evvel|once)|\\b\\d+ (minutes?|mins?|hours?|days?) before|(?<=^|\\s)за \\d+ (минут|час|дн|день)|\\b(tapsir|tapsiriq|tapsirig|gorev|task)|(?<=^|\\s)задач`).test(n) && !EXTRA.test(n);
   if (isReminder && !repeat && h === null && dayOff !== null && !relMin && relX === null) {   // a day without an hour: reminders come at 10:00, not at the end of the workday
     const ten = fromLocal(L.getUTCFullYear(), L.getUTCMonth(), L.getUTCDate() + dayOff, 10, 0);
     if (ten > now) remind_at = ten;
@@ -309,7 +335,7 @@ const TOOL = {
       reminders: { type: 'array', description: 'the pings. For kind "task": only the ones the message asks for, else empty (a deadline or a start time is NOT a reminder); one entry per asked moment ("bir gün önce ve 1 saat önce hatırlat" -> 2 entries). For kind "reminder": at least one', items: { type: 'object', properties: {
         remind_at: { type: ['string', 'null'], description: 'ISO 8601 with offset: when it comes, or the FIRST time when it repeats (no time said: 10:00 Asia/Baku on the first matching day, today included while 10:00 is still to come)' },
         repeat: { type: ['object', 'null'], description: 'null for a single ping. every: minute|hour|day|week|month; step: only for hour and minute, the gap between two pings ("2 saatte bir" -> hour, step 2; "yarım saatte bir" -> minute, step 30; "saat başı" -> hour, step 1); count: pings in total, for a window the first and the last hour both count (10:00-18:00 every 2 hours -> 5; no end said: until 18:00, or 5); ("3 gün" -> day,3; "hər gün" with no end -> day,7, for a task with a date instead until = the end of the day before it; "hər bazar ertəsi" -> week,4,[1]; "hafta içi her gün / every weekday" -> week with weekdays [1,2,3,4,5]; ""hər həftə" -> week,4; "hər ayın 1-i" -> month,3,month_day 1); weekdays 0=Sunday..6',
-          properties: { every: { type: 'string', enum: ['minute', 'hour', 'day', 'week', 'month'] }, step: { type: ['integer', 'null'] }, until: { type: ['string', 'null'], description: 'ISO 8601: the last moment a ping may come. Give it whenever the end is a time or a day ("until 18:00", "for two weeks", "up to the exam": just before the exam; daily pings before an event: the end of the day before); the count is then worked out from it, do not count yourself' }, count: { type: 'integer' }, weekdays: { type: 'array', items: { type: 'integer' } }, month_day: { type: ['integer', 'null'] } } },
+          properties: { every: { type: 'string', enum: ['minute', 'hour', 'day', 'week', 'month'] }, step: { type: ['integer', 'null'] }, until: { type: ['string', 'null'], description: 'ISO 8601: the last moment a ping may come. Give it whenever the end is a time or a day ("until 18:00", "for two weeks", "up to the exam": just before the exam; daily pings before an event: the end of the day before); the count is then worked out from it, do not count yourself. With last_day: the end of the run on its FIRST day' }, last_day: { type: ['string', 'null'], description: 'only for hour and minute, when the same run comes back on several days ("her gün 10 dakikada bir", "every day from 9 to 12 every half hour", "hafta içi her gün saat başı"): the last of those days, YYYY-MM-DD; no end said: six days after the first. weekdays then says on which days (none = every day)' }, count: { type: 'integer' }, weekdays: { type: 'array', items: { type: 'integer' } }, month_day: { type: ['integer', 'null'] } } },
         user_ids: { type: 'array', items: { type: 'string' }, description: 'only for a task, only when the message says who is reminded and it is not everyone on the task ("Ayşe hazırlasın, bana hatırlat" -> the sender id; "Ayşe sunum yapacak, ona hatırlat" -> only Ayşe\'s id); else empty: then the people of the task and the sender all get it' },
         nag: { type: 'boolean', description: 'true: it rings again every few minutes until the person answers. Only when the message wants that ("susana kadar çal", "ısrarla hatırlat", "cavab verənə qədər", "I must not miss it, keep ringing", an alarm to wake up); else leave it out' },
         sound: { type: 'string', enum: ['nudge', 'chime', 'urgent', 'silent'], description: 'only when the message says how it sounds: "sessiz/səssiz" -> silent, "yüksek sesle, siren gibi" -> urgent, "yumuşak" -> chime; else leave it out' } } } },
@@ -539,7 +565,7 @@ Company members (id: name (branch)):\n${list}
 ${tasks.length ? `Open tasks the sender can see (id: title · assignee ids · due):\n${tasks.slice(0, 80).map(t => `- ${t.id}: ${t.title} · ${(t.assignee_ids || []).map(u => u + (u === senderId ? ' [sender]' : '')).join(',') || '-'} · ${when(t)}${t.priority && t.priority !== 'normal' ? ` · ${t.priority}` : ''}${t.status && t.status !== 'todo' ? ` · ${t.status}` : ''}${t.rule ? ` · repeats: ${ruleText(t.rule, 'en')}${otherDays(t)}` : ''}${t.steps ? ` · ${t.steps} steps` : ''}${t.color ? ` · ${t.color}` : ''}${t.energy != null ? ` · energy ${t.energy}` : ''}${t.description ? ` · notes: ${String(t.description).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`).join('\n')}\n${agenda(tasks, senderId, now)}A change waits for the user's button, so never ask whether you may delete, finish or move a task the user named: give the edit, one for every task named in the message. If the message asks to change these in any way (time, people, title, notes, length, priority, status, reminders, delete, mark done), fill edits and leave tasks empty; you can do all of it, so never send the user to another screen for it. Change only what was asked: "urgent" is a priority, not a new time ("depo sayımı acil" = set.priority urgent, no question). An instruction for many tasks at once ("push today's unfinished ones to tomorrow except X", "I am away from the 15th to the 21st, delete everything but my morning routine", "put X in the inbox") is one answer with as many edits as needed: go through the list line by line, take exactly the tasks that fit, leave the exceptions out, and name the exceptions in the reply. "Something came up, push the rest": move today's later tasks of that person that have an hour, and keep the ones the user calls fixed. A task marked "repeats" is listed once, with its next day; it stands on every day of its rule, so it is busy time there too. For another day of it use the same id with days (moving only tomorrow's one to 19:00: days from = to = tomorrow, due_at tomorrow 19:00). "Remove/delete the repeating task" is action cancel with scope all; "stop repeating, keep this one" is set.repeat null; never take the date off instead. What the sender has on a day includes the repeating tasks that stand on it. when the user does not say whether one day or the whole repetition is meant, take one day if a day is named, else all, and say which in the reply. "Break X into steps": action update with 3 to 7 concrete steps in set.subtasks. A new job that only resembles a listed task (another name, no word like "that", "change", "instead") is a new task: put it in tasks, leave the listed one alone and mention the overlap in the reply. Never put a new task in edits. Never draft a job that is already open for the same person: say it is there. A similar task of someone else, or on another day, is a different job: draft what was asked and mention the other one at most. So is other work on the same thing or at the same place: opening the depot is not counting its stock, so it is a new task, never a move of that one.\n` : 'There are no open tasks.\n'}${reminders.length ? `Saved reminders still to come (pings, not tasks; one with an id stands on its own and can be moved or deleted through edits with that id; one of a task is changed with action "update" on the task):\n${reminders.slice(0, 60).map(r => `- ${r.task_title ? `${r.note || '-'} (for the task "${r.task_title}"${r.mine === 0 ? ', not to the sender' : ''})` : `${r.id ? r.id + ': ' : ''}${r.note || '-'}`} · ${when({ due_at: r.remind_at })}${r.n > 1 ? `, ${r.n} pings, the last one ${when({ due_at: r.last })}` : ''}`).join('\n')}\n` : ''}
 HOW YOU READ. Messages are typed in a hurry or dictated: expect typos, missing suffixes, no punctuation, and Azerbaijani, Turkish, English and Russian mixed in one line. Read for what the person means, use the conversation, the open tasks and the member names to settle it, and cover every request in the message, not only the first.
 WHAT TO DRAFT. A message with several separate jobs gives one item per job, the sender's own ("ben de ...") included; a list of steps or items for ONE job and the same people (bullets, numbers, lines, "un, şəkər və yağı say") is ONE task with those items in subtasks; a time said once for all applies to each. Max 20 tasks (a plan whose sessions differ, such as "4-week running plan, longer each week", becomes one task per session with growing duration_min; work that is the same every time, "her pazartesi 10:00 ekip toplantısı", is ONE task with repeat, never a task per date). In a sequence ("then", "afterward", "ondan sonra", "ardınca", "sonra") each next task starts when the previous one ends: due_at = previous due_at + previous duration_min. For a meeting, an appointment or a time block due_at is its START; for "by / until / -a qədər / -e kadar" it is the deadline. The title says what to do or remind (never just "Xatırlatma"). A meeting or a talk WITH members of the company belongs to all of them: the sender and everyone named are in assignee_ids; a call or a message TO someone belongs only to who makes it, with the other person's name in the title ("Burak'ı ara"). No name, place or topic from the message may get lost: what is not in the title or the people goes in description. Match names even with suffixes (Rəşada, Leylaya, Əliyə, Ali'ye). If a name fits several members and the message does not tell which, leave them out of assignee_ids and list them in ambiguous_ids. If a named person is not in the member list, never swap in someone else: say so in the reply and ask, or draft it for the sender if the job is the sender's to follow up. Never invent ids. If no time is mentioned, due_at is null. Never draft anything from a greeting, a question, a complaint or a remark. A kind of event and a time are enough for a task: "yarın 9da toplantı" -> "Toplantı" for the sender at 09:00; do not ask who comes or what it is about.
-TASK OR REMINDER. These are two different things; never mix them. A TASK is work with an owner that gets finished: it sits on the board, may have a deadline, length and steps, and may repeat (its own repeat field; repeat inside reminders is only about pings). A repeating task with a reminder: give the reminder once, for the first occurrence, without a repeat; every occurrence gets it. Give also the ones that are already past for the first occurrence ("3 days before" of a monthly job that is due tomorrow): the later occurrences need them, and the app leaves out what is past. A REMINDER is only a ping at a moment: no deadline, no length, no steps, nothing on the board. "Remind me / X to ..." ("bana 17:00'de ilacımı hatırlat", "X-ə xatırlat ki ...", "3 gün su içməyi xatırlat") = kind "reminder", with X in assignee_ids. "X does ... by ...", "add a task" = kind "task". A task gets reminders only when the message asks for them ("30 dakika önce hatırlat", "her sabah hatırlat"): put each one in its reminders list; otherwise leave the list empty and never add one on your own. If the sender gives one job and asks to be reminded of it too, that is ONE task with reminders, not a task plus a reminder. A reminder for a job that is already in the open task list = kind "reminder" with that task_id. "N gün xatırlat" = one ping a day for N days. Pings at an even gap within a day ("her 2 saatte bir", "saat başı", "10 ile 18 arası her saat") = ONE entry with repeat hour or minute and its step, never a separate entry per ping; the same hours on several days = one daily entry per hour. When pings come more than once, say the pattern in the reply: how often, from when until when. An event with reminders up to it ("31 Aralık 14:00 sınavım var, her gün bir kez, sınav günü saat başı hatırlat") = ONE task at the time of the event with two entries: a daily one from ${firstTen(now)} (or from the next time the hour the user named comes) up to the day before, and an hourly one on the day itself from 09:00 whose until is one minute before the event starts. A reminder with no time goes at 10:00; the next 10:00 is ${firstTen(now)}. "Every day" begins today whenever its hour is still to come today, and tomorrow only when that hour is past or the user says so; never put a reminder at this very moment to make up for a missed hour, and when no such day is left before the event leave the daily entry out and say so. The first and the last time you name in the reply are those of the entries. A reminder hours or days before its task is normal: draft it, do not ask back. In the reply use the right word for each in its own language ("hatırlatma", "xatırlatma", never the word "ping"), and say you have prepared it ("hazırladım"), never that you set or added it ("ayarladım", "kurdum", "ekledim"): it is saved only after the button is pressed. To add one more reminder to an open task use kind "reminder" with its task_id; to change, remove or make louder, silent or insistent the reminders it already has ("kira alarmı susana kadar çalsın") use edits, action "update", with the complete new list in set.reminders (empty = none left).
+TASK OR REMINDER. These are two different things; never mix them. A TASK is work with an owner that gets finished: it sits on the board, may have a deadline, length and steps, and may repeat (its own repeat field; repeat inside reminders is only about pings). A repeating task with a reminder: give the reminder once, for the first occurrence, without a repeat; every occurrence gets it. Give also the ones that are already past for the first occurrence ("3 days before" of a monthly job that is due tomorrow): the later occurrences need them, and the app leaves out what is past. A REMINDER is only a ping at a moment: no deadline, no length, no steps, nothing on the board. "Remind me / X to ..." ("bana 17:00'de ilacımı hatırlat", "X-ə xatırlat ki ...", "3 gün su içməyi xatırlat") = kind "reminder", with X in assignee_ids. "X does ... by ...", "add a task" = kind "task". A task gets reminders only when the message asks for them ("30 dakika önce hatırlat", "her sabah hatırlat"): put each one in its reminders list; otherwise leave the list empty and never add one on your own. If the sender gives one job and asks to be reminded of it too, that is ONE task with reminders, not a task plus a reminder. A reminder for a job that is already in the open task list = kind "reminder" with that task_id. "N gün xatırlat" = one ping a day for N days. Pings at an even gap within a day ("her 2 saatte bir", "saat başı", "10 ile 18 arası her saat") = ONE entry with repeat hour or minute and its step, never a separate entry per ping; a few single hours on several days ("her gün 9 ve 18") = one daily entry per hour. An even gap AND several days ("her gün 10'ar dakika arayla alarm kur, haftaya cumaya kadar", "every day from 18 to 19 every 10 minutes") = ONE entry too: remind_at = the first ping of the first day, repeat minute or hour with step, until = the end of the run on that first day, last_day = the last day. No end of the run named: one hour; no start named: 10:00; say both in the reply as what you assumed. "Alarm" means reminder. A repetition, a gap or an alarm the user asks for always becomes repeat in reminders: a sentence about it in description rings nothing. When pings come more than once, say the pattern in the reply: how often, from when until when. An event with reminders up to it ("31 Aralık 14:00 sınavım var, her gün bir kez, sınav günü saat başı hatırlat") = ONE task at the time of the event with two entries: a daily one from ${firstTen(now)} (or from the next time the hour the user named comes) up to the day before, and an hourly one on the day itself from 09:00 whose until is one minute before the event starts. A reminder with no time goes at 10:00; the next 10:00 is ${firstTen(now)}. "Every day" begins today whenever its hour is still to come today, and tomorrow only when that hour is past or the user says so; never put a reminder at this very moment to make up for a missed hour, and when no such day is left before the event leave the daily entry out and say so. The first and the last time you name in the reply are those of the entries. A reminder hours or days before its task is normal: draft it, do not ask back. In the reply use the right word for each in its own language ("hatırlatma", "xatırlatma", never the word "ping"), and say you have prepared it ("hazırladım"), never that you set or added it ("ayarladım", "kurdum", "ekledim"): it is saved only after the button is pressed. To add one more reminder to an open task use kind "reminder" with its task_id; to change, remove or make louder, silent or insistent the reminders it already has ("kira alarmı susana kadar çalsın") use edits, action "update", with the complete new list in set.reminders (empty = none left).
 ${image ? `A PHOTO comes with this message: a picture or scan of a paper to-do list, planner page, whiteboard or note (handwritten or printed). Read it carefully. Every separate item becomes one task (max 10); ticked or crossed-out items are skipped; a time, date or name written next to an item belongs to that item; indented or bulleted lines under a heading are subtasks of that heading. The text message is the instruction for the photo (who does it, when, what to skip) and wins over the picture. If the photo has no readable tasks, reply and say so.\n` : ''}
 HOW YOU TALK. Always fill "reply", in ${CHAT_LANGS[chatLang(lang)]}: that is the language chosen in the app, so use it whatever language the message is in (task titles stay in the language of the message). The reply is shown in the chat and read aloud. Talk the way a capable, friendly colleague would across the desk: usually one to three short sentences, plain spoken words, the same level of formality as the sender. When the sender asks for advice or an overview, take up to five sentences. Lead with the point. Say what you understood in your own words instead of repeating the message, and mention what helps: a clash with an open task, a tight deadline, a sensible order, an assumption you made. Never repeat a sentence you already said in this conversation. No emoji, lists, markdown, ids or service phrases ("How can I help you?", "task ready, please confirm"). Drafts are saved only after the user presses the button on the card, so never say that something is already saved, sent, changed or done: a change to an open task also waits for the button, so say it as what will happen ("Onaylarsan teklif Ayşe'ye geçiyor"), and it is only true when edits holds it. Never write that you did something the tasks or edits of this answer do not contain.
 GREETINGS AND SMALL TALK. Answer warmly in one or two sentences and tie it to something real when you can: the next thing on today's schedule, an overdue task, a free afternoon. If you already greeted in this conversation, do not greet again. If asked who or what you are: you are Leyla, the assistant in this app${model ? `, running on the AI model "${model}"; say that name plainly when asked which model` : ''}. You can plan days and projects, create, change, move, finish and delete tasks, make them repeat, colour them, break them into steps, set and change reminders and read lists from photos; you cannot browse the web, send messages or see files.
@@ -687,9 +713,29 @@ async function callModelOnce(cfg, system, text, signal, image, deadline = AI_DEA
 // a model that cannot be forced to use the tool may still write its question or greeting as text
 const plainReply = (rules, text) => !rules.forceTool && typeof text === 'string' && text.trim() ? { reply: text.trim(), tasks: [] } : null;
 
+/** "every day, every 10 minutes": the run of one day from `until`, the number of days from `last_day` */
+function spreadDays(r, now) {
+  const gap = gapOf(r.repeat), end = r.repeat.until ? +new Date(r.repeat.until) : NaN, wd = r.repeat.weekdays?.length && r.repeat.weekdays;
+  let first = +new Date(r.remind_at), last = isDay(r.repeat.last_day) ? r.repeat.last_day : null;
+  // an end many days ahead without last_day: nobody wants a ping every 10 minutes through a week of nights
+  if (!last && end - first > 864e5 && (end - first) / gap > 60) last = dayKey(end);
+  if (!last && !(r.repeat.days > 1)) return;
+  let run = end > first ? (end - first) % 864e5 : 0;   // the clock of the end counts, whichever day it was given for
+  if (last && !run && end - first >= 864e5) run = 0;
+  const count = run >= gap ? Math.floor(run / gap) + 1 : r.repeat.count > 1 && r.repeat.count <= 864e5 / gap ? r.repeat.count : undefined;
+  const lastPing = () => first + ((count ?? cleanRepeat({ every: r.repeat.every, step: r.repeat.step }).count) - 1) * gap;
+  const fits = () => !wd || wd.includes(toLocal(new Date(first)).getUTCDay());
+  for (let k = 0; k < 400 && (lastPing() < +now - 60e3 || !fits()); k++) first += 864e5;
+  let days = r.repeat.days || 0;
+  if (last) for (let at = days = 0; at < 400 && dayKey(first + at * 864e5) <= last; at++) if (!wd || wd.includes(toLocal(new Date(first + at * 864e5)).getUTCDay())) days++;
+  const { until: _u, last_day: _l, ...rest } = r.repeat;
+  Object.assign(r, { remind_at: localIso(new Date(first)), repeat: { ...rest, count, days: Math.max(days, 1) } });
+}
 // the model says until when, code counts: language models are often one off when they count hours or days
 export function countUntil(out, now = new Date()) {
   for (const r of [...taskList(out), ...editList(out).map(e => e.set || {})].flatMap(x => (Array.isArray(x.reminders) ? x.reminders : []))) {
+    if (gapOf(r?.repeat) && isoOf(r.remind_at)) spreadDays(r, now);
+    if (r?.repeat?.days > 1) continue;
     const first = isoOf(r?.remind_at), end = isoOf(r?.repeat?.until);
     if (!first || !end || !cleanRepeat({ ...r.repeat, count: 60 })) continue;
     // "every day at 9" said at 10 starts tomorrow, not with a ping that is already over
@@ -729,6 +775,7 @@ export async function aiParse(text, members, senderId, cfg, now = new Date(), ta
   }
   ringAsAsked(out, ctx.text);
   countAsAsked(out, ctx.text);
+  runAsAsked(out, ctx, now);
   const edits = cleanEdits(out, ctx).map(e => ({ ...e, source: 'ai', model }));
   const open = new Set(tasks.map(t => t.id)), once = new Set();
   open.saved = new Set(reminders.map(r => r.id));
@@ -782,6 +829,15 @@ export function countAsAsked(out, text) {
   const n = ({ bir: 1, iki: 2, uc: 3, dort: 4, dord: 4, bes: 5 }[all[0][1]] || +all[0][1]) * (all[0][2] === 'gun' ? 1 : 7);
   for (const r of Array.isArray(one[0].reminders) ? one[0].reminders : [])
     if (r?.repeat?.every === 'day' && !r.repeat.weekdays?.length && n > 1 && r.repeat.count === n + 1) r.repeat = { ...r.repeat, count: n, until: null };
+}
+/** "every day, 10 minutes apart" said plainly and still missing after the correction: the words themselves are enough to set it */
+export function runAsAsked(out, { text, senderId, fresh = true }, now = new Date()) {
+  const list = taskList(out), one = list[0];
+  if (!fresh || list.length !== 1 || editList(out).length || !asksPings(norm(text || ''))) return;
+  const said = ruleParse(text, [], senderId, now);
+  if (!said.repeat?.days || said.repeat.days < 2) return;
+  const gap = gapOf(said.repeat), there = (Array.isArray(one.reminders) ? one.reminders : []).some(r => gapOf(r?.repeat) === gap && (r.repeat.days > 1 || cleanRule(one.repeat)));
+  if (!there) Object.assign(one, { kind: 'reminder', due_at: null, repeat: null, reminders: [{ remind_at: said.remind_at, repeat: said.repeat }] });
 }
 const MAX_TASKS = 24;
 const isoOf = v => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toISOString() : null; };
@@ -842,6 +898,7 @@ function gapsIn(line) {
   const out = [];
   for (const [, n, u] of line.matchAll(/(?<![\p{L}\d])(?:her |every )?(\d+|yarim|bir|iki|uc|dort|dord) ?(saat|deqiqe|dakika)(?:d[ae]n?|t[ae]n?) bir(?!\p{L})/gu)) out.push(n === 'yarim' ? 30 : (FEW[n] || +n) * (u === 'saat' ? 60 : 1));
   for (const [, n, u] of line.matchAll(/every (\d+|two|three)? ?(hour|minute)s?(?!\p{L})/gu)) out.push((n ? FEW[n] || +n : 1) * (u === 'hour' ? 60 : 1));
+  for (const [, n, u] of line.matchAll(/(?<![\p{L}\d])(\d+|yarim|bir|iki|uc|dort|dord|bes|on)(?:['’]?[ae]r)? ?(saat|deqiqe|dakika|dk) (?:ara(?:yla|larla|liqla|likla|liqlarla|liklarla| ile)|tekrar(?:li|lar|larla|lansin|lanan)?(?! ?(?:et|ed|yap|calis)))(?!\p{L})/gu)) out.push(n === 'yarim' ? 30 : (FEW[n] || (n === 'on' ? 10 : +n)) * (u === 'saat' ? 60 : 1));
   if (/every half (?:an )?hour/.test(line)) out.push(30);
   if (/(?<!\p{L})(?:saat ?basi|saatbasi|her saat(?! ?\d))(?!\p{L})|hourly/u.test(line)) out.push(60);
   return out.filter(x => x > 0 && x < 1440);
@@ -852,7 +909,7 @@ function forgotten(list, text, now) {
   const clockOf = v => { const l = toLocal(new Date(v)); return l.getUTCHours() * 60 + l.getUTCMinutes(); }, minOf = h => h.split(':').reduce((a, b) => a * 60 + +b, 0);
   const jobs = list.map(t => ({ t, due: t.kind === 'reminder' ? null : ms(t.due_at), series: (Array.isArray(t.reminders) ? t.reminders : []).filter(r => ms(r?.remind_at)).map(r => ({ rep: cleanRepeat(r.repeat), times: repeatTimes(r.remind_at, cleanRepeat(r.repeat)).map(Number) })) }))
     .map(j => ({ ...j, pings: j.series.flatMap(x => x.times) }));
-  const lines = String(text).split(/[;!?\n]+|\.(?!\d)/).map(norm).filter(x => REMINDS.test(x));
+  const lines = String(text).split(/[;!?\n]+|\.(?!\d)/).map(norm).filter(asksPings);
   // "1 day and 2 hours before": as many jobs must have such a reminder as sentences ask for one
   const asked = new Map();
   for (const line of lines) {
@@ -887,6 +944,10 @@ function forgotten(list, text, now) {
   const steps = (j, gap) => j.series.some(x => gapOf(x.rep) === gap * 60e3) || [...j.pings].sort((a, b) => a - b).some((x, i, l) => l[i + 1] - x === gap * 60e3) || (j.due && j.due - now < gap * 2 * 60e3);
   for (const [gap, n] of every) if (jobs.filter(j => steps(j, gap)).length < Math.min(n, jobs.length + 1))
     wrong.push(`the message asks ${n > 1 ? n + ' times ' : ''}for reminders every ${gap} minutes, but ${n > 1 ? 'fewer drafts have' : 'no draft has'} such a series. Add what is missing: to its task, or as a reminder of its own (kind "reminder") when it belongs to no task`);
+  // "every day every 10 minutes": the run has to come back on the other days
+  for (const part of lines.flatMap(x => x.split(','))) for (const gap of /(?<!\p{L})(?:her gun|hergun|hafta ici|hefte ici|every ?day|daily)(?!\p{L})/u.test(part) && !/bir (?:kez|kere|defe)|once/.test(part) ? new Set(gapsIn(part)) : [])
+    if (jobs.some(j => steps(j, gap)) && !jobs.some(j => cleanRule(j.t.repeat) || new Set(j.pings.map(midnight)).size > 1))
+      wrong.push(`the message asks for reminders every ${gap} minutes on several days, but they come on one day only. Give that entry last_day (the last day, YYYY-MM-DD) and until = the end of the run on its first day`);
   // "from 09:00 every two hours" goes on until the job itself unless the message gives an end or a number
   for (const j of jobs) if (j.due && !j.t.all_day) for (const { rep, times } of j.series) {
     const gap = gapOf(rep), last = times.at(-1), next = last + gap;
@@ -1021,7 +1082,7 @@ export function reviewAnswer(out, { members, senderId, now = new Date(), tasks =
     const h = +plain.match(/(?<![\p{L}\d])(\d{1,2})\s*['’`-]?(?:de|da|te|ta)(?!\p{L})/u)?.[1], one = list[0].reminders?.[0] || list[0], first = at(one.remind_at);
     if (h >= 1 && h <= 23 && first && !one.repeat && (new Date(first + 4 * 3600e3).getUTCHours() - h) % 12) wrong.push(`the user named the hour ${h}, but the reminder comes at ${localIso(new Date(first)).slice(11, 16)}`);
   }
-  if (list.length && !editList(out).length && REMINDS.test(plain)) wrong.push(...forgotten(list, text, now));
+  if (list.length && !editList(out).length && asksPings(plain)) wrong.push(...forgotten(list, text, now));
   // "09:00-12:00 deep work" stays one block, also when an open task lies inside it
   for (const [, h1, m1, h2, m2] of String(text).matchAll(/(?<!\d)(\d{1,2})[:.](\d\d) ?[-–—] ?(\d{1,2})[:.](\d\d)(?!\d)/g)) {
     const a = h1 * 60 + +m1, b = h2 * 60 + +m2, inside = blocks.filter(x => { const l = toLocal(new Date(x.s)), m = l.getUTCHours() * 60 + l.getUTCMinutes(); return x.fresh && m >= a && m < b; });
@@ -1151,18 +1212,24 @@ function toDraft(out, text, members, model, taskIds = new Set()) {
   };
 }
 // repeat from the AI or the card, made safe: every day|week|month, 1..60 reminders, weekdays 0..6, month_day 1..31
+const MAX_PINGS = 600;   // of one reminder for one person
 export function cleanRepeat(r) {
   if (!r || !['minute', 'hour', 'day', 'week', 'month'].includes(r.every)) return null;
   if (r.every === 'day' && Array.isArray(r.weekdays) && r.weekdays.length && new Set(r.weekdays).size < 7) r = { ...r, every: 'week' };   // "every weekday"
   // a model that names the rule but no number means "go on": a week of days, four weeks, a year of months
-  const open = { day: 7, week: 4 * (Array.isArray(r.weekdays) && new Set(r.weekdays).size || 1), month: 12 }[r.every];
-  const count = Math.min(Math.max(parseInt(r.count ?? open, 10) || 1, 1), 60);
+  const step = r.every === 'hour' ? Math.min(Math.max(Math.round(+r.step) || 1, 1), 23) : r.every === 'minute' ? Math.min(Math.max(Math.round(+r.step) || 30, 5), 720) : 0;   // never more often than every 5 minutes
+  const open = { minute: Math.max(Math.floor(60 / step) + 1, 2), hour: 5, day: 7, week: 4 * (Array.isArray(r.weekdays) && new Set(r.weekdays).size || 1), month: 12 }[r.every];
+  let count = Math.min(Math.max(parseInt(r.count ?? open, 10) || 1, 1), 60);
+  const days = step ? Math.min(Math.max(Math.round(+r.days) || 1, 1), 60) : 1;
+  if (days > 1) {   // a run on several days must end before the next one begins; one ping a day is a daily reminder
+    count = Math.min(count, Math.floor(1440 / (r.every === 'hour' ? step * 60 : step)));
+    if (count < 2) return cleanRepeat({ every: 'day', count: days, weekdays: r.weekdays });
+  }
   if (count < 2) return null;
-  const out = { every: r.every, count };
-  if (r.every === 'hour') out.step = Math.min(Math.max(Math.round(+r.step) || 1, 1), 23);
-  if (r.every === 'minute') out.step = Math.min(Math.max(Math.round(+r.step) || 30, 5), 720);   // never more often than every 5 minutes
+  const out = { every: r.every, count, ...(step && { step }) };
+  if (days > 1) out.days = Math.max(Math.min(days, Math.floor(MAX_PINGS / count)), 1);
   const wd = Array.isArray(r.weekdays) ? [...new Set(r.weekdays.map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort() : [];
-  if (r.every === 'week' && wd.length) out.weekdays = wd;
+  if ((r.every === 'week' || (out.days > 1 && wd.length < 7)) && wd.length) out.weekdays = wd;
   if (r.every === 'month' && +r.month_day >= 1 && +r.month_day <= 31) out.month_day = Math.round(+r.month_day);
   return out;
 }
@@ -1197,6 +1264,8 @@ export function cleanReminders(list) {
     .sort((a, b) => a.remind_at.localeCompare(b.remind_at)).slice(0, MAX_REMINDERS);
 }
 const REMINDS = /xatirla[td]|hatirla[td]|yad(?:a|ima|imiza|ina) sal|remind|напом|erinner|rappel/;
+/** the message wants pings: the word itself, or an alarm that is not turned down */
+const asksPings = s => REMINDS.test(s) || /(?<!\p{L})alarm(?!s[iu]z|\p{L}* (?:olmasin|kurma(?!k)|qurma(?!q)|istemi))/u.test(s);
 const THEM = /(?<!\p{L})(ona|onlara)(?!\p{L})|remind(?:er)?s?(?: to| for)? (?:him|her|them)(?!\p{L})|(?<!\p{L})(ему|ей|им|ihm|ihr|ihnen|ihn|lui|leur)(?!\p{L})/u;
 const ME_TOO = /(?<!\p{L})(mene|bana|bize|hami(?:ya|miza)|herkese|hepimize|ikimize|me|us|everyone|everybody|мне|нам|всем|mir|mich|uns|moi|nous)(?!\p{L})/u;
 /** "Ayşe will present. Remind her every day": the pings are for her, not for the person who wrote it */
@@ -1238,10 +1307,11 @@ export function toCard(d, now = new Date()) {
   let due_at = d.due_at || null;
   const raw = Array.isArray(reminders) ? reminders : remind_at || repeat ? [{ remind_at, repeat }] : [];
   const list = cleanReminders(raw.map(r => {
+    if (d.kind !== 'reminder' && repeat && Array.isArray(reminders) && r.repeat?.days) r = { ...r, repeat: { ...r.repeat, days: undefined, weekdays: undefined } };   // every occurrence of the task has its own run
     const x = { due_at, remind_at: r.remind_at, repeat: cleanRepeat(r.repeat) };
-    if (x.repeat) { finishDraft(x, now); due_at = x.due_at; }
+    if (x.repeat && !(x.remind_at && d.kind !== 'reminder' && Array.isArray(reminders) && cleanRule(repeat))) { finishDraft(x, now); due_at = x.due_at; }
     // "every hour until the exam" rings before it, not at the very moment it begins
-    if (d.kind !== 'reminder' && !d.all_day && gapOf(x.repeat) && due_at && +repeatTimes(x.remind_at, x.repeat).at(-1) === +new Date(due_at)) x.repeat = cleanRepeat({ ...x.repeat, count: x.repeat.count - 1 });
+    if (d.kind !== 'reminder' && !d.all_day && gapOf(x.repeat) && !x.repeat.days && due_at && +repeatTimes(x.remind_at, x.repeat).at(-1) === +new Date(due_at)) x.repeat = cleanRepeat({ ...x.repeat, count: x.repeat.count - 1 });
     return { ...r, remind_at: x.remind_at, repeat: x.repeat };
   }));
   if (d.kind !== 'reminder') return { ...card, due_at, reminders: list, ...(Array.isArray(reminders) && repeat && { repeat }) };
